@@ -1,0 +1,97 @@
+# Security Headers Detection Probes — WebProof
+# Non-destructive. Kiểm tra HTTP response headers bảo mật.
+#
+# Nguồn: OWASP WSTG-CONF-07, SecurityHeaders.com, Mozilla Observatory
+#
+# Detector gửi request bình thường rồi kiểm tra response headers.
+# File này chứa danh sách headers cần kiểm tra và giá trị expected.
+
+# ===================================================================
+# 1. CRITICAL HEADERS (phải có)
+# ===================================================================
+Strict-Transport-Security
+Content-Security-Policy
+X-Content-Type-Options
+X-Frame-Options
+X-XSS-Protection
+
+# ===================================================================
+# 2. RECOMMENDED HEADERS
+# ===================================================================
+Referrer-Policy
+Permissions-Policy
+Cross-Origin-Opener-Policy
+Cross-Origin-Embedder-Policy
+Cross-Origin-Resource-Policy
+Cache-Control
+
+# ===================================================================
+# 3. EXPECTED VALUES (Detector so sánh)
+# ===================================================================
+# Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+# X-Content-Type-Options: nosniff
+# X-Frame-Options: DENY | SAMEORIGIN
+# X-XSS-Protection: 0 (deprecated, nên tắt vì gây XSS auditor issues)
+# Referrer-Policy: strict-origin-when-cross-origin | no-referrer
+# Permissions-Policy: geolocation=(), camera=(), microphone=()
+# Cross-Origin-Opener-Policy: same-origin
+# Cross-Origin-Embedder-Policy: require-corp
+# Cross-Origin-Resource-Policy: same-origin | same-site
+# Cache-Control: no-store (cho trang nhạy cảm)
+
+# ===================================================================
+# 4. DANGEROUS HEADERS TO FLAG (không nên có)
+# ===================================================================
+Server
+X-Powered-By
+X-AspNet-Version
+X-AspNetMvc-Version
+X-Runtime
+X-Version
+Via
+
+# ===================================================================
+# 5. COOKIE SECURITY ATTRIBUTES (kiểm tra Set-Cookie)
+# ===================================================================
+# Secure
+# HttpOnly
+# SameSite=Strict | SameSite=Lax
+# __Secure- prefix
+# __Host- prefix
+# Domain scope (không quá rộng)
+# Path scope
+
+# ===================================================================
+# 6. CORS MISCONFIGURATION CHECKS
+# ===================================================================
+# Detector gửi request với Origin header khác nhau:
+Origin: http://evil.com
+Origin: https://evil.com
+Origin: null
+Origin: https://target.com.evil.com
+# Kiểm tra Access-Control-Allow-Origin có reflect origin không
+# Kiểm tra Access-Control-Allow-Credentials: true với wildcard
+
+# ===================================================================
+# 7. CONTENT-SECURITY-POLICY DIRECTIVES TO CHECK
+# ===================================================================
+# default-src
+# script-src (không có 'unsafe-inline' hoặc 'unsafe-eval')
+# style-src
+# img-src
+# connect-src
+# font-src
+# object-src (nên là 'none')
+# media-src
+# frame-src / frame-ancestors
+# base-uri (nên có)
+# form-action
+# upgrade-insecure-requests
+
+# ===================================================================
+# 8. TLS / HTTPS CHECKS
+# ===================================================================
+# HTTP → HTTPS redirect (301/302)
+# HSTS header present and max-age >= 31536000
+# No mixed content
+# Certificate validity

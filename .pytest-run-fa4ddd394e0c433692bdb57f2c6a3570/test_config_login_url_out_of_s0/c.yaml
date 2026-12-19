@@ -1,0 +1,10 @@
+
+target: "http://127.0.0.1:8080"
+scope_hosts: ["127.0.0.1:8080"]
+enabled_checks: ["sqli"]
+auth:
+  method: form
+  login_url: "http://sso.other.test/login"
+  username: admin
+  password: "${WEBPROOF_PASSWORD}"
+  logged_in_indicator: Logout

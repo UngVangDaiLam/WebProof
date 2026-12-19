@@ -1,0 +1,67 @@
+# CORS Misconfiguration Detection — WebProof
+# Detector gửi request với Origin header, kiểm tra ACAO reflection.
+# Sources: OWASP WSTG-CLNT-07, PortSwigger CORS guide
+
+# ===================================================================
+# 1. BASIC EVIL ORIGINS
+# ===================================================================
+http://evil.com
+https://evil.com
+http://attacker.com
+https://attacker.com
+http://malicious.site
+http://test.evil.com
+http://pwned.xyz
+
+# ===================================================================
+# 2. SUBDOMAIN / SUFFIX TRICKS
+# ===================================================================
+http://target.evil.com
+http://target.com.evil.com
+http://evil-target.com
+http://targetevil.com
+http://sub.target.evil.com
+http://target.com.attacker.com
+http://attackertarget.com
+http://target.attacker.co
+
+# ===================================================================
+# 3. SPECIAL / NULL ORIGINS
+# ===================================================================
+null
+http://localhost
+http://localhost:8080
+http://localhost:3000
+http://127.0.0.1
+http://127.0.0.1:8080
+http://[::1]
+http://0.0.0.0
+http://0
+
+# ===================================================================
+# 4. PROTOCOL DOWNGRADE / SCHEME VARIANTS
+# ===================================================================
+http://target-from-https.com
+ftp://evil.com
+data://evil.com
+http://evil.com:443
+https://evil.com:80
+http://evil.com:8443
+
+# ===================================================================
+# 5. UNICODE / ENCODING TRICKS
+# ===================================================================
+http://ⓔⓥⓘⓛ.com
+http://evil%2ecom
+http://evil。com
+http://evіl.com
+http://еvil.com
+http://evil．com
+
+# ===================================================================
+# 6. WILDCARD / REFLECTION TESTS
+# ===================================================================
+*
+http://*
+https://*.evil.com
+http://anything.example

@@ -1,0 +1,14 @@
+# DVWA — vulnerable target (chạy riêng khỏi scanning stack)
+# docker compose -f docker-compose.dvwa.yml up -d
+services:
+  dvwa:
+    image: vulnerables/web-dvwa
+    ports: ["8080:80"]
+    environment:
+      DVWA_USERNAME: admin
+      DVWA_PASSWORD: password
+    networks: [webproof-net]
+
+networks:
+  webproof-net:
+    external: true

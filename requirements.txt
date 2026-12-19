@@ -1,0 +1,7 @@
+httpx[http2]>=0.27
+pyyaml>=6.0
+pytest>=8.0
+selenium>=4.20
+cvss>=3.6
+flask>=3.0
+zaproxy>=0.6.0

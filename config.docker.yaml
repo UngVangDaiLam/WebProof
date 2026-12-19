@@ -1,0 +1,18 @@
+target: "http://dvwa:80"
+scope_hosts: ["dvwa:80"]
+rate_limit: 10
+scan_mode: "full"
+use_llm: false
+enabled_checks: ["sqli", "xss", "cmdi", "ssti", "xxe"]
+auth:
+  method: "form"
+  login_url: "http://dvwa:80/login.php"
+  username: "admin"
+  password: "password"
+  username_field: "username"
+  password_field: "password"
+  csrf_field: "user_token"
+  logged_in_indicator: "logout"
+zap:
+  api_url: "http://zap:8090"
+  api_key: "${WEBPROOF_ZAP_KEY}"

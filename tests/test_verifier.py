@@ -1,0 +1,188 @@
+import httpx
+from urllib.parse import unquote
+
+from webproof.http_client import ScopeGuard
+from webproof.models import Finding, InjectionPoint
+from webproof.verifier import Verifier
+
+
+def _point(method="GET"):
+    return InjectionPoint(
+        url="http://127.0.0.1:8080/item",
+        method=method,
+        param="id",
+        params={"id": "1", "view": "full"},
+        source="script",
+    )
+
+
+def _finding(check_id):
+    return Finding(
+        vuln_type="SQL Injection" if check_id == "sqli" else "Cross-Site Scripting",
+        subtype="error-based" if check_id == "sqli" else "reflected",
+        check_id=check_id,
+        url="http://127.0.0.1:8080/item",
+        method="GET",
+        param="id",
+        payload="'",
+        status="suspected",
+        severity="",
+        evidence="signal",
+        source="script",
+        detected_at="2026-12-17T00:00:00+00:00",
+    )
+
+
+def _guard(handler):
+    return ScopeGuard(
+        ["127.0.0.1:8080"],
+        rate_limit=1000,
+        transport=httpx.MockTransport(handler),
+        sleep=lambda _: None,
+    )
+
+
+def test_sqli_union_marker_is_verified():
+    def handler(request):
+        value = request.url.params.get("id", "")
+        if "UNION SELECT" in value:
+            return httpx.Response(200, text=value)
+        return httpx.Response(200, text="ordinary")
+
+    finding = _finding("sqli")
+    result = Verifier(_guard(handler), max_union_columns=1).verify(finding, _point())
+    assert result == "verified"
+    assert finding.status == "verified"
+    assert finding.verification["oracle"] == "unique-marker-in-response"
+
+
+def test_sqli_union_marker_at_second_column():
+    """Union oracle tìm thấy marker ở cột thứ 2 khi cột 1 bị ép kiểu."""
+    def handler(request):
+        value = request.url.params.get("id", "")
+        if "UNION" in value and "SELECT" in value:
+            parts = value.split("SELECT", 1)[1].split("--")[0].split("#")[0].strip()
+            cols = [c.strip().strip("'") for c in parts.split(",")]
+            if len(cols) >= 2 and cols[0] == "NULL" and "WPUNION_" in cols[1]:
+                return httpx.Response(200, text=cols[1])
+        return httpx.Response(200, text="ordinary")
+
+    finding = _finding("sqli")
+    result = Verifier(_guard(handler), max_union_columns=3).verify(finding, _point())
+    assert result == "verified"
+    assert finding.verification["marker_position"] == 1
+    assert finding.verification["columns"] == 2
+
+
+def test_sqli_union_hash_comment_template():
+    """Union oracle sử dụng template với # comment (MySQL)."""
+    def handler(request):
+        value = request.url.params.get("id", "")
+        if "UNION SELECT" in value and value.rstrip().endswith("#"):
+            return httpx.Response(200, text=value)
+        return httpx.Response(200, text="ordinary")
+
+    finding = _finding("sqli")
+    result = Verifier(_guard(handler), max_union_columns=1).verify(finding, _point())
+    assert result == "verified"
+    assert "#" in finding.verification["template"]
+
+
+def test_sqli_boolean_difference_is_verified_after_union_fails():
+    def handler(request):
+        value = request.url.params.get("id", "")
+        if "1=1" in value:
+            return httpx.Response(200, text="item exists")
+        if "1=2" in value:
+            return httpx.Response(200, text="item missing")
+        return httpx.Response(200, text="ordinary")
+
+    finding = _finding("sqli")
+    result = Verifier(_guard(handler), max_union_columns=1).verify(finding, _point())
+    assert result == "verified"
+    assert finding.verification["method"] == "boolean-differential"
+
+
+def test_sqli_without_oracle_is_unconfirmed():
+    finding = _finding("sqli")
+    result = Verifier(
+        _guard(lambda request: httpx.Response(200, text="same")),
+        max_union_columns=1,
+        boolean_repetitions=1,
+    ).verify(finding, _point())
+    assert result == "unconfirmed"
+
+
+class _FakeDriver:
+    def __init__(self, observed):
+        self.observed = observed
+        self.loaded = None
+        self.closed = False
+
+    def get(self, url):
+        self.loaded = url
+
+    def execute_script(self, script):
+        return self.observed
+
+    def quit(self):
+        self.closed = True
+
+
+class _FakeField:
+    def clear(self):
+        pass
+
+    def send_keys(self, value):
+        self.value = value
+
+    def submit(self):
+        pass
+
+
+def test_xss_requires_browser_execution():
+    driver = _FakeDriver(None)
+    finding = _finding("xss")
+    result = Verifier(_guard(lambda request: httpx.Response(200)), browser_factory=lambda: driver).verify(
+        finding, _point()
+    )
+    assert result == "unconfirmed"
+    assert driver.closed
+    assert "WPXSS_" in unquote(driver.loaded)
+
+
+def test_xss_browser_nonce_is_verified():
+    holder = {}
+
+    class Driver(_FakeDriver):
+        def execute_script(self, script):
+            decoded = unquote(self.loaded)
+            nonce = decoded.split("window.__webproof_xss_nonce='")[1].split("'")[0]
+            holder["nonce"] = nonce
+            return nonce
+
+    driver = Driver(None)
+    finding = _finding("xss")
+    result = Verifier(_guard(lambda request: httpx.Response(200)), browser_factory=lambda: driver).verify(
+        finding, _point()
+    )
+    assert result == "verified"
+    assert finding.verification["oracle"] == "window-nonce-equals"
+
+
+def test_xss_post_uses_form_field():
+    class PostDriver(_FakeDriver):
+        def find_element(self, by, value):
+            assert by == "name" and value == "id"
+            return _FakeField()
+
+        def execute_script(self, script):
+            return "never"
+
+    finding = _finding("xss")
+    result = Verifier(
+        _guard(lambda request: httpx.Response(200)),
+        browser_factory=lambda: PostDriver(None),
+    ).verify(finding, _point("POST"))
+    assert result == "unconfirmed"
+

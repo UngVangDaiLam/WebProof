@@ -1,0 +1,105 @@
+# IDOR (Insecure Direct Object Reference) Detection Probes — WebProof
+# Non-destructive. Probe dùng để thay thế giá trị tham chiếu object.
+#
+# Nguồn: OWASP WSTG-ATHZ-04, PayloadsAllTheThings (MIT)
+#
+# IDOR là logic-based vuln — không có payload cố định như injection.
+# Detector thay giá trị tham chiếu (ID, UUID, filename) rồi so sánh response.
+# File này chứa các PATTERN thay thế phổ biến cho numeric/string IDs.
+
+# ===================================================================
+# 1. NUMERIC ID MANIPULATION
+# ===================================================================
+0
+1
+2
+-1
+99999
+100000
+999999
+2147483647
+2147483648
+-2147483648
+0.1
+1.0
+1e0
+1E0
+01
+001
+0001
+
+# ===================================================================
+# 2. SEQUENTIAL PROBE (thay ID bằng ID±1)
+# ===================================================================
+# Detector sẽ lấy ID gốc từ URL/params, rồi thử ±1, ±2, ±10
+# Các giá trị offset tương đối:
++1
++2
++10
+-1
+-2
+-10
+
+# ===================================================================
+# 3. UUID / GUID MANIPULATION
+# ===================================================================
+00000000-0000-0000-0000-000000000000
+11111111-1111-1111-1111-111111111111
+aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA
+
+# ===================================================================
+# 4. STRING-BASED REFERENCES
+# ===================================================================
+admin
+root
+user
+test
+guest
+default
+null
+undefined
+none
+self
+me
+
+# ===================================================================
+# 5. FILE PATH REFERENCES
+# ===================================================================
+../../../etc/passwd
+..%2f..%2f..%2fetc%2fpasswd
+/etc/passwd
+index.html
+test.txt
+config.json
+.env
+
+# ===================================================================
+# 6. ENCODED VARIANTS
+# ===================================================================
+%30
+%31
+%32
+%2d%31
+%39%39%39%39%39
+
+# ===================================================================
+# 7. JSON BODY MANIPULATION PATTERNS
+# ===================================================================
+# Detector sẽ swap giá trị trong JSON body
+# Các giá trị test:
+true
+false
+null
+[]
+{}
+""
+0
+
+# ===================================================================
+# 8. ARRAY ACCESS PATTERNS
+# ===================================================================
+[0]
+[1]
+[-1]
+[99999]

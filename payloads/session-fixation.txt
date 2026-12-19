@@ -1,0 +1,97 @@
+# Session Fixation Detection Probes — WebProof
+# Non-destructive. Sources: OWASP WSTG-SESS-03, PayloadsAllTheThings (MIT)
+# Fake session identifiers
+WEBPROOF_FIXATION_TEST_001
+aaaaaaaaaaaaaaaaaaaaaaaaaaaa
+00000000000000000000000000000000
+1234567890abcdef1234567890abcdef
+AAAABBBBCCCCDDDDEEEEFFFFGGGG
+test_session_id
+fixation_probe
+0123456789abcdef0123456789abcdef
+abcdefabcdefabcdefabcdefabcdefab
+11111111111111111111111111111111
+deadbeefdeadbeefdeadbeefdeadbeef
+session-test-0001
+session-test-0002
+session-test-0003
+session-test-0004
+session-test-0005
+# Common session cookie names
+PHPSESSID
+JSESSIONID
+ASP.NET_SessionId
+connect.sid
+session
+sessionid
+sid
+_session
+sess
+ci_session
+laravel_session
+rack.session
+_rails_session
+express.sid
+auth_session
+user_session
+login_session
+account_session
+csrf_session
+preauth_session
+postauth_session
+# URL rewriting and supplied cookie values
+?PHPSESSID=WEBPROOF_FIXATION_TEST
+?JSESSIONID=WEBPROOF_FIXATION_TEST
+?session_id=WEBPROOF_FIXATION_TEST
+?sid=WEBPROOF_FIXATION_TEST
+?session=WEBPROOF_FIXATION_TEST
+?connect.sid=WEBPROOF_FIXATION_TEST
+?auth=WEBPROOF_FIXATION_TEST
+?token=WEBPROOF_FIXATION_TEST
+# Cookie rotation and attributes
+PRE_AUTH_SESSION_CHECK
+POST_AUTH_SESSION_CHECK
+SESSION_ID_REUSE
+SESSION_ID_ROTATION
+SESSION_COOKIE_DOMAIN
+SESSION_COOKIE_PATH
+SESSION_COOKIE_SECURE
+SESSION_COOKIE_HTTPONLY
+SESSION_COOKIE_SAMESITE
+PREAUTH_COOKIE_MARKER
+POSTAUTH_COOKIE_MARKER
+AUTH_REDIRECT_COOKIE
+LOGIN_FORM_COOKIE
+LOGOUT_COOKIE
+PASSWORD_RESET_COOKIE
+SUBDOMAIN_COOKIE
+HOST_ONLY_COOKIE
+COOKIE_PREFIX_TEST
+COOKIE_DUPLICATE_TEST
+COOKIE_CASE_TEST
+COOKIE_EMPTY_TEST
+COOKIE_MAXAGE_TEST
+COOKIE_EXPIRES_TEST
+COOKIE_PATH_ROOT
+COOKIE_DOMAIN_PARENT
+COOKIE_DOMAIN_SIBLING
+COOKIE_VALUE_MARKER
+SESSION_REPLAY_CHECK
+SESSION_CLONE_CHECK
+# Cross-subdomain and client-side markers
+SESSION_COOKIE_PARENT_DOMAIN
+SESSION_COOKIE_SIBLING_DOMAIN
+SESSION_COOKIE_HOST_ONLY
+SESSION_COOKIE_PATH_SCOPE
+SESSION_COOKIE_ROTATE_LOGIN
+SESSION_COOKIE_ROTATE_PRIVILEGE
+SESSION_COOKIE_ROTATE_LOGOUT
+SESSION_COOKIE_ROTATE_RESET
+SESSION_COOKIE_REPLAY_AFTER_LOGIN
+SESSION_COOKIE_REPLAY_AFTER_LOGOUT
+<meta http-equiv="refresh" content="0%26url=/login">
+<script>location='/login'</script>
+<form action="/login" method="post">
+session fixation authorization marker
+session fixation redirect marker
+session fixation cookie marker

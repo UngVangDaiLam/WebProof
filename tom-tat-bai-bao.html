@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản dịch: Hướng kiểm thử xâm nhập mới phát hiện tấn công web (Kaya et al., 2026)</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#ffffff; --ink:#1b2333; --muted:#5b6578; --line:#e3e7ef;
+    --accent:#2f5bea; --accent-soft:#e8eeff;
+    --high:#d64545; --high-soft:#fdecec;
+    --med:#c98a00; --med-soft:#fff5dc;
+    --low:#2e9d5b; --low-soft:#e6f6ec;
+    --info:#4a6fa5; --info-soft:#e9f0fa;
+    --tip-bg:#1b2333; --tip-ink:#f3f5fa;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:17px;line-height:1.65}
+  a{color:var(--accent)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+
+  /* Header */
+  header.hero{background:linear-gradient(135deg,#17213b 0%,#2f5bea 100%);color:#fff;padding:56px 0 44px}
+  .hero .tag{display:inline-block;font-size:13px;letter-spacing:.06em;text-transform:uppercase;
+    background:rgba(255,255,255,.14);padding:4px 10px;border-radius:999px;margin-bottom:14px}
+  .hero h1{font-size:34px;line-height:1.25;margin:0 0 10px}
+  .hero .sub{font-size:18px;opacity:.9;margin:0 0 18px}
+  .hero .meta{font-size:14.5px;opacity:.85}
+  .hero .meta b{opacity:1}
+  .hero .t{border-bottom-color:rgba(255,255,255,.6)}
+
+  /* Nav */
+  nav.toc{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.95);backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line)}
+  nav.toc .wrap{display:flex;gap:4px;overflow-x:auto;padding-top:8px;padding-bottom:8px}
+  nav.toc a{white-space:nowrap;text-decoration:none;color:var(--muted);font-size:14px;
+    padding:6px 11px;border-radius:8px}
+  nav.toc a:hover,nav.toc a.on{background:var(--accent-soft);color:var(--accent)}
+
+  section{padding:40px 0 8px}
+  h2{font-size:26px;margin:0 0 6px;display:flex;align-items:center;gap:12px}
+  h2 .num{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:10px;
+    background:var(--accent);color:#fff;font-size:17px;flex:none}
+  .lead{color:var(--muted);margin:0 0 20px}
+  h3{font-size:19px;margin:22px 0 8px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:16px}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+
+  .tldr{border-left:5px solid var(--accent);background:var(--card)}
+  .tldr ul{margin:6px 0 0;padding-left:20px}
+  .tldr li{margin:4px 0}
+
+  .pill{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;vertical-align:middle}
+  .p-high{background:var(--high-soft);color:var(--high)}
+  .p-med{background:var(--med-soft);color:var(--med)}
+  .p-low{background:var(--low-soft);color:var(--low)}
+  .p-info{background:var(--info-soft);color:var(--info)}
+
+  .stat{text-align:center;padding:18px 14px}
+  .stat .big{font-size:34px;font-weight:700;color:var(--accent);line-height:1.1}
+  .stat .lbl{color:var(--muted);font-size:14.5px;margin-top:6px}
+
+  /* Pipeline */
+  .pipe{display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin:8px 0 18px}
+  .step{flex:1 1 170px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;position:relative}
+  .step .n{font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.05em}
+  .step b{display:block;margin:2px 0 4px}
+  .step p{margin:0;font-size:14.5px;color:var(--muted)}
+
+  table{width:100%;border-collapse:collapse;font-size:15px;background:var(--card)}
+  th,td{padding:9px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#f0f3f9;font-weight:600;font-size:14px}
+  td.c,th.c{text-align:center}
+  tr.me td{background:var(--accent-soft);font-weight:600}
+  .tbl{border:1px solid var(--line);border-radius:12px;overflow:hidden;overflow-x:auto;margin-bottom:16px}
+
+  .attack h4{margin:0 0 4px;font-size:16.5px}
+  .attack p{margin:0 0 6px;font-size:15px}
+  .attack .how{font-size:14px;color:var(--muted);background:#f4f6fa;border-radius:8px;padding:6px 10px}
+  code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.9em;background:#eef1f7;padding:1px 5px;border-radius:5px}
+
+  .bar{height:10px;border-radius:5px;background:var(--accent);display:inline-block;vertical-align:middle}
+  .note{background:#fff8e6;border:1px solid #f1dfae;border-radius:12px;padding:16px 20px}
+  .note h3{margin-top:0}
+  .muted{color:var(--muted)}
+  ul.clean{padding-left:20px;margin:6px 0}
+  ul.clean li{margin:5px 0}
+
+  /* Thuật ngữ có tooltip */
+  .t{border-bottom:1.5px dotted var(--accent);cursor:help;outline:none}
+  .t:hover,.t:focus{background:var(--accent-soft);border-radius:3px}
+  .hero .t:hover,.hero .t:focus{background:rgba(255,255,255,.18)}
+  #tip{position:fixed;z-index:100;max-width:340px;background:var(--tip-bg);color:var(--tip-ink);
+    font-size:14.5px;line-height:1.5;padding:11px 14px;border-radius:10px;
+    box-shadow:0 10px 30px rgba(0,0,0,.25);pointer-events:none;opacity:0;transform:translateY(4px);
+    transition:opacity .12s,transform .12s}
+  #tip.show{opacity:1;transform:none}
+  #tip .tt{font-weight:700;color:#9db6ff;display:block;margin-bottom:3px}
+
+  /* Glossary */
+  .gloss{columns:2 340px;column-gap:24px}
+  .gloss div{break-inside:avoid;margin:0 0 10px;font-size:15px}
+  .gloss b{color:var(--accent)}
+  .search{width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:10px;font-size:15px;margin-bottom:16px}
+
+
+  /* Hình của bài báo */
+  .fig{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:18px 0}
+  .fig > h3:first-child{margin-top:0}
+  .fig img{width:100%;height:auto;display:block;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;background:#fff}
+  .fig .cap{font-size:14.5px;color:var(--muted);margin:8px 0 12px}
+  .fig .cap b{color:var(--ink)}
+  .fig h4{margin:16px 0 6px;font-size:16.5px}
+  .fig p,.fig li{font-size:15.5px}
+  .fig ol,.fig ul{padding-left:22px;margin:6px 0}
+  .fig li{margin:5px 0}
+  .layer{border-left:4px solid var(--accent);background:#f7f9fe;border-radius:0 10px 10px 0;padding:10px 14px;margin:12px 0}
+  .layer > b:first-child{display:block;font-size:16px;margin-bottom:4px}
+  .src{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:6px;margin-right:5px;vertical-align:1px;white-space:nowrap}
+  .src-bb{background:#e3f4e9;color:#1f7a45}
+  .src-nx{background:#fff0d2;color:#94620a}
+  .src-kt{background:#ece9fb;color:#5a45b0}
+  #lb{position:fixed;inset:0;z-index:200;background:rgba(10,14,25,.9);display:none;overflow:auto;padding:44px 16px 24px;cursor:zoom-out}
+  #lb.show{display:block}
+  #lb img{display:block;margin:0 auto;max-width:none;width:min(1600px,100%);background:#fff;border-radius:8px}
+  #lb .x{position:fixed;top:10px;right:16px;color:#fff;font-size:14px;opacity:.85}
+
+  footer{color:var(--muted);font-size:14px;padding:36px 0 50px;text-align:center}
+  @media print{nav.toc{display:none} #tip{display:none} #lb{display:none} .t{border:0} .fig{break-inside:avoid}}
+
+  h2 .num{width:auto;min-width:36px;padding:0 8px}
+  .pg{display:inline-block;font-size:11.5px;font-weight:700;color:#1f7a45;background:#e3f4e9;padding:0 6px;border-radius:6px;vertical-align:1px;white-space:nowrap}
+  h2 .pg,h3 .pg{font-size:12px;vertical-align:3px}
+  pre.algo{font-family:Consolas,"Cascadia Mono",monospace;font-size:14px;line-height:1.5;background:#f4f6fa;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;margin:10px 0 0;white-space:pre}
+  details.qa{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:0}
+  details.qa summary{cursor:pointer;padding:10px 14px;font-weight:600;list-style-position:inside}
+  details.qa[open] summary{border-bottom:1px solid var(--line);color:var(--accent)}
+  details.qa > div{padding:10px 14px 12px;line-height:1.65}
+  .card > code, li > div > code{display:inline-block;margin-top:4px}
+  .t.ng{border-bottom:1.5px dashed #c2410c}
+  .t.ng:hover,.t.ng:focus{background:#fff1e6}
+  #tip .ngl{display:block;font-size:11.5px;font-weight:700;color:#fdba74;margin-bottom:4px}
+  .gloss .tag2{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;border-radius:6px;margin-right:6px;vertical-align:1px}
+  .gloss .tag2.bai{background:#e3f4e9;color:#1f7a45}
+  .gloss .tag2.ngo{background:#fff1e6;color:#c2410c}
+  .legend-ng{border-bottom:1.5px dashed #c2410c}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <span class="tag">Bản dịch &amp; trình bày lại bài báo khoa học</span>
+    <h1>Một hướng tiếp cận kiểm thử xâm nhập mới, hiệu quả để phát hiện tấn công web trên ứng dụng web</h1>
+    <p class="sub">An effective new penetration test approach to detect web attacks on web applications</p>
+    <div class="meta">
+      <b>Tác giả:</b> Muhammed Onur Kaya<sup>a</sup>, Huseyin Alperen Dagdogen<sup>a</sup>, Mehmet Ozdem<sup>b</sup>, Resul Das<sup>a,*</sup> (*tác giả liên hệ)<br>
+      <sup>a</sup> Đại học Firat, Khoa Công nghệ, Bộ môn Kỹ thuật Phần mềm, Elazig, Thổ Nhĩ Kỳ · <sup>b</sup> Turk Telekom, Ankara, Thổ Nhĩ Kỳ<br>
+      <b>Tạp chí:</b> Expert Systems With Applications, tập 298 (2026), mã bài 129623 · Elsevier · DOI: 10.1016/j.eswa.2025.129623<br>
+      <b>Lịch sử:</b> nhận bài 12/02/2025 · nhận bản sửa 12/08/2025 · chấp nhận 02/09/2025 · đăng trực tuyến 27/09/2025<br>
+      <b>Từ khóa:</b> Web application security (bảo mật ứng dụng web) · Penetration test (kiểm thử xâm nhập) · Cyber security (an ninh mạng) · Automated penetration testing tool (công cụ kiểm thử xâm nhập tự động)
+    </div>
+  </div>
+</header>
+
+<nav class="toc"><div class="wrap">
+  <a href="#doc">Cách đọc</a>
+  <a href="#tonghop">Tổng hợp</a>
+  <a href="#abstract">Tóm tắt</a>
+  <a href="#s1">1. Giới thiệu</a>
+  <a href="#s2">2. Tổng quan tài liệu</a>
+  <a href="#s3">3. Phương pháp</a>
+  <a href="#s4">4. Kết quả</a>
+  <a href="#s5">5. Thách thức</a>
+  <a href="#s6">6. Kết luận</a>
+  <a href="#khac">Thông tin khác</a>
+  <a href="#ontap">Ôn tập</a>
+  <a href="#thuat-ngu">Thuật ngữ</a>
+</div></nav>
+
+<main class="wrap">
+
+<section id="doc">
+  <div class="card tldr">
+    <b>Cách đọc trang này</b>
+    <ul>
+      <li>Trang này <b>chỉ dịch và trình bày lại nội dung của bài báo</b>, theo đúng thứ tự các mục trong bài. Không thêm nhận xét, đánh giá hay kiến thức lấy từ nguồn khác. Ngoại lệ duy nhất là phần giải thích thuật ngữ gạch chân màu cam (xem dòng dưới), có ghi rõ là ngoài bài.</li>
+      <li>Mỗi đoạn có ghi số trang gốc, dạng <span class="pg">tr. 7</span>, để đối chiếu với file PDF.</li>
+      <li>Thuật ngữ tiếng Anh được giữ nguyên, kèm nghĩa tiếng Việt. Từ có <span class="t" data-k="sqli">gạch chân chấm</span> có thể rê chuột (hoặc chạm) để xem <b>định nghĩa mà chính bài báo đưa ra</b>, kèm trang. Từ có <span class="legend-ng">gạch chân đứt màu cam</span> là <b>giải thích ngoài bài do Claude viết</b> để dễ hiểu: bài báo không định nghĩa các từ này, nên đừng trích chúng như nội dung của bài. Mỗi từ chỉ gạch chân ở lần xuất hiện đầu tiên trong mỗi mục.</li>
+      <li>Chỗ câu gốc khó hiểu hoặc có thể hiểu nhiều cách, trang để kèm nguyên văn tiếng Anh trong ngoặc kép.</li>
+      <li>Hình được cắt từ bài, bấm vào để phóng to. Phần “Trên hình có gì” chỉ chép lại chữ và số in trên hình.</li>
+      <li>Nhận xét và phân tích điểm mạnh, điểm yếu của bài nằm ở <b>trang riêng</b>: “Thiết lập phương pháp nghiên cứu cho bài báo”.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- TỔNG HỢP -->
+<section id="tonghop">
+  <h2><span class="num">★</span>Tổng hợp theo bài: vấn đề, giải pháp, hạn chế, hướng mở rộng</h2>
+  <p class="lead">Mỗi ý đều lấy từ bài, có ghi trang. Chi tiết nằm ở các mục bên dưới.</p>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3 style="margin-top:0">① Vấn đề bài đặt ra</h3>
+      <ul class="clean">
+        <li>Ứng dụng web xử lý giao dịch nhạy cảm (thương mại điện tử, ngân hàng trực tuyến, dịch vụ công) nên trở thành mục tiêu chính của tấn công mạng. <span class="pg">tr. 1</span></li>
+        <li>Kiểm thử thủ công phát hiện tốt lỗ hổng phức tạp nhưng tốn thời gian, nhiều công đoạn, khó kiểm tra hết mọi bề mặt ở hệ thống lớn. <span class="pg">tr. 2</span></li>
+        <li>Kiểm thử tự động nhanh, bao quát, nhưng một số công cụ có thể bỏ sót các kịch bản phức tạp và đặc thù, nên không phải lúc nào cũng phân tích đủ sâu. <span class="pg">tr. 2</span></li>
+        <li>Vì vậy cần giải pháp <b>lai</b> (hybrid) vừa nhanh vừa sâu. <span class="pg">tr. 2–3</span></li>
+        <li>Chỉ dựa vào tốc độ là chưa đủ; phải bảo đảm cả hiệu suất và hiệu quả của quá trình quét. <span class="pg">tr. 3</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">② Giải pháp bài đề xuất</h3>
+      <ul class="clean">
+        <li>Một công cụ kiểm thử xâm nhập tự động, đi theo quy trình kiểm thử xâm nhập (<a href="#hinh2">Hình 2</a>). <span class="pg">tr. 1, 4</span></li>
+        <li>Dùng <b><span class="t ng" data-k="script">script</span> Python</b> để phát hiện nhiều loại lỗ hổng và tích hợp <span class="t" data-k="zap">OWASP ZAP</span> qua <span class="t ng" data-k="api">API</span> để quét tự động. <span class="pg">tr. 4, 7, 10</span></li>
+        <li>Theo phần tóm tắt: dùng hướng lai gồm các pha kiểm thử <b>tự động và thủ công</b>. <span class="pg">tr. 1</span></li>
+        <li>Giao diện dựng bằng <span class="t" data-k="ctk">CustomTkinter</span>; <span class="t ng" data-k="module">module</span> báo cáo có <span class="t" data-k="treemap">treemap</span>, biểu đồ, đồ thị, xuất PDF/HTML/Excel, kèm cách khắc phục và điểm CVSS tính theo Algorithm 4. <span class="pg">tr. 10</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">③ Những gì bài cho biết đã đạt được</h3>
+      <ul class="clean">
+        <li>Tối ưu bằng Python API giúp rút thời gian quét khoảng <b>20%</b>: 212,25 s (chỉ dùng OWASP ZAP) xuống 169,67 s. <span class="pg">tr. 11</span></li>
+        <li>Hoàn tất quá trình kiểm thử ở cả ứng dụng nhỏ, vừa, lớn (Bảng 4). <span class="pg">tr. 11</span></li>
+        <li>So với 5 công cụ khác (Bảng 5), công cụ “có thể cạnh tranh” trong việc tìm lỗ hổng mức High, Medium, Low; tìm được tổng 20 lỗ hổng ở trang thử 1 và 24 ở trang thử 2. <span class="pg">tr. 11</span></li>
+        <li>Phát hiện được SQL Injection, XSS, CSRF và nhiều loại khác (Command Injection, Directory Traversal, RFI, LFI, <span class="t ng" data-k="ssrf">SSRF</span>…). <span class="pg">tr. 11</span></li>
+        <li>Phần đồ họa nhận được phản hồi rất tích cực từ chuyên gia. <span class="pg">tr. 12</span></li>
+        <li>Kiến trúc module, mở rộng được, thích ứng với ứng dụng nhiều kích cỡ. <span class="pg">tr. 14</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">④ Hạn chế và khó khăn bài tự nêu</h3>
+      <ul class="clean">
+        <li>Hiệu năng có thể bị ảnh hưởng trong môi trường phức tạp cao và hệ thống quy mô lớn, cho thấy <b>hạn chế tiềm tàng của công cụ</b>. <span class="pg">tr. 11</span></li>
+        <li>Mục 5 nêu các khó khăn mà công cụ pentest tự động gặp phải: SQL Injection, Command Injection, XSS khó phát hiện bằng so khớp mẫu truyền thống; xác thực nhiều bước, <span class="t ng" data-k="captcha">CAPTCHA</span>; đường dẫn bị làm rối hoặc mã hóa; tràn bộ đệm, XXE cần phân tích chuyên sâu. <span class="pg">tr. 13–14</span></li>
+        <li>Cột “Challenges” của Bảng 8 ghi khó khăn cho từng loại lỗ hổng, ví dụ SQL Injection dễ cho nhiều <span class="t ng" data-k="fpfn">false positive</span>. <span class="pg">tr. 14</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">⑤ Hướng mở rộng bài nêu</h3>
+    <ul class="clean">
+      <li><b>Cho chính công cụ (mục 5):</b> <span class="t ng" data-k="dynq">phân tích truy vấn động</span>, phát hiện theo <span class="t ng" data-k="heur">heuristic</span>, nhận diện <span class="t ng" data-k="obfus">payload bị làm rối</span> để giảm false positive; mô phỏng xác thực nhiều bước, xử lý <span class="t ng" data-k="endpoint">endpoint</span> có CAPTCHA, kiểm tra động cơ chế phân quyền; phát hiện <span class="t ng" data-k="hijack">chiếm phiên</span>, nhật ký kiểm tra đặc quyền, kiểm tra <span class="t ng" data-k="mfa">MFA</span>; phân tích đường dẫn sâu, giải mã thời gian thực, thuật toán <span class="t ng" data-k="anomaly">phát hiện bất thường</span>; module <span class="t ng" data-k="binary">phân tích nhị phân</span>, <span class="t ng" data-k="fuzz">fuzz-testing</span> tập trung vào tràn bộ đệm, kiểm tra <span class="t ng" data-k="parser">parser</span> XML an toàn; mô phỏng lưu lượng, kiểm tra kênh mã hóa, <span class="t ng" data-k="stress">stress test</span> giới hạn tần suất. Mục 5 viết các hướng này ở dạng tương lai hoặc điều kiện (“will”, “could”, “should”). <span class="pg">tr. 13–14</span></li>
+      <li><b>Trong kết luận:</b> phương pháp được kỳ vọng phát triển theo công nghệ mới; dự kiến tích hợp <b>phân tích mối đe dọa bằng AI</b> và <b>giám sát lỗ hổng thời gian thực liên tục</b>. <span class="pg">tr. 14</span></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ABSTRACT -->
+<section id="abstract">
+  <h2><span class="num">⏱</span>Tóm tắt (Abstract) <span class="pg">tr. 1</span></h2>
+  <div class="card">
+    <p style="margin:0">Khi ứng dụng web ngày càng xử lý nhiều giao dịch nhạy cảm như thương mại điện tử, ngân hàng trực tuyến và dịch vụ công, chúng đã trở thành mục tiêu chính của các cuộc tấn công mạng. Vì vậy, kiểm thử xâm nhập ứng dụng web đóng vai trò sống còn trong việc phát hiện và phòng chống lỗ hổng ở các hệ thống chạy trên web. Nghiên cứu này giới thiệu một <b>công cụ kiểm thử xâm nhập tự động</b>, áp dụng có hệ thống các phương pháp kiểm thử xâm nhập toàn diện để xác định và giảm thiểu hiệu quả các lỗ hổng của ứng dụng web. Công cụ đề xuất dùng <b>hướng tiếp cận lai</b>, gồm các pha kiểm thử <b>tự động và thủ công</b>, cho nhiều kiểu tấn công như <span class="t" data-k="sqli">SQL Injection</span>, <span class="t" data-k="xss">Cross-Site Scripting</span> và <span class="t" data-k="csrf">Cross-Site Request Forgery</span>. Tính đa dạng của hệ thống được tăng lên và quá trình kiểm thử xâm nhập được làm phong phú hơn nhờ dùng <span class="t ng" data-k="script">script</span> Python và <span class="t ng" data-k="api">API</span>. Công cụ cung cấp một cơ chế hiệu quả để phát hiện các lỗ hổng nghiêm trọng bằng cách mô phỏng hành vi của kẻ tấn công trong thực tế. Các đánh giá thực tế trên nhiều ứng dụng web khác nhau cho thấy công cụ có khả năng xác định lỗ hổng và tăng khả năng chống chịu của hệ thống. Nghiên cứu này sẽ giúp lập trình viên và kỹ sư bảo mật áp dụng hướng tiếp cận bảo mật tự động, chuyên biệt này khi môi trường số ngày càng kết nối.</p>
+  </div>
+</section>
+
+<!-- 1 -->
+<section id="s1">
+  <h2><span class="num">1</span>Giới thiệu (Introduction)</h2>
+  <p><span class="pg">tr. 1</span> Ngày nay, các hoạt động thiết yếu hằng ngày như gửi email, giao dịch ngân hàng trực tuyến, mua sắm và truy cập dịch vụ của chính phủ chủ yếu được thực hiện qua ứng dụng web. Việc ứng dụng web được dùng dày đặc trong mọi mặt đời sống khiến chúng trở thành mục tiêu hấp dẫn của tấn công mạng. Người dùng mong ứng dụng web đáng tin cậy và an toàn, và có thể nhanh chóng rời bỏ nền tảng khi xảy ra vi phạm bảo mật hay tấn công. Mất lòng tin của người dùng không chỉ ảnh hưởng tới cá nhân; nó còn có thể gây thiệt hại nghiêm trọng cho uy tín và doanh thu của doanh nghiệp. Lỗ hổng trong ứng dụng web có thể phá hỏng mô hình kinh doanh và về lâu dài làm mất khách hàng. Vì lý do này, bảo mật phải được xem là ưu tiên ngay từ giai đoạn phát triển ứng dụng web. Một trang an toàn mang lại trải nghiệm mượt mà hơn cho người dùng và vượt qua kỳ vọng về chức năng thông thường. Điều này đặc biệt rõ trong môi trường có dữ liệu nhạy cảm của người dùng và tiền bạc. Lỗi bảo mật trong ứng dụng web có thể trở thành kênh cho nhiều kiểu tấn công mạng.</p>
+  <p>Một số mối đe dọa thường gặp nhất trên ứng dụng web gồm <span class="t" data-k="sqli">SQL Injection</span>, <span class="t" data-k="rce">Remote Code Execution (RCE)</span>, <span class="t" data-k="xss">Cross-Site Scripting (XSS)</span>, <span class="t" data-k="brokenauth">Broken Authentication</span> và <span class="t" data-k="csrf">Cross-Site Request Forgery (CSRF)</span>:</p>
+  <ul>
+    <li><b>SQL Injection</b> là kiểu tấn công khai thác tầng cơ sở dữ liệu của ứng dụng web, dẫn tới truy cập trái phép.</li>
+    <li><b>XSS</b> là khi <span class="t ng" data-k="script">script</span> độc hại được chạy trong trình duyệt của người dùng, có thể gây hậu quả sâu rộng như lộ thông tin phiên (session) của người dùng đó.</li>
+    <li><b>CSRF</b> buộc người dùng gửi yêu cầu nhân danh họ, khiến hệ thống bị lạm dụng.</li>
+    <li><b>Broken authentication</b> là các lỗ hổng bảo mật cho phép người dùng không có quyền đăng nhập.</li>
+  </ul>
+  <p>Những tấn công này không chỉ gây mất dữ liệu mà còn làm tăng trách nhiệm pháp lý của doanh nghiệp và làm giảm độ tin cậy trong việc bảo vệ dữ liệu người dùng. Sự gia tăng mối đe dọa mạng khiến kiểm thử xâm nhập trở thành điều bắt buộc để bảo đảm an toàn cho ứng dụng web.</p>
+  <p><span class="pg">tr. 1–2</span> Để hỗ trợ kiểm thử xâm nhập và quản lý lỗ hổng hiệu quả, người ta đã xây dựng các khung chuẩn và hệ thống phân loại để định nghĩa và theo dõi có hệ thống các lỗ hổng đã biết. Trong đó, <span class="t" data-k="cve">CVE</span> (Common Vulnerabilities and Exposures) và <span class="t" data-k="cwe">CWE</span> (Common Weakness Enumeration) được biết đến rộng rãi nhất.</p>
+  <ul>
+    <li><b>CVE</b> là hệ thống được chấp nhận để xác định các lỗ hổng và điểm phơi nhiễm an ninh mạng đã được công bố. Mỗi mục CVE có một mã định danh riêng (CVE ID), có phần tóm tắt lỗ hổng và ít nhất một tài liệu tham chiếu. Việc chuẩn hóa giúp chuyên gia bảo mật trao đổi có hệ thống và phản ứng thống nhất với một lỗ hổng cụ thể. Hệ thống CVE được tạo năm 1999 theo đề nghị của MITRE, được Cục An ninh mạng Quốc gia thuộc Bộ An ninh Nội địa Hoa Kỳ tiếp tục tài trợ, nhằm tạo một chuẩn chung để xác định và theo dõi mọi lỗ hổng phần mềm và phần cứng.</li>
+    <li><b>CWE</b> về bản chất là một chuẩn quốc tế để xác định các nguyên nhân và cách thức nằm bên dưới các lỗ hổng của phần mềm hệ thống. CWE phục vụ lập trình viên, tổ chức và nhà nghiên cứu an toàn để hiểu nguyên nhân lỗ hổng và giảm rủi ro bảo mật. Mỗi biến thể lỗ hổng có thể được nêu kèm mã CWE ID riêng.</li>
+  </ul>
+  <p>Các lỗ hổng và mã của chúng trong những nghiên cứu được tác giả xem xét được liệt kê ở Bảng 1.</p>
+
+  <h3>Bảng 1. Danh sách CVE/CWE kèm mô tả và điểm CVSS xấp xỉ <span class="pg">tr. 2</span></h3>
+  <div class="tbl"><table>
+    <tr><th>Mã CVE / CWE</th><th>Mô tả</th><th class="c">Điểm CVSS trung bình</th></tr>
+    <tr><td>CVE-2019-0211</td><td>Lỗ hổng trong Apache <span class="t ng" data-k="https">HTTP</span> Server cho phép người dùng cục bộ leo thang đặc quyền</td><td class="c">~8,8 (High)</td></tr>
+    <tr><td>CVE-2015-3306</td><td>Lỗ hổng trong ProFTPD cho phép thực thi lệnh từ xa qua mod_copy</td><td class="c">~7,5 (High)</td></tr>
+    <tr><td>CVE-2012-0053</td><td>Lỗ hổng thực thi mã khai thác được trong nhân Microsoft Windows</td><td class="c">~7,2 (High)</td></tr>
+    <tr><td>CVE-2010-0820</td><td>Lỗ hổng thực thi mã từ xa trong Microsoft Office Excel do hỏng bộ nhớ</td><td class="c">~7,5 (High)</td></tr>
+    <tr><td>CVE-2014-6321</td><td>Lỗ hổng “Sandworm” trong Microsoft OLE cho phép thực thi mã từ xa</td><td class="c">~9,3 (High)</td></tr>
+    <tr><td>CVE-2017-0022</td><td>Lỗ hổng trong Microsoft XML Core Services cho phép thực thi mã từ xa</td><td class="c">~7,3 (High)</td></tr>
+    <tr><td>CVE-2022-42247</td><td>Lỗ hổng trong một sản phẩm không xác định, cho phép khai thác từ xa</td><td class="c">~7,5 (High)</td></tr>
+    <tr><td>CVE-2022-23993</td><td>Lỗ hổng gần mức nghiêm trọng (có thể là RCE hoặc vượt qua xác thực)</td><td class="c">~8,0 (High)</td></tr>
+    <tr><td>CVE-2021-41282</td><td>Lỗ hổng cho phép thực thi mã từ xa hoặc đánh cắp thông tin</td><td class="c">~7,5 (High)</td></tr>
+    <tr><td>CVE-2021-27933</td><td>Lỗ hổng có thể dẫn tới thực thi mã từ xa hoặc leo thang đặc quyền</td><td class="c">~8,8 (High/Critical)</td></tr>
+    <tr><td>CVE-2020-26693</td><td>Lỗ hổng dẫn tới khai thác hệ thống từ xa</td><td class="c">~7,8 (High)</td></tr>
+    <tr><td>CVE-2016-10709</td><td>Lỗi khai thác được trong một gói phần mềm, cho phép hành động trái phép</td><td class="c">~7,5 (High)</td></tr>
+    <tr><td>CVE-2011-4197</td><td>Lỗ hổng cũ, mức ảnh hưởng thường là trung bình</td><td class="c">~5,0 (Medium)</td></tr>
+    <tr><td>CVE-2021-41556</td><td>Lỗ hổng có thể dẫn tới leo thang đặc quyền hoặc thực thi mã từ xa</td><td class="c">~7,2 (High)</td></tr>
+    <tr><td>CVE-2022-23222</td><td>Leo thang đặc quyền cục bộ trong nhân Linux</td><td class="c">~7,8 (High)</td></tr>
+    <tr><td>CVE-2021-34761</td><td>Lỗ hổng nghiêm trọng trên thiết bị Cisco (vd vượt qua xác thực / RCE)</td><td class="c">~8,8 (High/Critical)</td></tr>
+    <tr><td>CVE-2022-26134</td><td>Lỗ hổng thực thi mã từ xa trong Atlassian Confluence</td><td class="c">~9,8 (Critical)</td></tr>
+    <tr><td>CVE-2021-44142</td><td>Lỗ hổng RCE nghiêm trọng trong Samba</td><td class="c">~9,0 (Critical)</td></tr>
+    <tr><td>CVE-2021-33856</td><td>Lỗ hổng mức cao (khai thác cục bộ hoặc từ xa)</td><td class="c">~7,5 (High)</td></tr>
+    <tr><td>CVE-2022-22963</td><td>RCE trong VMware Spring Cloud Function</td><td class="c">~9,8 (Critical)</td></tr>
+    <tr><td>CVE-2021-32626</td><td>Lỗ hổng mức trung bình–cao trong một thành phần phần mềm</td><td class="c">~7,5 (High)</td></tr>
+    <tr><td>CVE-2021-21703</td><td>Lỗ hổng có thể bị khai thác từ xa</td><td class="c">~7,0 (High)</td></tr>
+    <tr><td>CVE-2019-15126</td><td>Lỗ hổng “Kr00k” trong chip Wi-Fi gây vấn đề mã hóa</td><td class="c">~6,5 (Medium/High)</td></tr>
+    <tr><td>CVE-2021-22986</td><td>F5 BIG-IP iControl REST: vượt qua xác thực và RCE</td><td class="c">~9,8 (Critical)</td></tr>
+    <tr><td>CVE-2020-3452</td><td>Lỗ hổng path traversal trong Cisco ASA/FTD</td><td class="c">~7,5 (High)</td></tr>
+    <tr><td>CVE-2021-33044</td><td>Lỗ hổng mức trung bình–cao</td><td class="c">~7,0 (High)</td></tr>
+    <tr><td>CVE-2017-0144</td><td>Lỗ hổng RCE EternalBlue trên SMBv1</td><td class="c">~9,3 (Critical)</td></tr>
+    <tr><td>CVE-2018-0296</td><td>Giao diện web Cisco ASA: lộ thông tin hoặc RCE</td><td class="c">~7,5 (High)</td></tr>
+    <tr><td>CVE-2016-10229</td><td>RCE trong nhân Linux qua cách xử lý phân mảnh <span class="t ng" data-k="tcpudp">UDP</span></td><td class="c">~9,0 (Critical)</td></tr>
+    <tr><td>CVE-2021-23240</td><td>Lỗ hổng mức cao (vd RCE / leo thang đặc quyền)</td><td class="c">~7,0 (High)</td></tr>
+    <tr><td>CVE-2019-1653</td><td>Lỗ hổng command injection trên router Cisco RV</td><td class="c">~8,8 (High/Critical)</td></tr>
+    <tr><td>CVE-2020-16899</td><td>Lỗ hổng mức cao trong TCP/IP của Windows (DoS hoặc RCE)</td><td class="c">~7,5 (High)</td></tr>
+    <tr><td>CWE-89</td><td>SQL Injection: cho phép chạy truy vấn SQL độc hại do kiểm tra đầu vào không đúng</td><td class="c">Thay đổi (7,5–9,0 High)</td></tr>
+    <tr><td>CWE-22</td><td>Path Traversal: cho phép truy cập trái phép hệ thống file</td><td class="c">Thay đổi (7,0–9,0 High)</td></tr>
+    <tr><td>CWE-79</td><td>Cross-Site Scripting (XSS): chèn script độc hại vào trang web</td><td class="c">Thay đổi (4,3–6,1 Medium-High)</td></tr>
+    <tr><td>CWE-287</td><td>Vấn đề xác thực: có thể dẫn tới truy cập trái phép</td><td class="c">Thay đổi (7,0–9,0 High)</td></tr>
+    <tr><td>CWE-472</td><td>Kiểm soát từ bên ngoài trạng thái giao diện, cho phép thao túng giao diện trái phép</td><td class="c">Thay đổi (5,0–7,0 Medium-High)</td></tr>
+    <tr><td>CWE-20</td><td>Kiểm tra đầu vào không đúng: dữ liệu độc hại có thể làm hệ thống bị xâm phạm</td><td class="c">Thay đổi (6,0–8,0 High)</td></tr>
+    <tr><td>CWE-707</td><td>Thực thi tính toàn vẹn thông điệp không đúng, chấp nhận dữ liệu độc hại</td><td class="c">Thay đổi (7,0–9,0 High)</td></tr>
+    <tr><td>CWE-331</td><td>Entropy không đủ: tính ngẫu nhiên yếu dẫn tới lỗ hổng mật mã</td><td class="c">Thay đổi (7,0–8,0 High)</td></tr>
+    <tr><td>CWE-319</td><td>Truyền thông tin nhạy cảm ở dạng không mã hóa</td><td class="c">Thay đổi (6,0–8,0 High)</td></tr>
+  </table></div>
+
+  <h3>1.1. Phát biểu vấn đề (Problem statement) <span class="pg">tr. 2–3</span></h3>
+  <p>Bảo mật ứng dụng web rất quan trọng trước các kỹ thuật tấn công không liên tục (“non-continuous attack techniques”). Để bảo đảm an toàn, <span class="t" data-k="pentest">kiểm thử xâm nhập</span> là các quy trình (bài dùng chữ “circulars”) phát hiện lỗ hổng có thể có và giúp hệ thống bền vững hơn. Kiểm thử xâm nhập thường chia thành hai loại chính: <b>thủ công</b> và <b>tự động</b>.</p>
+  <ul>
+    <li><b>Kiểm thử thủ công</b> khá hiệu quả trong việc phát hiện lỗ hổng phức tạp nhờ mở rộng phân tích chi tiết do người phát triển cung cấp. Tuy nhiên phương pháp này tốn thời gian, gồm nhiều công đoạn, và có thể khó kiểm tra hết mọi bề mặt ở hệ thống lớn.</li>
+    <li><b>Kiểm thử tự động</b> có ưu điểm phân tích nhanh và bao quát, nhất là ở hệ thống lớn. Các công cụ quét bảo mật thông dụng là tuyến phòng thủ đầu tiên hiệu quả để phát hiện lỗ hổng phổ biến như SQL injection, XSS và open redirection (chuyển hướng mở).</li>
+  </ul>
+  <p>Tuy nhiên, dù các công cụ kiểm thử tự động hiện có thường phát hiện nhanh các lỗ hổng đã biết, một số công cụ có thể bỏ sót các kịch bản phức tạp và đặc thù hơn, do “extensive independent work programs” của chúng. Điều này có thể dẫn tới việc phân tích bảo mật không phải lúc nào cũng đạt đủ độ sâu, dù nhanh và phạm vi rộng. Vì vậy cần các giải pháp lai có thể vừa nhanh vừa sâu trong kiểm thử bảo mật. Tận dụng hiệu năng cao của hệ thống tự động, các giải pháp thế hệ mới được tạo ra có thể phân tích toàn diện hơn, ứng phó với “undetected application bindings” (các liên kết ứng dụng chưa được phát hiện) và các kịch bản đe dọa động, và là một nhóm quan trọng trong lĩnh vực này.</p>
+
+  <h3>1.2. Đóng góp chính (Main contributions) <span class="pg">tr. 3</span></h3>
+  <p>Kiểm thử bảo mật tự động bằng công cụ quét lỗ hổng có lợi thế lớn về tốc độ so với phương pháp thủ công. Tuy nhiên, chỉ dựa vào tốc độ là chưa đủ; phải bảo đảm cả hiệu suất và hiệu quả của các quá trình quét nhanh này. Bài nhấn mạnh rằng một hướng kiểm thử xâm nhập tự động thật sự hiệu quả phải cân bằng tốc độ với phân tích bảo mật toàn diện. Nhiều nghiên cứu trong tài liệu đưa ra các kịch bản kiểm thử và phân tích so sánh khác nhau để giải quyết mối lo này (Chu &amp; Lisitsa, 2018).</p>
+  <p class="muted">Trong bài, các ý dưới đây nằm liền trong một đoạn văn; ở đây tách thành gạch đầu dòng cho dễ đọc.</p>
+  <p>Đóng góp chính của bài là đưa ra góc nhìn cho thảo luận này bằng cách xem xét các kịch bản cụ thể và chứng minh hiệu quả cùng hạn chế của công cụ kiểm thử xâm nhập tự động, đồng thời nhấn mạnh sự cần thiết của cả hiệu suất lẫn hiệu quả. Để giải quyết các thách thức này, mục tiêu là:</p>
+  <ul>
+    <li>Phát triển một hướng kiểm thử xâm nhập tự động <b>lai</b>, kết hợp khả năng quét tốc độ cao của công cụ quét lỗ hổng với phân tích bảo mật chuyên sâu, giúp phát hiện nhanh lỗ hổng tiềm ẩn trong hệ thống quy mô lớn bằng thuật toán hiệu năng cao.</li>
+    <li>Ngoài ra, công cụ sẽ thực hiện quét bề mặt (“superficial scan”) và nổi bật nhờ phân tích bảo mật chuyên sâu, kịch bản kiểm thử theo từng ứng dụng và tính năng mô hình hóa mối đe dọa động. Nhờ đó hỗ trợ bảo vệ hệ thống bằng chiến lược bảo mật chủ động và phát triển giải pháp phản ứng trước các tấn công tiềm tàng.</li>
+    <li>Phương pháp cũng cần có giao diện thân thiện để hiểu kết quả, báo cáo kết quả bằng kỹ thuật trực quan hóa phong phú, và đưa ra khuyến nghị khắc phục lỗ hổng.</li>
+  </ul>
+  <p>Bằng cách tinh gọn quá trình đánh giá và khắc phục lỗ hổng, phương pháp này tăng khả năng phản ứng của đội an ninh mạng và góp phần tạo hạ tầng bảo mật bền vững hơn.</p>
+
+  <h3>1.3. Bố cục bài (Paper organization) <span class="pg">tr. 3</span></h3>
+  <p>Cấu trúc bài được thể hiện ở Hình 1. Mục 2 điểm lại chi tiết các nghiên cứu về phương pháp kiểm thử xâm nhập, nêu đóng góp và hạn chế của chúng. Mục 3 trình bày phương pháp, giải thích sự tích hợp giữa các bước cần thiết để kiểm thử xâm nhập tự động hiệu quả hơn. Mục 4 tập trung đánh giá hiệu năng của công cụ và kết quả thu được. Mục 5 nêu cách phát hiện hiệu quả các thách thức trong kiểm thử xâm nhập tự động và khuyến nghị khắc phục. Cuối cùng, Mục 6 tổng kết, xem xét tác động của công cụ tới an ninh mạng nói chung và đưa ra hướng cải tiến tiếp theo.</p>
+  <div class="fig" id="hinh1">
+    <img src="hinh/fig1.png" alt="Hình 1 trong bài báo: Step-by-step organization of the paper" loading="lazy">
+    <div class="cap"><b>Hình 1 (tr. 3):</b> “Step-by-step organization of the paper” — Bố cục bài theo từng bước. Nguồn: Kaya et al. (2026). Bấm để phóng to.</div>
+    <h4>Trên hình có gì</h4>
+    <ol>
+      <li><b>Introduction</b> (Giới thiệu): Problem statement, Main contributions, Paper organization.</li>
+      <li><b>Literature Review</b> (Tổng quan tài liệu): Traditional approaches, Automated approaches, Hybrid approaches.</li>
+      <li><b>Methodology</b> (Phương pháp): Reconnaissance &amp; scanning, Determining vulnerabilities, Module integration, Designing the interface, Reporting <span class="t ng" data-k="module">module</span>.</li>
+      <li><b>Application Results &amp; Evaluation</b> (Kết quả ứng dụng và đánh giá).</li>
+      <li><b>Challenges &amp; Solutions</b> (Thách thức và giải pháp).</li>
+      <li><b>Conclusion</b> (Kết luận).</li>
+    </ol>
+    <p class="muted">Mũi tên nối các khung theo thứ tự 1 → 2 → 3 → 4 → 5 → 6.</p>
+  </div>
+</section>
+
+<!-- 2 -->
+<section id="s2">
+  <h2><span class="num">2</span>Tổng quan tài liệu (Literature review)</h2>
+  <p><span class="pg">tr. 3</span> Tài liệu về chủ đề này cho thấy cả phương pháp kiểm thử xâm nhập thủ công lẫn tự động đều được dùng rộng rãi, nhất là để xác định lỗ hổng trong ứng dụng web. Các bài này có giá trị thông tin, nhưng cũng có một số ràng buộc kỹ thuật làm hạn chế khả năng khái quát.</p>
+
+  <h3>2.1. Hướng kiểm thử xâm nhập truyền thống <span class="pg">tr. 3</span></h3>
+  <p>Hướng truyền thống thường có sự can thiệp của con người và nhằm thực hiện quy trình một cách toàn diện, có hệ thống. Nhiều nghiên cứu đã xem xét hiệu quả và hạn chế của các phương pháp này:</p>
+  <div class="tbl"><table>
+    <tr><th>Nghiên cứu</th><th>Làm gì</th><th>Hạn chế bài nêu</th></tr>
+    <tr><td>Shah (2020)</td><td>So sánh tính dễ dùng và hiệu quả của các công cụ kiểm thử xâm nhập tự động bằng phương pháp lấy mẫu và một số tiêu chuẩn đánh giá.</td><td>Thiếu chi tiết về việc tối ưu các tham số ảnh hưởng lớn tới hiệu năng công cụ, như <b>độ phủ kiểm thử</b> (test coverage) và <b>độ sâu quét</b> (scan depth).</td></tr>
+    <tr><td>Al-Sabaawi (Al Shebli &amp; Beheshti, 2018)</td><td>Xem xét kỹ các quy trình và phần mềm kiểm thử xâm nhập, gồm cả tỉ lệ <span class="t ng" data-k="fpfn">false positive</span> và false negative.</td><td>Môi trường thử chưa đủ đại diện cho các trường hợp thực tế.</td></tr>
+    <tr><td>Casola et al. (2020)</td><td>Đề xuất phương pháp kiểm soát lỗ hổng cho ứng dụng trên đám mây.</td><td>Chỉ thử trên hai tầng kiến trúc; rất ít phân tích về độ vững trước môi trường đe dọa động.</td></tr>
+    <tr><td>Abu-Dabaseh &amp; Alshammari (2018)</td><td>Tổng quan kỹ các công cụ và tiêu chuẩn kiểm thử xâm nhập tự động.</td><td>Chưa đề cập thỏa đáng hiệu quả của công cụ trước các mối đe dọa thế hệ mới như <span class="t ng" data-k="zeroday">zero-day</span> và APT (advanced persistent threats).</td></tr>
+  </table></div>
+
+  <h3>2.2. Hướng kiểm thử xâm nhập tự động <span class="pg">tr. 3–4</span></h3>
+  <p>Công cụ kiểm thử tự động nhằm tinh gọn quy trình và giảm lỗi do con người. Nhiều giao thức và công cụ khác nhau đã được dùng trong lĩnh vực này.</p>
+  <ul>
+    <li><b>PETIoT (Bella et al., 2023):</b> một đề xuất <span class="t ng" data-k="killchain">Cyber Kill Chain</span> để đánh giá và xử lý lỗ hổng của thiết bị <span class="t ng" data-k="iot">IoT</span>, kết hợp pha tấn công và phòng thủ, có tính tới cấu trúc môi trường và mạng của thiết bị IoT. Áp dụng trên camera TP-Link Tapo C200, PETIoT tìm ra ba lỗ hổng zero-day (tấn công DoS, vượt qua phát hiện chuyển động, truyền video không mã hóa) và xây dựng giải pháp cho chúng. PETIoT cân bằng giữa tấn công và phòng thủ bằng cách cấu trúc quy trình <span class="t" data-k="vapt">VAPT</span> cho thiết bị IoT, và đánh giá chi tiết lỗ hổng theo chuẩn CVSS. <b>Hạn chế bài nêu:</b> PETIoT có thể phụ thuộc quá nhiều vào cấu trúc môi trường của thiết bị được dùng, khiến nó không phù hợp với một loại thiết bị cụ thể; yêu cầu phần cứng hoặc phần mềm của một số giải pháp có thể gây hạn chế về chi phí hoặc độ phức tạp; cần triển khai và thử thêm để thấy hết tác động.</li>
+    <li><b>Tudosi et al. (2023):</b> kiểm thử xâm nhập tập trung phát hiện và xử lý điểm yếu bảo mật trên tường lửa phân tán. Nghiên cứu đánh giá hiệu năng bảo mật của tường lửa mã nguồn mở dựa trên <span class="t ng" data-k="pfsense">pfSense</span> bằng cả phương pháp thủ công và tự động, dùng các công cụ như Nmap, <span class="t ng" data-k="nessus">Nessus</span> và Firewalk, và bàn cách tối ưu tính năng bảo mật của pfSense. Nghiên cứu chứng minh khả năng phát hiện và xử lý lỗ hổng của pfSense trong cấu hình tường lửa phân tán, với phân tích nhanh và toàn diện bằng Nessus. <b>Hạn chế bài nêu:</b> công cụ có thể bỏ sót một số loại lỗ hổng; kiểm thử thủ công có thể tốn thời gian và tài nguyên; lỗ hổng ở các bản pfSense cũ buộc phải liên tục cập nhật hệ thống.</li>
+    <li><b>Lakshmi et al. (2024):</b> tập trung vào quy trình <span class="t" data-k="vapt">VAPT</span> (Vulnerability Assessment and Penetration Testing), một phương pháp có hệ thống nhằm giảm rủi ro bằng cách phân tích lỗ hổng và mô phỏng việc khai thác chúng. Dùng các công cụ như Nmap, <span class="t ng" data-k="whois">Whois</span> và DNSwalk, đạt độ chính xác cao (90%) khi phát hiện lỗ hổng nhờ tích hợp các công cụ này. Công cụ giúp người dùng ưu tiên lỗ hổng theo mức nghiêm trọng và gợi ý giải pháp cho từng lỗ hổng, với thiết kế thân thiện. <b>Hạn chế bài nêu:</b> không bảo đảm tìm ra mọi lỗ hổng, thường cần con người can thiệp; lỗ hổng mức Critical và High có thể được ưu tiên trong khi mức thấp bị bỏ qua, có thể dẫn tới mối đe dọa về sau; công nghệ và phương pháp có thể được tối ưu cho một nhóm đối tượng cụ thể và không có tác dụng tương tự trên hệ thống khác.</li>
+  </ul>
+
+  <h3>2.3. Hướng kiểm thử xâm nhập lai <span class="pg">tr. 4</span></h3>
+  <p>Các phương pháp dùng AI mang lại kiểm thử thích ứng và thông minh cho môi trường phức tạp hơn, với mức quan tâm ngày càng tăng, nhất là trong lĩnh vực IoT.</p>
+  <ul>
+    <li><b>Akhilesh et al. (2022):</b> xây dựng khung kiểm thử xâm nhập tự động toàn diện cho IoT, tập trung vào quét lỗ hổng và xác thực khai thác. <b>Hạn chế bài nêu:</b> tính không đồng nhất và tài nguyên hạn chế của thiết bị IoT gây khó khăn lớn cho tính dễ dùng và khả năng áp dụng của các ca kiểm thử.</li>
+    <li>Nhiều nghiên cứu nhắc tới một công cụ kiểm thử xâm nhập tự động cho website: phát hiện lỗ hổng, xác định mức nghiêm trọng (critical, high, medium, low) và gợi ý giải pháp.</li>
+    <li><b>GCbTS (Hidayanto et al., 2024):</b> khung Graph Convolutional Two-Fish Security để bảo đảm an toàn dữ liệu trong mạng y tế, bảo vệ dữ liệu bằng xác minh dựa trên hash và mã hóa/giải mã. Hiệu năng cao, tỉ lệ lỗi thấp. <b>Hạn chế bài nêu:</b> chưa được thử với tấn công lượng tử.</li>
+    <li><b>Hu et al. (2020):</b> xây dựng khung kiểm thử xâm nhập tự động dựa trên học sâu để mô hình hóa bề mặt tấn công và tự động hóa đường khai thác. <b>Hạn chế bài nêu:</b> khả năng mở rộng và linh hoạt cho ứng dụng quy mô lớn còn đáng ngờ do dữ liệu huấn luyện ít đa dạng và hẹp.</li>
+  </ul>
+  <p>Tổng quan chi tiết hơn, gồm hạn chế và điểm mạnh của các hướng này, nằm ở Bảng 2. Dựa trên các khoảng trống đã nêu, hướng kiểm thử xâm nhập tự động trong bài nhằm đưa ra một giải pháp <b>thích ứng hơn, dựa trên chỉ số đo (“metric-driven”) và bền vững hơn</b> để khắc phục các thiếu sót này. <span class="pg">tr. 4</span></p>
+
+  <h3>Bảng 2. Tổng quan chi tiết các nghiên cứu <span class="pg">tr. 5</span></h3>
+  <div class="tbl"><table>
+    <tr><th>Nghiên cứu (năm)</th><th>Giao thức</th><th>Công cụ</th><th>Kiểu tấn công</th><th>Hệ điều hành</th><th>Lỗ hổng</th><th>Kết quả</th><th>Giải thích</th></tr>
+    <tr><td>Hu et al. (2020)</td><td><span class="t ng" data-k="https">HTTP</span>, HTTPS, <span class="t ng" data-k="tcpudp">TCP</span>, <span class="t ng" data-k="ftpssh">FTP</span></td><td>Metasploit, CyPROM</td><td>Remote Code Execution, Privilege Escalation, File Access</td><td>CentOS, Ubuntu, FreeBSD</td><td>CVE-2019-0211, CVE-2015-3306, CVE-2012-0053, CVE-2010-0820, CVE-2014-6321, CVE-2017-0022</td><td>Accuracy: 0,863</td><td>Mô hình đề xuất phát hiện được đường tấn công tối ưu nhất. Các lỗ hổng và phương thức tấn công dùng trong nghiên cứu giúp mô hình gợi ý được đường tấn công thực tế.</td></tr>
+    <tr><td>Hidayanto et al. (2024)</td><td>HTTP, HTTPS</td><td>OWASP, Burpsuite</td><td>SQL Injection, Directory Traversal, File Include, Parameter Tampering, Authentication Testing, XSS, Input Validation Testing</td><td>Linux</td><td>CWE-89, CWE-22, CWE-79, CWE-287, CWE-472, CWE-20C</td><td><b>OWASP Juice Shop:</b> lập bản đồ kiểm thử thủ công 12 s, tự động 0,21 s. <b>Startrek Payroll:</b> thủ công 10 s, tự động 0,03 s.</td><td>Tự động hóa tăng tốc độ và độ chính xác của kiểm thử xâm nhập, nhất là trên ứng dụng web phức tạp, tiết kiệm thời gian. Với tự động hóa, các bài kiểm thử không lỗi và tuân thủ tiêu chuẩn so với quy trình thủ công.</td></tr>
+    <tr><td>Lakshmi et al. (2024)</td><td>TCP, UDP, HTTPS, HTTP, DNS, RDP</td><td>Nmap, Whois, dnswalk</td><td>Information Gathering, Open Ports Attacks, Privilege Escalation, DNS Based Vulnerabilities, Domain Based Vulnerabilities</td><td>Windows, Linux</td><td>Critical, High, Medium, Low Vulnerability</td><td>Critical: STUXNET · High: giao thức RDP · Medium: phát hiện subdomain · Low: dịch vụ MS-SQL</td><td>Nhờ phát hiện được lỗ hổng mức critical, high, medium, low và information trên hệ thống mục tiêu, bảo mật hệ thống được tăng lên bằng cách ưu tiên và gợi ý giải pháp cho từng lỗ hổng.</td></tr>
+    <tr><td>Bella et al. (2023)</td><td>RTSP, ONVIF, H.264, SSL/TLS, UDP, HTTP, HTTPS</td><td>Nmap, <span class="t ng" data-k="wireshark">Wireshark</span>, <span class="t ng" data-k="netcat">Ettercap</span>, Nessus, SSL Packet Capture, IPTables</td><td>DoS, Man-in-the-Middle (MitM), Encrypted Traffic Analysis, Vulnerability Detection Attacks, Reconnaissance</td><td>Linux/Unix, Android</td><td>CWE-707, CWE-331, CWE-319</td><td>CVSS cho DOS: 6,5 (Middle) · CVSS cho IEEN: 5,4 (Middle) · CVSS cho CTVS: 8,8 (High)</td><td>Kết quả cho thấy lỗ hổng camera gây rủi ro nghiêm trọng về an toàn và quyền riêng tư của người dùng. Sau quy trình công bố có trách nhiệm với nhà sản xuất, các lỗ hổng đã được xử lý bằng bản <span class="t ng" data-k="firmware">firmware</span> cập nhật.</td></tr>
+    <tr><td>Tudosi et al. (2023)</td><td>NTP, DNS, <span class="t ng" data-k="icmp">ICMP</span>, TCP, UDP, HTTP, HTTPS, TLS</td><td>Nmap, Wireshark, Netcat, Nessus, Firewalking, Traceroute</td><td>Port Scanning, Banner Grabbing, Network Reconnaissance, Vulnerability Scanning, Timing Attacks, DDOS, MitM, Active Reconnaissance</td><td><span class="t ng" data-k="kali">Kali Linux</span>, pfSense, <span class="t ng" data-k="metasploitable">Metasploitable</span></td><td>CVE-2022-42247, CVE-2022-23993, CVE-2021-41282, CVE-2021-27933, CVE-2020-26693, CVE-2016-10709, CVE-2011-4197</td><td>CVSS cho lỗ hổng: 4,0–6,9 · CVSS cho Informational: 0,1–3,9 · Phân bố: 12% mức Medium, 88% mức Information</td><td>Kiểm thử cho thấy tường lửa phân tán có hạ tầng bảo mật mạnh, nhưng lỗ hổng mức trung bình ở các bản phần mềm cũ cần được xử lý bằng cấu hình cập nhật.</td></tr>
+    <tr><td>Granata et al. (2023)</td><td>NAS, AKA, RRC, Diameter, SS7, HTTP2, SCTP, GTP, SIP, DHCP</td><td>−</td><td>Resource Exhaustion, Eavesdropping, Jamming, Integrity Spoofing, Slow-rate DoS, Impersonation, Information Leak, Malware, Packet Injection, Exploit</td><td>Linux / Ubuntu, CentOS</td><td>CVE-2021-41556, CVE-2022-23222, CVE-2021-34761, CVE-2022-26134, CVE-2021-44142, CVE-2021-33856, CVE-2022-22963, CVE-2021-32626, CVE-2021-21703</td><td>Lập danh mục 167 mối đe dọa theo thành phần; xác định 56 mối đe dọa theo giao thức.</td><td>Đóng góp lớn nhờ đưa ra cách tiếp cận mới, có hệ thống cho đánh giá bảo mật và mô hình hóa mối đe dọa của hệ thống 5G. Phương pháp áp dụng được cả lý thuyết lẫn thực tế.</td></tr>
+    <tr><td>Akhilesh et al. (2022)</td><td>HTTP, HTTPS, SSH, Telnet, ZigBee, Wi-Fi, TLS, TCP, UDP, CoAP</td><td>Net Discover, Nmap, OWASP ZAP, Medusa, WhatWeb, Wireshark/Pyshark, Binwalk, Firmwalker, Tshark</td><td><span class="t ng" data-k="brute">Brute Force</span>, SQL Injection, XSS, Network Manipulation, Open Port Scanning, Vulnerable Firmware, MitM</td><td>Kali Linux, Windows, Virtual Machine</td><td>CVE-2019-15126, CVE-2021-22986, CVE-2020-3452, CVE-2021-33044, CVE-2017-0144, CVE-2018-0296, CVE-2016-10229, CVE-2021-23240, CVE-2019-1653, CVE-2020-16899</td><td>CVSS Tp-Link Plug: NaN · Tp-Link Bulb: 14,4 · Tp-Link Camera: 14,4 · Google Home Mini: 0 · LIFX Bulb: 0</td><td>Phần lớn lỗ hổng liên quan tới thiếu mã hóa và bảo mật của file firmware. Thiết kế bảo mật của Google Home Mini vững hơn các thiết bị khác. Việc dùng HTTPS thay vì HTTP và thiếu cơ chế xác minh firmware là vấn đề lớn ở thiết bị Tp-Link.</td></tr>
+  </table></div>
+  <p class="muted">Các con số và chữ trong Bảng 2 được chép đúng như bài in (vd “CWE-20C”, “Middle”, “14,4”, “NaN”).</p>
+</section>
+
+<!-- 3 -->
+<section id="s3">
+  <h2><span class="num">3</span>Phương pháp và triển khai (Methodology and implementation)</h2>
+  <p><span class="pg">tr. 4</span> Mục này mô tả chi tiết phương pháp dùng để kiểm thử xâm nhập và đánh giá lỗ hổng trên hệ thống mục tiêu. Như Hình 2, một công cụ kiểm thử xâm nhập tự động được lập trình theo phương pháp kiểm thử xâm nhập. Quy trình gồm nhiều pha trinh sát và quét cần thiết để xác định điểm yếu bảo mật tiềm ẩn và khai thác cấu hình sai trong kiến trúc hệ thống.</p>
+  <p>Như Hình 4, pha tích hợp <span class="t ng" data-k="module">module</span> dùng <span class="t ng" data-k="api">API</span> của công cụ <span class="t" data-k="zap">OWASP Zed Attack Proxy (ZAP)</span> để tự động hóa luồng quét ứng dụng web và phát hiện lỗ hổng. Việc triển khai được hỗ trợ bởi OWASP ZAP, cho phép tương tác tự động với <span class="t ng" data-k="endpoint">endpoint</span> mục tiêu qua API lập trình trong các chu kỳ kiểm thử. Sự hỗ trợ này được tăng cường bằng cách tích hợp OWASP API vào các <span class="t ng" data-k="script">script</span> của công cụ, giúp điều phối và kiểm soát hiệu quả các thao tác kiểm thử.</p>
+  <p>Phương pháp gồm <b>công cụ tự động và kỹ thuật thủ công</b> để phát hiện cổng mở, đánh giá phản hồi của dịch vụ, xác định lỗ hổng ứng dụng web và đánh giá cấu hình chứng chỉ SSL/TLS. Tác giả viết: “We are going to develop methods employing mixed network scanning through web application analysis and in-depth vulnerability detection”, tức sẽ phát triển các phương pháp kết hợp quét mạng với phân tích ứng dụng web và phát hiện lỗ hổng chuyên sâu, nhằm theo dõi các mối đe dọa nghe lén đối với tính bí mật, toàn vẹn và sẵn sàng của mục tiêu. Bài cũng trình bày chi tiết triển khai các công cụ chính dùng trong đánh giá: công cụ quét cổng, kiểm tra lỗ hổng dựa trên yêu cầu <span class="t ng" data-k="https">HTTP</span>, và khung phân tích chứng chỉ.</p>
+
+  <div class="fig" id="hinh2">
+    <img src="hinh/fig2.png" alt="Hình 2 trong bài báo: The proposed penetration test approach" loading="lazy">
+    <div class="cap"><b>Hình 2 (tr. 4):</b> “The proposed penetration test approach” — Hướng kiểm thử xâm nhập được đề xuất. Nguồn: Kaya et al. (2026). Bấm để phóng to.</div>
+    <h4>Trên hình có gì</h4>
+    <p>7 biểu tượng nối bằng mũi tên, từ trái sang phải:</p>
+    <ol>
+      <li>Scope Definition (xác định phạm vi)</li>
+      <li>Exploration (khám phá)</li>
+      <li>Vulnerability Scanning (quét lỗ hổng)</li>
+      <li>System Attack (tấn công hệ thống)</li>
+      <li><span class="t ng" data-k="postexp">Post-Exploitation</span> steps (các bước sau khai thác)</li>
+      <li>Footprint Deletion (xóa dấu vết)</li>
+      <li>Reporting (báo cáo)</li>
+    </ol>
+    <p class="muted">Bài không có đoạn văn giải thích riêng từng bước của Hình 2; chỉ nói công cụ được lập trình theo phương pháp kiểm thử xâm nhập như Hình 2 (tr. 4).</p>
+  </div>
+
+  <h3 id="s31">3.1. Trinh sát và quét (Reconnaissance and scanning) <span class="pg">tr. 6–7</span></h3>
+  <p><span class="t" data-k="portscan">Quét cổng</span> cực kỳ quan trọng với an ninh mạng. Ý tưởng chính là kết nối tới hệ thống mục tiêu (bài viết “connecting to a remote user who possesses the target system”) và tìm ra các cổng đang mở cùng dịch vụ chạy trên đó, bằng các công cụ như <span class="t" data-k="nmap">Nmap</span> và <span class="t ng" data-k="masscan">Masscan</span>. Đôi khi các công cụ có kiểu quét <span class="t ng" data-k="tcpudp">TCP</span> Connect, SYN Scan hoặc UDP Scan.</p>
+  <div class="card">
+    <ul class="clean">
+      <li><b>Kiểm tra trạng thái cổng (Port Status Check):</b> kiểm tra bằng cách tạo kết nối và xác định cổng còn hoạt động hay bị chặn. Luồng trạng thái được xác thực theo <span class="t" data-k="handshake">bắt tay 3 bước TCP</span>: máy khách gửi SYN để hỏi cổng có mở không; nếu cổng mở, máy chủ trả SYN-ACK cho biết cổng đang hoạt động và sẵn sàng kết nối. Quá trình gồm các gói tin từ máy khách gửi tới đích, với một ACK được gửi lại (“with an ACK sent back from the destination client”). Trạng thái cổng quan trọng với bảo mật và quản trị mạng vì cổng mở có thể để lộ điểm yếu bị tấn công.
+        <div><code>Status(P<sub>i</sub>) = 1 nếu Connect(P<sub>i</sub>) = Success; 0 trong trường hợp khác</code> — (Phương trình 1)</div></li>
+      <li><b>Phát hiện cổng mở (Detection of Open Ports):</b> chỉ chọn các cổng mở trong tập mọi cổng, dựa trên trạng thái ở Phương trình 1.
+        <div><code>Open_Ports = { P<sub>i</sub> | Status(P<sub>i</sub>) = 1 }</code> — (Phương trình 2)</div></li>
+      <li><b>Xác định thông tin dịch vụ (Resolving Service Information):</b> tên dịch vụ của cổng mở được xác định từ số cổng, theo một bảng ánh xạ số cổng – tên dịch vụ có sẵn.
+        <div><code>Service(P<sub>i</sub>) = GetServiceByPort(P<sub>i</sub>)</code> — (Phương trình 3)</div></li>
+    </ul>
+  </div>
+  <p>Để đánh giá hiệu năng và thông tin liên kết của website, các bước sau được thực hiện; như Hình 3, các chỉ số hiệu năng của site tham chiếu được so với site được quét. Hình 3 nêu các chỉ số chính: thời gian phản hồi, kích thước dữ liệu, số request, tỉ lệ lỗi, độ trễ kết nối và tốc độ tải xuống. Các chỉ số được trình bày trực quan để thấy rõ hiệu năng hai site khác nhau thế nào. Các quá trình trong pha Trinh sát và Quét rất cần thiết để thu thập thông tin quan trọng về site và hiểu lỗ hổng của nó.</p>
+  <div class="card">
+    <ul class="clean">
+      <li><b>Đo thời gian phản hồi:</b> <code>T<sub>response</sub> = T<sub>end</sub> − T<sub>start</sub></code> (Phương trình 4), với T<sub>start</sub> là lúc gửi request, T<sub>end</sub> là lúc nhận được phản hồi.</li>
+      <li><b>So sánh tốc độ:</b> tốc độ của website được tính theo phần trăm so với site tham chiếu: <code>S<sub>relative</sub> = T<sub>reference</sub> / T<sub>response</sub> × 100</code> (Phương trình 5), với T<sub>reference</sub> là thời gian phản hồi của site tham chiếu.</li>
+      <li><b>Phân giải địa chỉ IP:</b> xác định địa chỉ IP ứng với một URL, nhờ <span class="t" data-k="dns">DNS</span> chuyển tên miền dễ đọc thành địa chỉ IP: <code>IP(URL) = DNSResolve(URL)</code> (Phương trình 6).</li>
+      <li><b>Phân tích chứng chỉ SSL:</b> thời hạn hiệu lực của chứng chỉ là khoảng thời gian chứng chỉ SSL được máy khách tin cậy và bảo đảm truyền thông an toàn: <code>Validity = T<sub>end</sub> − T<sub>start</sub></code> (Phương trình 7), với T<sub>start</sub> là ngày bắt đầu, T<sub>end</sub> là ngày hết hạn của chứng chỉ.</li>
+      <li><b>Liệt kê subdomain:</b> <code>Subdomains(D) = { S<sub>i</sub> | S<sub>i</sub> ⊆ D }</code> (Phương trình 8), với D là tên miền chính, S<sub>i</sub> là các subdomain.</li>
+    </ul>
+  </div>
+
+  <div class="fig" id="hinh3">
+    <img src="hinh/fig3.png" alt="Hình 3 trong bài báo: Comparative analysis of scanned and reference websites" loading="lazy">
+    <div class="cap"><b>Hình 3 (tr. 6):</b> “Comparative analysis of scanned and reference websites” — Phân tích so sánh website được quét và website tham chiếu. Nguồn: Kaya et al. (2026). Bấm để phóng to.</div>
+    <h4>Số liệu in trên hình</h4>
+    <div class="tbl"><table>
+      <tr><th>Chỉ số</th><th class="c">Reference Website (site tham chiếu)</th><th class="c">Scanned Website (site được quét)</th></tr>
+      <tr><td>Response Time (thời gian phản hồi)</td><td class="c">550 ms</td><td class="c">250 ms</td></tr>
+      <tr><td>Data Size (kích thước dữ liệu)</td><td class="c">2000 KB</td><td class="c">1600 KB</td></tr>
+      <tr><td>Request Count (số request)</td><td class="c">120</td><td class="c">150</td></tr>
+      <tr><td>Error Rate (tỉ lệ lỗi)</td><td class="c">0,5%</td><td class="c">1,2%</td></tr>
+      <tr><td>Connection Latency (độ trễ kết nối)</td><td class="c">50 ms</td><td class="c">100 ms</td></tr>
+      <tr><td>Download Speed (tốc độ tải xuống)</td><td class="c">2,5 MB/s</td><td class="c">1,8 MB/s</td></tr>
+    </table></div>
+    <p class="muted">Bài không cho biết hai website này là website nào.</p>
+  </div>
+
+  <h3 id="s32">3.2. Xác định các loại lỗ hổng (Determining types of vulnerabilities) <span class="pg">tr. 7</span></h3>
+  <p>Các loại lỗ hổng, mô tả chi tiết, phương pháp phát hiện và giao thức liên quan đã được xem xét kỹ và phân loại rõ ở Bảng 3. Như Hình 4, nhiều loại lỗ hổng được phát hiện bằng <b>script Python</b>, một số được xác định qua <b>tích hợp module ZAP</b>.</p>
+
+  <h3>Bảng 3. Tóm tắt loại lỗ hổng, giao thức, mô tả và phương pháp phát hiện <span class="pg">tr. 7</span></h3>
+  <div class="tbl"><table>
+    <tr><th>Loại lỗ hổng</th><th>Giao thức</th><th>Mô tả</th><th>Phương pháp phát hiện</th></tr>
+    <tr><td><b>Port Scanning</b></td><td>TCP, UDP, <span class="t ng" data-k="icmp">ICMP</span>, IP</td><td>Xác định cổng mở và dịch vụ đang chạy để phát hiện lỗ hổng.</td><td>Dùng các kỹ thuật quét như TCP Connect, SYN Scan, UDP Scan (vd công cụ Nmap, Masscan).</td></tr>
+    <tr><td><b>SQL Injection</b></td><td>HTTP, HTTPS</td><td>Xảy ra khi đầu vào chưa lọc của người dùng được đưa vào truy vấn SQL.</td><td>Gửi <span class="t ng" data-k="payload">payload</span> (<code>' OR 1=1–</code>, <code>' OR '1'='1</code>) và phân tích phản hồi: <code>R<sub>response</sub> ≠ R<sub>normal</sub></code>.</td></tr>
+    <tr><td><b>Cross-Site Scripting</b></td><td>HTTP, HTTPS, SMTP, <span class="t ng" data-k="ftpssh">FTP</span></td><td>Chèn đầu vào chưa lọc của người dùng vào mã HTML/JS.</td><td>Gửi script độc hại (<code>&lt;script&gt;alert('hi')&lt;/script&gt;</code>) và kiểm tra phản hồi: <code>C<sub>content</sub> ⊇ P<sub>payload</sub></code>.</td></tr>
+    <tr><td><b>Command Injection</b></td><td>SSH, HTTP, HTTPS</td><td>Xảy ra khi đầu vào người dùng được đưa vào lệnh hệ thống.</td><td>Phân tích đầu ra của lệnh để xác minh: <code>R<sub>response</sub> ⊇ R<sub>expected</sub></code>.</td></tr>
+    <tr><td><b>Directory Traversal</b></td><td>HTTP, HTTPS</td><td>Đi lại trong hệ thống file thông qua đầu vào người dùng.</td><td>Gửi payload (<code>?file=./../etc/passwd</code>) và kiểm tra phản hồi: <code>F<sub>accessed</sub> ⊇ F<sub>restricted</sub></code>.</td></tr>
+    <tr><td><b>Local File Inclusion</b></td><td>HTTP, HTTPS</td><td>Nạp và truy cập file cục bộ trên máy chủ.</td><td>Kiểm tra phản hồi: <code>C<sub>content</sub> ⊇ F<sub>local</sub></code>.</td></tr>
+    <tr><td><b>Privilege Escalation</b></td><td>SSH, RDP</td><td>Tăng đặc quyền của người dùng có đặc quyền thấp.</td><td>Xác minh thay đổi đặc quyền: <code>P<sub>low</sub> → P<sub>high</sub></code>.</td></tr>
+    <tr><td><b>Remote File Inclusion</b></td><td>HTTP, FTP, HTTPS</td><td>Xảy ra khi file từ xa được đưa vào máy chủ.</td><td>Dùng payload <code>?file={malicious_url}</code>; <code>C<sub>content</sub> ⊇ F<sub>remote</sub></code>.</td></tr>
+    <tr><td><b>Broken Authentication</b></td><td>SMTP, IMAP/POP3</td><td>Khai thác điểm yếu trong quá trình xác thực.</td><td>Xác minh truy cập trái phép: <code>A<sub>access</sub> ⊇ U<sub>unauthorized</sub></code>.</td></tr>
+    <tr><td><b>Insecure Direct Object References</b></td><td>HTTP, FTP, HTTPS</td><td>Cho phép truy cập trái phép vào tài nguyên bị hạn chế.</td><td>Thay đổi tham số URL và xác minh truy cập: <code>R<sub>accessed</sub> ⊇ R<sub>restricted</sub></code>.</td></tr>
+    <tr><td><b>Cross-Site Request Forgery</b></td><td>HTTP, HTTPS</td><td>Lừa người dùng thực hiện yêu cầu độc hại.</td><td>So sánh yêu cầu của người dùng và yêu cầu độc hại: <code>S<sub>request</sub> ∩ S<sub>malicious</sub> ≠ ∅</code>.</td></tr>
+    <tr><td><b>Buffer Overflow</b></td><td>TCP, UDP</td><td>Tràn bộ nhớ xảy ra, cho phép thực thi mã độc.</td><td>Phân tích điều kiện tràn bộ đệm: <code>B<sub>buffer</sub></code> bị <code>C<sub>code</sub></code> ghi tràn.</td></tr>
+    <tr><td><b>Denial of Service</b></td><td>TCP, UDP, ICMP</td><td>Làm quá tải hệ thống để khiến nó không dùng được.</td><td>Phân tích lưu lượng: <code>T<sub>traffic</sub> ≥ T<sub>capacity</sub></code>.</td></tr>
+    <tr><td><b>Session Fixation</b></td><td>HTTP, HTTPS</td><td>Truy cập trái phép bằng một session ID cố định.</td><td>Xác minh session ID cố định: <code>S<sub>session</sub> = S<sub>fixed</sub></code>.</td></tr>
+    <tr><td><b>XML External Entity</b></td><td>HTTP, HTTPS</td><td>Khai thác quá trình xử lý XML để đưa tài nguyên bên ngoài vào.</td><td>Phân tích nội dung dữ liệu: <code>X<sub>data</sub> ⊇ X<sub>external</sub></code>.</td></tr>
+    <tr><td><b>Man-in-the-Middle</b></td><td>TCP, HTTPS, DNS</td><td>Chặn và thao túng dữ liệu trong quá trình truyền.</td><td>Phân tích trạng thái dữ liệu: <code>M<sub>intercepted</sub> → M<sub>manipulated</sub></code>.</td></tr>
+  </table></div>
+
+  <h3>3.2.1. Lỗ hổng chèn mã (Injection vulnerabilities) <span class="pg">tr. 7, 9</span></h3>
+  <p><b>SQL Injection.</b> Trong công cụ kiểm thử xâm nhập, phát hiện SQL Injection là một trong những phương pháp dùng nhiều nhất khi quét lỗ hổng tự động. SQL Injection là lỗ hổng xảy ra khi đầu vào người dùng được đưa vào truy vấn SQL mà không được lọc. Để phát hiện, trước tiên các payload phổ biến như <code>' OR 1=1–</code> hoặc <code>' OR '1'='1</code> được gửi tới URL mục tiêu. Phản hồi từ máy chủ sau đó được xem xét; nếu phát hiện có sai lệch so với hành vi chuẩn thì lỗ hổng được xác nhận. Quá trình này biểu diễn bằng <code>R<sub>response</sub> ≠ R<sub>normal</sub></code>, với R<sub>response</sub> là phản hồi của máy chủ sau khi gửi payload, R<sub>normal</sub> là phản hồi chuẩn mong đợi. Một đoạn mã Python mẫu để phát hiện SQL Injection dựa trên việc gửi payload và phân tích phản hồi. Algorithm 1 trình bày kỹ thuật thực hiện SQL Injection và cách hệ thống tự động kiểm tra mọi subdomain.</p>
+  <div class="card">
+    <b>Algorithm 1. Thuật toán của đoạn script phát hiện tấn công SQL injection</b> <span class="pg">tr. 7</span>
+<pre class="algo">Đầu vào (Require): URL U, tập payload P:
+ 1: { "' OR 1=1; –",
+ 2:   "' OR '1'='1",
+ 3:   "' or",
+ 4:   "– or",
+ 5:   "1' ORDER BY 1–",
+ 6:   "1' UNION SELECT 1, 2, 3–",
+ 7:   "OR 1 =1",
+ 8:   "HAVING 1 =1",
+ 9:   "AND 1=1",
+10:   "WHERE 1 =1",
+11:   …}
+12:   ⊳ Bộ quét này dùng 300 payload SQL Injection khác nhau.
+13: Gửi request GET tới U với từng payload trong P
+14: với mỗi payload p ∈ P:
+15:     Gửi request tới U với payload p
+16:     nếu mã trạng thái của phản hồi là 200 thì
+17:         Ghi nhận lỗ hổng cho U với payload p
+18:     hết nếu
+19: hết vòng lặp
+20: trả về kết quả quét</pre>
+  </div>
+  <p><b>Command Injection.</b> <span class="pg">tr. 9</span> Xảy ra khi đầu vào người dùng được đưa vào lệnh hệ thống mà không được kiểm tra, cho phép kẻ tấn công chạy lệnh không mong muốn trên hệ thống mục tiêu. Đầu ra thu được được xem xét để tìm sai lệch so với hành vi chuẩn: <code>R<sub>response</sub> ⊇ R<sub>expected</sub></code>, với R<sub>response</sub> là phản hồi sau khi gửi lệnh, R<sub>expected</sub> là phản hồi mong đợi với đầu vào bình thường.</p>
+  <p><b>XML External Entity (XXE) Injection.</b> Lỗ hổng chèn mã cho phép kẻ tấn công khai thác giao dịch XML để thao túng dữ liệu hệ thống và trích xuất thông tin từ nguồn bên ngoài: <code>X<sub>data</sub> ⊇ X<sub>external</sub></code>, với X<sub>data</sub> là dữ liệu XML, X<sub>external</sub> là nguồn bên ngoài.</p>
+
+  <h3>3.2.2. Cross-site scripting và giả mạo yêu cầu (forgery) <span class="pg">tr. 9</span></h3>
+  <p><b>XSS.</b> Lỗ hổng XSS xuất hiện khi mã HTML hoặc JavaScript chứa đầu vào người dùng không được lọc đúng. Để phát hiện, trước tiên công cụ xác định mọi form trên trang web mục tiêu. Payload chứa mã JavaScript độc hại, như <code>&lt;script&gt;alert('hi')&lt;/script&gt;</code>, được gửi vào từng trường của form. Phản hồi của máy chủ xác minh việc mã độc được thực thi; lỗ hổng được xác nhận nếu phản hồi chứa và thực thi payload. Mô hình: <code>C<sub>content</sub> ⊇ P<sub>payload</sub></code>, với C<sub>content</sub> là nội dung máy chủ trả về, P<sub>payload</sub> là payload độc hại đã gửi.</p>
+  <div class="card">
+    <b>Algorithm 2. Thuật toán của đoạn script phát hiện tấn công XSS</b> <span class="pg">tr. 9</span>
+<pre class="algo">Đầu vào (Require): URL U, tập payload P:
+ 1: { "&lt;script&gt;alert(1)&lt;/script&gt;",
+ 2:   "&lt;img src=x onerror=alert(1)&gt;",
+ 3:   "'&gt;&lt;svg onload=alert(1)&gt;",
+ 4:   …}
+ 5: Phân tích U để lấy ra các form
+ 6: với mỗi form F trong các form:
+ 7:     Lấy action, method và các input của F
+ 8:     với mỗi payload p ∈ P:
+ 9:         Điền p vào các input và gửi form
+10:         nếu p ∈ nội dung phản hồi thì
+11:             Ghi nhận lỗ hổng cho U và F
+12:         hết nếu
+13:     hết vòng lặp
+14: hết vòng lặp
+15: trả về kết quả quét</pre>
+  </div>
+  <p>Như Algorithm 2, payload độc hại được chèn vào các trường form và phản hồi của máy chủ được phân tích để xác minh lỗ hổng.</p>
+  <p><b>CSRF</b> là mối đe dọa trong đó kẻ tấn công lợi dụng một người dùng cuối bằng cách giả vờ gửi cho họ một lệnh giả mạo. Người dùng thường không biết và vì thế thực hiện yêu cầu của kẻ tấn công. Biểu diễn: <code>S<sub>request</sub> ∩ S<sub>malicious</sub> ≠ ∅</code>, với S<sub>request</sub> là yêu cầu của người dùng, S<sub>malicious</sub> là yêu cầu độc hại của kẻ tấn công.</p>
+
+  <h3>3.2.3. File inclusion và directory traversal <span class="pg">tr. 9</span></h3>
+  <p><b>Directory traversal</b> cho phép kẻ tấn công đi lại trong hệ thống file do đầu vào không được kiểm tra. Lỗ hổng được xác nhận nếu payload gửi đi cho phép truy cập nội dung của file không mong muốn: <code>F<sub>accessed</sub> ⊇ F<sub>restricted</sub></code>, với F<sub>accessed</sub> là file đã truy cập, F<sub>restricted</sub> là file bị hạn chế.</p>
+  <p><b>Local File Inclusion (LFI)</b>: do thiếu lọc đầu vào, LFI cho phép tải lên file cục bộ (“enables the uploading of local files”). Ví dụ payload: <code>?file=./../etc/passwd</code>, <code>?page=./../var/log/apache2/access.log</code>. Nếu phản hồi chứa nội dung file mục tiêu thì phát hiện có lỗ hổng: <code>C<sub>content</sub> ⊇ F<sub>local</sub></code>, với C<sub>content</sub> là phản hồi máy chủ, F<sub>local</sub> là file cục bộ bị nhắm tới.</p>
+  <p><b>Remote File Inclusion (RFI)</b> xuất hiện khi máy chủ đưa vào một file bên ngoài. Payload để phát hiện: <code>?file=http://malicious.com/shell.txt</code>, <code>?page=http://attacker.com/backdoor.php</code>. Nếu file kẻ tấn công tải lên được thực thi trong phản hồi thì lỗ hổng được xác nhận: <code>C<sub>content</sub> ⊇ F<sub>remote</sub></code>, với F<sub>remote</sub> là file tải lên từ xa.</p>
+
+  <h3>3.2.4. Lỗi xác thực và phân quyền (Authentication and authorization flaws) <span class="pg">tr. 9</span></h3>
+  <p><b>Broken authentication</b> xảy ra khi các cách như dùng tên đăng nhập và mật khẩu mặc định, hoặc tấn công <span class="t ng" data-k="brute">brute-force</span>, khai thác điểm yếu của quá trình xác thực. Để xác nhận lỗ hổng cần đạt được truy cập trái phép: <code>A<sub>access</sub> ⊇ U<sub>unauthorized</sub></code>, với A<sub>access</sub> là quyền truy cập được cấp, U<sub>unauthorized</sub> là người dùng không có quyền.</p>
+  <p><b>Insecure Direct Object References (IDOR)</b> do thiếu kiểm soát phân quyền. Ví dụ, đổi tham số <code>id=1234</code> trên URL thành <code>?id=5678</code> để thử truy cập tài nguyên khác. Nếu truy cập được thông tin của người dùng khác thì phát hiện có lỗ hổng: <code>R<sub>accessed</sub> ⊇ R<sub>restricted</sub></code>, với R<sub>accessed</sub> là tài nguyên đã truy cập, R<sub>restricted</sub> là tài nguyên bị truy cập trái phép.</p>
+  <p><b>Privilege escalation</b> là khi người dùng đặc quyền thấp giành được đặc quyền cao hơn trong hệ thống, thường do lỗi phần mềm hoặc cấu hình sai: <code>P<sub>low</sub> → P<sub>high</sub></code>, với P<sub>low</sub> là mức truy cập của người dùng đặc quyền thấp, P<sub>high</sub> là đặc quyền của người dùng đặc quyền cao.</p>
+
+  <h3>3.2.5. Tấn công mạng và phiên (Network and session attacks) <span class="pg">tr. 9</span></h3>
+  <ul>
+    <li><b>Buffer overflow:</b> lỗ hổng tràn bộ đệm khiến mã độc được thực thi do vượt giới hạn bộ nhớ của ứng dụng: <code>B<sub>buffer</sub></code> bị <code>C<sub>code</sub></code> ghi tràn, với B<sub>buffer</sub> là vùng nhớ bị tràn, C<sub>code</sub> là mã độc đang cố chạy.</li>
+    <li><b>Denial of Service (DoS):</b> làm quá tải hệ thống mục tiêu khiến nó không truy cập được; phần lớn các tấn công này làm gián đoạn dịch vụ: <code>T<sub>traffic</sub> ≥ T<sub>capacity</sub></code>, với T<sub>traffic</sub> là lượng lưu lượng quá mức hướng tới hệ thống, T<sub>capacity</sub> là khả năng chịu tải của hệ thống.</li>
+    <li><b>Social engineering</b> (tấn công phi kỹ thuật): thao túng con người để vượt qua bảo mật, về cốt lõi dựa vào thao túng tâm lý để lấy thông tin hoặc quyền truy cập. Bài viết công thức: <code>T<sub>traffic</sub> ≥ T<sub>capacity</sub>, M<sub>manipulation</sub> ∩ R<sub>victim</sub> ≠ ∅</code>, với M<sub>manipulation</sub> là quá trình thao túng, R<sub>victim</sub> là phản hồi của nạn nhân.</li>
+    <li><b>Session fixation:</b> phiên có thể bị khai thác vì việc cố định phiên của người dùng khiến bên thứ ba độc hại truy cập được; lỗ hổng là kết quả của lỗi trong cách xác thực phiên: <code>S<sub>session</sub> = S<sub>fixed</sub></code>, với S<sub>session</sub> là phiên của người dùng, S<sub>fixed</sub> là thông tin phiên cố định.</li>
+    <li><b>Man-in-the-Middle (MitM):</b> cho phép thao túng dữ liệu bằng cách chặn dữ liệu trên đường truyền, bí mật theo dõi và thay đổi liên lạc giữa hai bên: <code>M<sub>intercepted</sub> → M<sub>manipulated</sub></code>, với M<sub>intercepted</sub> là dữ liệu bị chặn, M<sub>manipulated</sub> là dữ liệu bị thao túng.</li>
+  </ul>
+
+  <div class="fig" id="hinh4">
+    <img src="hinh/fig4.png" alt="Hình 4 trong bài báo: Detailed flowchart of the proposed penetration test approach" loading="lazy">
+    <div class="cap"><b>Hình 4 (tr. 8):</b> “Detailed flowchart of the proposed penetration test approach” — Lưu đồ chi tiết của hướng kiểm thử xâm nhập đề xuất. Nguồn: Kaya et al. (2026). Bấm để phóng to.</div>
+    <p>Bài nhắc tới Hình 4 ở tr. 4 (pha tích hợp module dùng ZAP API) và tr. 7 (nhiều lỗ hổng phát hiện bằng script Python, một số qua tích hợp module ZAP). Hình gồm 4 khung xếp từ trên xuống, nối bằng mũi tên. Dưới đây chép lại chữ in trong từng khung.</p>
+    <div class="layer"><b>Khung 1 — Reconnaissance and Scanning (Trinh sát và quét)</b>
+      <ul>
+        <li>Bên trái: PC, biểu tượng NMAP, Website (https://). Mũi tên SYN từ PC tới Website, SYN-ACK từ Website về PC, ACK từ PC tới Website. Bên dưới có Phương trình 1 và 2: <code>Status(P<sub>i</sub>) = 1 nếu Connect(P<sub>i</sub>) = Success, 0 otherwise</code>; <code>Open_Ports = {P<sub>i</sub> | Status(P<sub>i</sub>) = 1}</code>.</li>
+        <li>“HTTP Error Codes”: 1XX INFORMATIONAL, 2XX SUCCESS, 3XX REDIRECTION, 4XX CLIENT ERROR, 5XX SERVER ERROR.</li>
+        <li>Một dải các giai đoạn tải trang: DNS Lookup, Connect, Redirect, First Byte, Content Download, DOM Load, Page Load; mốc FCP và LCP trên các màn hình 0s, 0.2s, 0.4s, 0.7s; “Time to Interactive”. Hai mũi tên đứt nét: “Response Time” và “Full Page Response Time”.</li>
+        <li>Hai đồng hồ: “Reference Website” A — Good; “Scanned Website” B — Bad.</li>
+      </ul>
+    </div>
+    <div class="layer"><b>Khung 2 — Determining Types of Vulnerabilities (Xác định loại lỗ hổng)</b>
+      <ul>
+        <li>Chú giải màu: SQL Injection Attack (SQLi), Cross Site Scripting (XSS), IDOR, Command Injection, Directory Traversal, Broken Authentication, Remote File Inclusion (RFI), Local File Inclusion (LFI).</li>
+        <li>Giữa hình: Client — Website — Database. Client gửi <code>POST / comment.php? text=&lt;script&gt;alert(1)&lt;/script&gt;</code> tới Website; Website gửi <code>INSERT … &lt;script&gt;alert(1)&lt;/script&gt;</code> vào Database; <code>SELECT … =&gt; &lt;script&gt;alert(1)&lt;/script&gt;</code> trả về; Website trả cho Client <code>&lt;html&gt; &lt;script&gt;alert(1)&lt;/script&gt; &lt;html&gt;</code>.</li>
+        <li>Chữ chú thích trên hình: “A vulnerability in input fields allows SQL commands.” · “The database executes the injected query.” · “Exploits input fields to access restricted server files during a penetration test.” · “Penetration testing detects Command Injection by exploiting input fields to run system commands.” · “Access is granted to view or modify data.”</li>
+        <li>Các nhãn khác: Remote File Inclusion (RFI) phía trên Website; Local File Inclusion (LFI) phía dưới Website; usernames.txt, passwords.txt nối tới ô đăng nhập User — Broken Authentication; <code>Id=1234 --&gt; Id=1235</code> giữa hai người dùng — IDOR (Insecure Direct Object References).</li>
+      </ul>
+    </div>
+    <div class="layer"><b>Khung 3 — Module Integration and Interface (Tích hợp module và giao diện)</b>
+      <ul>
+        <li>python → API → ZAP, chú thích “Connecting to the ZAP API using a Python script.”</li>
+        <li>Ô <code>base_url= "www.penetrationtest.com"</code>, chú thích “After the connection is established, the function <code>zap.spider.scan(url=base_url)</code> is used to perform a deep scan of the website.”</li>
+        <li>Chú giải màu: XML External Entity (XXE) Injection, Cross-Site Request Forgery (CSRF), Privilege Escalation, Session Fixation, Man-in-the-Middle (MitM) Attack, DDoS (Distributed Denial of Service).</li>
+        <li>Sơ đồ DDoS (nhiều máy tính tới máy chủ), chú thích “The types of attacks in the penetration testing process are carried out in detail with Python scripts, and vulnerabilities are identified.”</li>
+        <li>“CustomTkinter is used for interface design.”</li>
+      </ul>
+    </div>
+    <div class="layer"><b>Khung 4 — Reporting Module (Module báo cáo)</b>
+      <ul>
+        <li>Các mức rủi ro: <span class="pill p-info">Informational</span> Non-critical information, no security risk (thông tin không quan trọng, không có rủi ro bảo mật) · <span class="pill p-low">Low</span> Minor issues with minimal impact (vấn đề nhỏ, ảnh hưởng tối thiểu) · <span class="pill p-med">Medium</span> Moderate risks with potential impact (rủi ro vừa, có thể gây ảnh hưởng) · <span class="pill p-high">High</span> Serious risks requiring immediate attention (rủi ro nghiêm trọng, cần xử lý ngay).</li>
+        <li>Biểu tượng python, CustomTkinter, PyViz, matplotlib → PDF, HTML.</li>
+        <li>Ví dụ một nút đồ thị “Information Disclosure - Suspicious Comments” nối với nút “Informational”, kèm khung chi tiết: Risk Level: Informational; Resolved: Unresolved; Description; Solution.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 id="s33">3.3. Tích hợp module (Module integration) <span class="pg">tr. 10</span></h3>
+  <p>Dùng Python API của ZAP, nhóm tác giả đã phát triển các thuật toán cho quét, trinh sát và phát hiện lỗ hổng bên cạnh công cụ kiểm thử xâm nhập tự động, và bổ sung kỹ thuật mới vào các quá trình này. OWASP ZAP là công cụ mạnh để phân tích lỗ hổng ứng dụng web và có vai trò quan trọng trong việc tăng cường quy trình kiểm thử xâm nhập tự động. Ngoài ra, thư viện <span class="t" data-k="pyvis">pyvis</span> trực quan hóa đầu ra từ ZAP API, giúp phân tích lỗ hổng hiệu quả hơn. Nhờ đó quy trình kiểm thử xâm nhập tự động không chỉ nhanh hơn mà còn toàn diện hơn và dễ hiểu bằng hình ảnh.</p>
+  <div class="card">
+    <b>Algorithm 3. Tích hợp module ZAP</b> <span class="pg">tr. 10</span>
+<pre class="algo">Đầu vào (Require): URL gốc U, ZAP API Key
+ 1: Khởi tạo ZAP client
+ 2: Bắt đầu quét URL U
+ 3: Chờ quét xong
+ 4: Lấy các cảnh báo (alerts) từ ZAP
+ 5: với mỗi cảnh báo trong danh sách cảnh báo:
+ 6:     Phân loại cảnh báo theo mức rủi ro (Low, Medium, High, Informational)
+ 7: hết vòng lặp
+ 8: Tạo và lưu biểu đồ tròn phân bố rủi ro
+ 9: Tạo và lưu biểu đồ cột cho loại lỗ hổng và URL bị nhắm tới
+10: Tạo và lưu báo cáo Excel liệt kê lỗ hổng
+11: Tạo và lưu hình treemap
+12: trả về các lỗ hổng đã phân loại và tổng số cảnh báo</pre>
+  </div>
+  <p>Như Algorithm 3, các bước tích hợp module với ZAP API như sau. Thư viện <span class="t" data-k="zapv2">zapv2</span> (Python API của ZAP) được dùng để quét bảo mật tự động và quản lý quá trình báo cáo. Tích hợp gồm nhiều giai đoạn:</p>
+  <ol>
+    <li>Một script Python kết nối với ZAP API.</li>
+    <li>Sau khi kết nối, bộ quét khởi chạy quét bảo mật trên URL mục tiêu. Đây là chỗ thực hiện các lần quét cơ bản nhằm phát hiện lỗ hổng trực tiếp, dễ thấy trong ứng dụng web.</li>
+    <li>Sau khi kết nối, việc quét sâu website dùng hàm <code>zap.spider.scan(url=base_url)</code>. Đây là bước đầu tiên để thu thập (crawl) website và kiểm tra lỗ hổng tiềm ẩn. Việc quét kiểm tra nhiều phần của ứng dụng để xác định các lỗ hổng, một số có thể xếp vào loại thường gặp như SQL injection, XSS và command injection.</li>
+    <li>Quá trình quét phân loại từng lỗ hổng tìm được vào các mức rủi ro, gồm low, medium và high, và gắn nhãn tương ứng cho từng lỗ hổng.</li>
+    <li>Sau đó kết quả quét được trực quan hóa để phân tích đồ họa và thống kê, có thể xem trực quan phân bố các lỗ hổng. ZAP có thể trình bày dữ liệu bằng nhiều loại biểu đồ như biểu đồ cột, biểu đồ tròn hoặc <span class="t ng" data-k="histogram">histogram</span>, giúp chuyên gia bảo mật nhanh chóng thấy lỗ hổng nào phổ biến nhất và ở mức nào. Phân tích lỗ hổng, gồm phân bố mức rủi ro, loại, URL bị nhắm tới, dữ liệu đầu ra và hình treemap, giúp chuyên gia tìm ra khu vực cần xử lý ngay, nghiên cứu thêm và nhanh chóng đánh giá mức rủi ro.</li>
+  </ol>
+
+  <h3 id="s34">3.4. Thiết kế giao diện (Designing the interface) <span class="pg">tr. 10</span></h3>
+  <p>Giao diện người dùng của công cụ được xây dựng bằng cách kết hợp kiến trúc phần mềm hiện đại và tiêu chuẩn trải nghiệm người dùng, để chuyên gia bảo mật làm việc hiệu quả cao. Thiết kế dựa trên thư viện <span class="t" data-k="ctk">custom tkinter</span> của Python, thư viện này cho giao diện hiện đại, linh hoạt và tối giản hơn module Tkinter truyền thống.</p>
+  <ul>
+    <li>Có giao diện sáng, tối và tính năng đổi giao diện động (<code>appearance_mode</code>) theo sở thích người dùng; thiết kế co giãn (<code>scaling_option_menu</code>) thích ứng nhiều độ phân giải và loại thiết bị.</li>
+    <li>Thanh điều hướng (navigation drawer) có cấu trúc module nhiều cấp, gồm các module cơ bản: <b>Home, Scanner, Settings, Analysis, Attack Tools</b>. Bố trí dạng lưới giúp tái sử dụng và mở rộng.</li>
+    <li>Lớp <code>CTkButton</code> tạo các nút trên bảng điều khiển, mỗi nút kèm biểu tượng như “home_image”, “attack_image” để dễ hiểu bằng hình ảnh.</li>
+    <li>Công cụ trực quan trong giao diện hỗ trợ phân loại và phân tích lỗ hổng theo mức rủi ro; ví dụ treemap cho phép phân tích đồ họa phân bố lỗ hổng.</li>
+    <li>Quản lý tab bằng <code>CTkTabview</code> của CustomTkinter: các tab chia theo mức rủi ro (vd Low Risk, Medium Risk, High Risk, Informational) để phân tích trực tiếp.</li>
+  </ul>
+  <p>Các tính năng này mở rộng năng lực của chuyên gia bảo mật trong việc nắm bắt và ưu tiên lỗ hổng. Giao diện có diện mạo mới phù hợp nguyên tắc kỹ thuật phần mềm, cung cấp các công cụ phân tích mà chuyên viên bảo mật cần.</p>
+
+  <h3 id="s35">3.5. Module báo cáo (Reporting module) <span class="pg">tr. 10</span></h3>
+  <p>Module báo cáo tạo đầu ra trực quan và văn bản chi tiết để trình bày hiệu quả kết quả phân tích cho người dùng. Module dùng cấu trúc <span class="t" data-k="treemap">treemap</span> để hiển thị loại lỗ hổng và mức rủi ro theo thứ bậc. Mỗi mức rủi ro được thể hiện nổi bật, và mã màu (vd đỏ cho rủi ro cao, vàng cho trung bình, xanh lá cho thấp) giúp dễ hiểu khu vực nào người dùng nên ưu tiên.</p>
+  <div class="card">
+    <b>Algorithm 4. Tính điểm CVSS cho một lỗ hổng</b> <span class="pg">tr. 10</span>
+<pre class="algo">Đầu vào (Require): Loại lỗ hổng V, Mức rủi ro R, Số lần xuất hiện C
+Đầu ra (Ensure): Điểm CVSS S
+ 1: Xác định mức rủi ro R cho loại lỗ hổng V
+ 2: nếu R = Low thì
+ 3:     Min Score ← 1, Max Score ← 3
+ 4: ngược lại nếu R = Medium thì
+ 5:     Min Score ← 4, Max Score ← 6
+ 6: ngược lại
+ 7:     Min Score ← 7, Max Score ← 10
+ 8: hết nếu
+ 9: Tính điểm dựa trên xác suất rủi ro tối đa C:
+10: S = Min Score + ( (C − 1) / Maximum Risk Probability ) × (Max Score − Min Score)
+11: nếu S &gt; Max Score thì
+12:     S ← Max Score
+13: hết nếu
+14: trả về S</pre>
+  </div>
+  <p>Các công cụ trực quan truyền thống như biểu đồ cột, histogram và biểu đồ đường phân tích dữ liệu như phân bố và tần suất lỗ hổng. Ngoài ra hệ thống thể hiện trực quan mối liên kết và tương tác giữa các lỗ hổng bằng hình dạng đồ thị (graph), giúp người dùng hiểu rõ hơn khả năng lỗ hổng lan rộng và tình trạng bảo mật chung của hệ thống. Mọi hình trực quan đều hỗ trợ xuất báo cáo ra định dạng như PDF và HTML để đội bảo mật dễ chia sẻ kết quả và đẩy nhanh việc khắc phục. Trong module báo cáo, ngoài các thao tác trực quan liên quan tới bố cục, còn có thông tin chi tiết về từng loại lỗ hổng và điểm CVSS. Điểm CVSS được tính để xác định rủi ro lỗ hổng rõ hơn; phần lập trình này dựa trên các mức rủi ro nhất định và hiệu năng, như Algorithm 4, và cũng dùng dữ liệu lấy từ công cụ ZAP.</p>
+</section>
+
+<!-- 4 -->
+<section id="s4">
+  <h2><span class="num">4</span>Kết quả ứng dụng và đánh giá (Application results and evaluation)</h2>
+  <p><span class="pg">tr. 10–11</span> Mục này trình bày chi tiết việc đánh giá hiệu năng của công cụ cùng kết quả. Công cụ được thử trên một số kịch bản thực tế và được phân tích về hiệu quả phát hiện lỗ hổng, tốc độ và trải nghiệm người dùng. Bài cũng đề xuất nhiều chỉ số hiệu năng để đánh giá hiệu năng của các thuật toán tìm và báo cáo lỗ hổng.</p>
+  <p>Công cụ thực hiện thành công kiểm thử xâm nhập bằng quét động qua OWASP ZAP <span class="t ng" data-k="api">API</span> và phân tích dữ liệu thu được. Công cụ được thử trên máy có bộ xử lý <b>Intel Core i5-11400H, 16 GB RAM, GPU NVIDIA GeForce RTX 3050</b>.</p>
+
+  <h3>4.1. Hiệu năng theo quy mô ứng dụng (Bảng 4) <span class="pg">tr. 11</span></h3>
+  <div class="tbl"><table>
+    <tr><th>Quy mô hệ thống</th><th class="c">Thời gian xử lý (s)</th><th class="c">Mức dùng CPU (%)</th><th class="c">Mức dùng bộ nhớ (MB)</th><th class="c">Số trang con</th></tr>
+    <tr><td>Ứng dụng web nhỏ</td><td class="c">85</td><td class="c">34</td><td class="c">1250</td><td class="c">6</td></tr>
+    <tr><td>Ứng dụng web vừa</td><td class="c">141</td><td class="c">38</td><td class="c">1682</td><td class="c">50</td></tr>
+    <tr><td>Ứng dụng web lớn</td><td class="c">432</td><td class="c">52</td><td class="c">7625</td><td class="c">1105</td></tr>
+  </table></div>
+  <p>Kết quả cho thấy khi độ phức tạp của ứng dụng web tăng, mức tiêu thụ tài nguyên và thời gian xử lý của công cụ cũng tăng. Tuy vậy, công cụ hoàn thành quá trình kiểm thử trong mọi trường hợp. Dù vậy, có thể thấy hiệu năng có thể bị ảnh hưởng trong môi trường phức tạp cao và hệ thống lớn, cho thấy <b>hạn chế tiềm tàng của công cụ</b>.</p>
+
+  <h3>4.2. Tối ưu thời gian quét <span class="pg">tr. 11</span></h3>
+  <p>Trong nghiên cứu này, thời gian quét của OWASP ZAP API được tăng tốc đáng kể nhờ Python API dùng trong quá trình kiểm thử tự động:</p>
+  <ul>
+    <li>Các lần kiểm thử trên những trang web khác nhau được chạy <b>song song</b> nhờ tối ưu của Python API. Cụ thể, việc quét từng trang được khởi chạy độc lập bằng kỹ thuật <b>lập trình bất đồng bộ</b>, nên các tiến trình quét chạy song song thay vì chờ nhau, và tổng thời gian giảm đáng kể.</li>
+    <li>Python API cũng tối ưu các lời gọi tới OWASP ZAP API, <b>loại bỏ trùng lặp không cần thiết</b> và quản lý lời gọi API hiệu quả, nhờ đó mỗi tiến trình quét nhanh hơn.</li>
+  </ul>
+  <div class="grid g3">
+    <div class="card stat"><div class="big">212,25 s</div><div class="lbl">một lần kiểm thử chỉ dùng OWASP ZAP</div></div>
+    <div class="card stat"><div class="big">169,67 s</div><div class="lbl">cùng lần kiểm thử đó, đã tối ưu bằng Python API</div></div>
+    <div class="card stat"><div class="big">~20%</div><div class="lbl">thời gian quét được rút ngắn so với tốc độ quét cơ bản của OWASP ZAP</div></div>
+  </div>
+  <p>Ngoài SQL Injection, XSS và CSRF, các kiểu tấn công khác cũng được phát hiện thành công, gồm Command Injection, Directory Traversal, Remote File Inclusion, Local File Inclusion (LFI), Server-Side Request Forgery (<span class="t ng" data-k="ssrf">SSRF</span>), lỗ hổng cookie và quản lý phiên không an toàn, trang quản trị bị lộ, cấu hình <span class="t ng" data-k="https">HTTP</span> header không an toàn, cùng các loại khác.</p>
+  <p><span class="t" data-k="bwapp">bWAPP</span> (“Buggy Web Applications”) có tác động đáng kể trong việc thử hiệu năng của công cụ. bWAPP là nền tảng kiểm thử bảo mật ứng dụng web mã nguồn mở, là môi trường lý tưởng để học, thử và thực hành lỗ hổng web. Với các lỗ hổng thực tế như SQL Injection, XSS, CSRF và quản lý phiên an toàn (“secure session management”), bWAPP là mục tiêu lý tưởng để đánh giá sức mạnh của công cụ kiểm thử bảo mật.</p>
+
+  <h3>4.3. So sánh với các công cụ khác (Bảng 5) <span class="pg">tr. 11</span></h3>
+  <p class="muted">Bảng 5: “Comparison of penetration test tools in terms of vulnerability detection across different pages” — so sánh khả năng phát hiện lỗ hổng của các công cụ trên các trang khác nhau.</p>
+  <div class="grid g2">
+    <div class="tbl"><table>
+      <tr><th>Test Page 1</th><th class="c">High</th><th class="c">Medium</th><th class="c">Low</th><th class="c">Info</th></tr>
+      <tr><td><span class="t ng" data-k="acunetix">Acunetix</span></td><td class="c">0</td><td class="c">2</td><td class="c">0</td><td class="c">4</td></tr>
+      <tr><td>ImmuniWeb</td><td class="c">1</td><td class="c">2</td><td class="c">5</td><td class="c">7</td></tr>
+      <tr><td>Penetration Tests-Tools Website Scanner</td><td class="c">1</td><td class="c">0</td><td class="c">7</td><td class="c">30</td></tr>
+      <tr><td><span class="t ng" data-k="burp">Burp Suite</span></td><td class="c">2</td><td class="c">1</td><td class="c">8</td><td class="c">10</td></tr>
+      <tr><td><span class="t ng" data-k="vega">Vega</span></td><td class="c">1</td><td class="c">1</td><td class="c">0</td><td class="c">24</td></tr>
+      <tr class="me"><td>Proposed Tool (công cụ đề xuất)</td><td class="c">2</td><td class="c">2</td><td class="c">5</td><td class="c">11</td></tr>
+    </table></div>
+    <div class="tbl"><table>
+      <tr><th>Test Page 2</th><th class="c">High</th><th class="c">Medium</th><th class="c">Low</th><th class="c">Info</th></tr>
+      <tr><td>Acunetix</td><td class="c">1</td><td class="c">0</td><td class="c">2</td><td class="c">4</td></tr>
+      <tr><td>ImmuniWeb</td><td class="c">0</td><td class="c">1</td><td class="c">0</td><td class="c">5</td></tr>
+      <tr><td>Penetration Tests-Tools Website Scanner</td><td class="c">0</td><td class="c">1</td><td class="c">8</td><td class="c">29</td></tr>
+      <tr><td>Burp Suite</td><td class="c">1</td><td class="c">0</td><td class="c">4</td><td class="c">12</td></tr>
+      <tr><td>Vega</td><td class="c">4</td><td class="c">0</td><td class="c">1</td><td class="c">15</td></tr>
+      <tr class="me"><td>Proposed Tool (công cụ đề xuất)</td><td class="c">3</td><td class="c">3</td><td class="c">10</td><td class="c">8</td></tr>
+    </table></div>
+  </div>
+  <p>Bảng 5 so sánh hiệu năng phát hiện lỗ hổng của các công cụ kiểm thử xâm nhập khác nhau. Công cụ đề xuất cho hiệu năng có thể cạnh tranh với các công cụ khác trong việc xác định lỗ hổng mức high, medium và low. Cụ thể, tổng cộng <b>20</b> lỗ hổng được phát hiện ở Page 1 và <b>24</b> ở Page 2, cho phân tích toàn diện. Ưu điểm lớn nhất của công cụ là kết hợp nhiều kỹ thuật quét bảo mật phù hợp với kiểm thử xâm nhập trên <b>một nền tảng duy nhất</b>, cho đánh giá bảo mật toàn diện.</p>
+
+  <h3>4.4. Đồ thị lỗ hổng và giải pháp (Hình 5) <span class="pg">tr. 11–12</span></h3>
+  <p>Như Hình 5, công cụ thực hiện quét động bằng OWASP ZAP API trong các lần thử trên bWAPP và phát hiện thành công lỗ hổng nhờ phân tích dữ liệu thu được. Dải lỗ hổng rộng có trong bWAPP cho phép thử toàn diện khả năng phát hiện của công cụ. Công cụ phát hiện hiệu quả cả lỗ hổng thường gặp lẫn ít gặp trên nền tảng này.</p>
+  <div class="fig" id="hinh5">
+    <img src="hinh/fig5.png" alt="Hình 5 trong bài báo: Graph visualization of security vulnerabilities and solutions" loading="lazy">
+    <div class="cap"><b>Hình 5 (tr. 11):</b> “Graph visualization of security vulnerabilities and solutions” — Biểu diễn dạng đồ thị các lỗ hổng bảo mật và giải pháp. Nguồn: Kaya et al. (2026). Bấm để phóng to.</div>
+    <h4>Trên hình có gì</h4>
+    <ul>
+      <li>Ba nút hình chữ nhật là mức rủi ro: <span class="pill p-med">Medium</span> (cam), <span class="pill p-low">Low</span> (xanh lá), <span class="pill p-info">Informational</span> (xanh dương). Các nút tròn là cảnh báo, nối với nút mức rủi ro của nó.</li>
+      <li><b>Nhãn quanh cụm Medium:</b> Insecure Cross-Origin Resource Sharing (CORS) Policy; SSL Certificate Expired; <span class="t ng" data-k="csp">Content Security Policy (CSP)</span> Header Not Set (nhiều nút); Cookies Without Secure Flag; Missing Anti-<span class="t ng" data-k="clickjack">clickjacking</span> Header (2 nút); Sensitive Information in URL; Cross-Domain JavaScript Source File Inclusion.</li>
+      <li><b>Nhãn quanh cụm Low</b> (một phần bị khung chi tiết che): <span class="t ng" data-k="xcto">X-Content-Type-Options</span> Header Missing (nhiều nút); Publicly Accessible Backup Files; Cookies Without HttpOnly Flag; Internal IP Address Disclosure; Robots.txt File Detected; Email Address Disclosure; Directory Listing Enabled.</li>
+      <li><b>Cụm Informational:</b> Information Disclosure - Suspicious Comments.</li>
+      <li><b>Khung chi tiết bên phải</b> (cho nút đang chọn): X-Content-Type-Options Header Missing — Risk Level: Low — Resolved: Unresolved. <i>Description:</i> header chống MIME-sniffing X-Content-Type-Options không được đặt là ‘nosniff’; điều này cho phép các phiên bản cũ của Internet Explorer và Chrome thực hiện MIME-sniffing trên phần thân phản hồi, có thể khiến nó được hiểu và hiển thị như một kiểu nội dung khác với kiểu đã khai báo; các phiên bản Firefox hiện tại (đầu năm 2014) và cũ sẽ dùng kiểu nội dung đã khai báo (nếu có) thay vì MIME-sniffing. <i>Solution:</i> bảo đảm ứng dụng/máy chủ web đặt header Content-Type phù hợp và đặt X-Content-Type-Options là ‘nosniff’ cho mọi trang web; nếu được, bảo đảm người dùng cuối dùng trình duyệt hiện đại, tuân chuẩn, không thực hiện MIME-sniffing hoặc có thể được ứng dụng/máy chủ web chỉ định không thực hiện MIME-sniffing.</li>
+    </ul>
+  </div>
+  <p><span class="pg">tr. 12</span> Phản hồi từ người dùng xem phần biểu diễn đồ họa là tích cực (“The feedback also found intervention from the users viewing the graphical representation to be favorable”). Treemap cùng các hình khác cho thấy lỗ hổng được phân loại theo mức rủi ro thế nào; nhiều hình giúp người dùng dễ nhận ra khu vực quan trọng.</p>
+  <p>Phần biểu diễn đồ họa nhận được <b>phản hồi rất tích cực từ các chuyên gia</b>. Treemap và một số hình khác giúp phân tích lỗ hổng theo mức rủi ro dễ hơn, tức là qua các hình này người dùng dễ dàng xác định khu vực quan trọng. Biểu diễn đồ họa phân loại lỗ hổng theo mức rủi ro: Low, Medium, High và Informational, giúp ưu tiên khắc phục hiệu quả. Mỗi lỗ hổng có mô tả chi tiết và giải pháp khuyến nghị, ví dụ X-Content-Type-Options Header Missing, giải pháp nhấn mạnh việc đặt header phù hợp để chống MIME sniffing. Nhìn chung, công cụ thể hiện hiệu quả cả vấn đề thường gặp như CSP Header Not Set lẫn lỗ hổng hiếm hơn như Cross-Domain JavaScript Source File Inclusion. Công cụ thể hiện khả năng theo dõi của người dùng, cho thấy các vấn đề thường được chuyên gia trong lĩnh vực đánh giá cao. Giao diện đồ họa và tính tương tác được khen ngợi, giúp dễ xác định trọng tâm bảo mật. Việc có đồ họa và khuyến nghị rõ ràng là lợi thế thân thiện với người dùng để xử lý lỗ hổng gọn gàng. Bài viết các đặc điểm này khiến công cụ là “a great money-average offer” cho đánh giá bảo mật cấp cao và các buổi đào tạo kiểm thử an ninh mạng.</p>
+
+  <h3>4.5. Ví dụ báo cáo cho tên miền ẩn (Bảng 6) <span class="pg">tr. 12</span></h3>
+  <p class="muted">Bảng 6: “Vulnerabilities, risk levels detected and solutions for hidden domain addresses (hda)” — lỗ hổng, mức rủi ro phát hiện được và giải pháp cho địa chỉ tên miền ẩn (hda).</p>
+  <div class="tbl"><table>
+    <tr><th>Loại lỗ hổng</th><th>Mức rủi ro</th><th>Giải pháp (dịch nguyên văn)</th><th>URL</th></tr>
+    <tr><td>SSL Certificate Expired (chứng chỉ SSL hết hạn)</td><td><span class="pill p-med">Medium</span></td><td>Bảo đảm chứng chỉ SSL của website hợp lệ và còn hạn. Triển khai Content Security Policy (CSP) cũng tăng cường bảo mật website bằng cách chỉ định nguồn nào được phép tải nội dung. CSP giúp ngăn nhiều kiểu tấn công, gồm Cross-Site Scripting.</td><td><code>http://www.hda.com/robots.txt</code></td></tr>
+    <tr><td>Missing <span class="t ng" data-k="cachectl">Cache-Control</span> Header (thiếu header Cache-Control)</td><td><span class="pill p-low">Low</span></td><td>Bảo đảm dùng các HTTP header phù hợp như Content-Security-Policy (CSP) và X-Frame-Options để chống clickjacking. Dùng chỉ thị SAMEORIGIN nếu trang chỉ được nhúng (frame) bởi nội dung cùng nguồn, hoặc dùng DENY để cấm mọi việc nhúng. Cân nhắc chỉ thị ‘frame-ancestors’ trong CSP như một lớp bảo vệ bổ sung.</td><td><code>http://www.hda.com/images/cc.png</code></td></tr>
+    <tr><td>Content Security Policy Header Not Set (chưa đặt header CSP)</td><td><span class="pill p-med">Medium</span></td><td>Bảo đảm máy chủ web, máy chủ ứng dụng, bộ cân bằng tải… được cấu hình để đặt header Content-Security-Policy.</td><td><code>http://www.hda.com/index.htm</code></td></tr>
+  </table></div>
+
+  <h3>4.6. Phân loại lỗ hổng trong báo cáo (Bảng 7) <span class="pg">tr. 12–13</span></h3>
+  <p>Bảng 7 chia lỗ hổng thành 5 nhóm chính: Authentication and Authorization, Web Application Attacks, File-Based Attacks, Data Breaches và Other Vulnerabilities, mỗi nhóm có các loại con (vd XSS, SQL Injection, Privilege Elevation) và tần suất của các vấn đề tìm thấy.</p>
+  <div class="tbl"><table>
+    <tr><th>Nhóm chính</th><th>Loại lỗ hổng</th><th class="c">Số lượng</th></tr>
+    <tr><td rowspan="5"><b>Web Application Attacks</b><br>(tấn công ứng dụng web)</td><td>Cross-Site Scripting (XSS)</td><td class="c">15</td></tr>
+    <tr><td>SQL Injection</td><td class="c">12</td></tr>
+    <tr><td>Command Injection</td><td class="c">8</td></tr>
+    <tr><td>XML External Entity (XXE)</td><td class="c">5</td></tr>
+    <tr><td>Cross-Site Request Forgery (CSRF)</td><td class="c">7</td></tr>
+    <tr><td rowspan="4"><b>Authentication and Authorization</b><br>(xác thực và phân quyền)</td><td>Privilege Escalation</td><td class="c">6</td></tr>
+    <tr><td>Session Fixation</td><td class="c">3</td></tr>
+    <tr><td><span class="t ng" data-k="credstuff">Credential Stuffing</span></td><td class="c">2</td></tr>
+    <tr><td>Broken Authentication</td><td class="c">4</td></tr>
+    <tr><td rowspan="4"><b>File-based Attacks</b><br>(tấn công dựa trên file)</td><td>Local File Inclusion (LFI)</td><td class="c">8</td></tr>
+    <tr><td>Remote File Inclusion (RFI)</td><td class="c">3</td></tr>
+    <tr><td>Directory Traversal</td><td class="c">5</td></tr>
+    <tr><td>Buffer Overflow</td><td class="c">5</td></tr>
+    <tr><td rowspan="3"><b>Data Breaches</b><br>(rò rỉ dữ liệu)</td><td><span class="t ng" data-k="cookiepois">Cookie Poisoning</span></td><td class="c">6</td></tr>
+    <tr><td><span class="t ng" data-k="sensdata">Sensitive Data Exposure</span></td><td class="c">12</td></tr>
+    <tr><td><span class="t ng" data-k="encrack">Encryption Cracking</span></td><td class="c">10</td></tr>
+    <tr><td rowspan="4"><b>Other Vulnerabilities</b><br>(lỗ hổng khác)</td><td><span class="t ng" data-k="redirect">HTTP Redirect</span> Manipulation</td><td class="c">4</td></tr>
+    <tr><td><span class="t ng" data-k="bizlogic">Business Logic Attacks</span></td><td class="c">11</td></tr>
+    <tr><td><span class="t ng" data-k="brokenapi">Broken APIs</span></td><td class="c">9</td></tr>
+    <tr><td>Security Misconfigurations</td><td class="c">7</td></tr>
+  </table></div>
+  <p>Ví dụ, trong kiểm thử xâm nhập ứng dụng web, lỗ hổng phổ biến nhất gồm XSS (15) và SQL Injection (12). Cách trình bày này không chỉ cho biết lỗ hổng nằm ở đâu mà còn mô tả mối đe dọa tiềm tàng với tổ chức; nó tóm tắt hiệu quả quy mô lớn của kiểm thử bảo mật trong điều kiện hằng ngày và tính cấp bách của các lỗ hổng chưa được phát hiện. Bằng cách chỉ ra lỗ hổng đã tìm thấy, dữ liệu cho nhân viên bảo mật cơ sở để ưu tiên khắc phục. Ví dụ, Web Application Attacks nổi bật là một trong những khu vực cần chú ý gấp, vì nằm trong số các sự cố được ghi nhận nhiều nhất. Ngoài ra, phân tách chi tiết hơn giúp hiểu rõ hơn các khía cạnh yếu nhất trong hệ thống bị phơi lộ và nơi cần cải thiện. Sự kết hợp thông tin hình ảnh và số liệu giúp tổ chức điều chỉnh chính sách và có cái nhìn tổng quan chủ động. Đầu ra trực quan của công cụ gồm biểu đồ cột và nhiều loại đồ thị khác.</p>
+
+  <h3>4.7. Thống kê theo đuôi URL và theo URL (Hình 6, Hình 7) <span class="pg">tr. 12–13</span></h3>
+  <p>Kết quả thực nghiệm của công cụ được trình bày chi tiết ở Hình 7 và Hình 6. Hình 7 minh họa 10 URL bị nhắm tới nhiều nhất và tần suất tấn công tương ứng. Vì lý do đạo đức, URL thật đã được ẩn danh để giữ bảo mật. Điều này nhấn mạnh tầm quan trọng của việc kiểm tra bảo mật kỹ lưỡng và vá các <span class="t ng" data-k="endpoint">endpoint</span> này.</p>
+  <p>Hình 6 xem xét phân bố lỗ hổng theo đuôi URL. Phát hiện quan trọng nhất là đuôi <b>.png</b>, chiếm <b>hơn 30</b> lỗ hổng, khiến nó là nhóm có rủi ro cao nhất. Các loại file như .htm và .com có ít lỗ hổng hơn, nhưng thường bị bỏ qua khi đánh giá bảo mật và vẫn có thể là rủi ro tiềm tàng. Như vậy, điều này có thể cho thấy tài nguyên/file tĩnh có thể bị tấn công do kiểm soát sai (“due to wrong controls”). Quan trọng nhất, cần đánh giá lỗ hổng định kỳ trên cấu hình ứng dụng và máy chủ để củng cố tư thế bảo mật và giảm thiểu mối đe dọa tiềm tàng.</p>
+  <div class="fig" id="hinh6">
+    <img src="hinh/fig6.png" alt="Hình 6 trong bài báo: Distribution of vulnerabilities across URL extensions" loading="lazy">
+    <div class="cap"><b>Hình 6 (tr. 12):</b> “Distribution of vulnerabilities across URL extensions” — Phân bố lỗ hổng theo đuôi URL. Tiêu đề in trên biểu đồ: “Distribution of Security Vulnerabilities by URL Extensions”; trục ngang “URLs Extensions”, trục dọc “Number of Vulnerabilities”. Nguồn: Kaya et al. (2026). Bấm để phóng to.</div>
+    <h4>Giá trị đọc từ chiều cao cột</h4>
+    <div class="tbl"><table>
+      <tr><th>Đuôi URL</th><th class="c">com/</th><th class="c">xml</th><th class="c">txt</th><th class="c">htm</th><th class="c">js</th><th class="c">css</th><th class="c">ico</th><th class="c">png</th><th class="c">pdf</th></tr>
+      <tr><td>Số lỗ hổng</td><td class="c">3</td><td class="c">1</td><td class="c">1</td><td class="c">12</td><td class="c">2</td><td class="c">1</td><td class="c">1</td><td class="c"><b>32</b></td><td class="c">1</td></tr>
+    </table></div>
+    <p class="muted">Bài không in con số trên cột; các giá trị trên được đọc theo vạch chia của trục dọc.</p>
+  </div>
+  <div class="fig" id="hinh7">
+    <img src="hinh/fig7.png" alt="Hình 7 trong bài báo: Frequency of attacks on the top 10 targeted URLs" loading="lazy">
+    <div class="cap"><b>Hình 7 (tr. 13):</b> “Frequency of attacks on the top 10 targeted URLs” — Tần suất tấn công trên 10 URL bị nhắm tới nhiều nhất. Tiêu đề in trên biểu đồ: “Top 10 Most Targeted URLs”; trục ngang “URLs”, trục dọc “Number of Vulnerabilities”. Nguồn: Kaya et al. (2026). Bấm để phóng to.</div>
+    <h4>Giá trị đọc từ chiều cao cột</h4>
+    <div class="tbl"><table>
+      <tr><th>URL</th><th class="c">Number of Vulnerabilities</th></tr>
+      <tr><td><code>http://www.hda.com/</code></td><td class="c">4</td></tr>
+      <tr><td><code>http://www.hda.com/bugs.htm</code></td><td class="c">3</td></tr>
+      <tr><td><code>http://www.hda.com/download.htm</code></td><td class="c">3</td></tr>
+      <tr><td><code>http://www.hda.com/training.htm</code></td><td class="c">3</td></tr>
+      <tr><td><code>http://www.hda.com/index.htm</code></td><td class="c">3</td></tr>
+      <tr><td><code>http://www.hda.com/js/html5.js</code></td><td class="c">3</td></tr>
+      <tr><td><code>http://www.hda.com/sitemap.xml</code></td><td class="c">2</td></tr>
+      <tr><td><code>http://www.hda.com/robots.txt</code></td><td class="c">1</td></tr>
+      <tr><td><code>http://www.hda.com/stylesheets/stylesheet.css</code></td><td class="c">1</td></tr>
+      <tr><td><code>http://www.hda.com/favicon.ico</code></td><td class="c">1</td></tr>
+    </table></div>
+  </div>
+  <p><span class="pg">tr. 13</span> Kiểm thử xâm nhập không chỉ phát hiện lỗ hổng mà còn hỗ trợ báo cáo đa chiều. Trong bối cảnh đó, các thành phần như đồ thị trực quan, báo cáo chi tiết dạng bảng, gợi ý giải pháp, URL phát hiện được và đuôi file được đánh giá cùng nhau. Ví dụ ở Bảng 6 thể hiện một định dạng báo cáo toàn diện gồm lỗ hổng phát hiện được, mức rủi ro, giải pháp gợi ý và URL tài nguyên liên quan. Thực tế, các hình trực quan ở <b>Hình 5 và Hình 6</b> được tạo bằng cách trích xuất và trực quan hóa dữ liệu từ kết quả kiểm thử toàn diện mà Bảng 6 là ví dụ. Ví dụ, với lỗ hổng phát hiện ở <code>http://www.hda.com/images/cc.png</code>, loại lỗ hổng, mức rủi ro và chiến lược khắc phục khuyến nghị được trình bày chi tiết. Để tránh sai sót về đạo đức, tên miền được ghi là <span class="t" data-k="hda">Hidden Domain Address (HDA)</span> đại diện cho địa chỉ tên miền đã ẩn. Nhờ đó, đầu ra kiểm thử không chỉ xác định lỗ hổng mà còn hướng dẫn trực tiếp cách mỗi phát hiện góp phần vào quá trình khắc phục bảo mật.</p>
+</section>
+
+<!-- 5 -->
+<section id="s5">
+  <h2><span class="num">5</span>Thách thức và giải pháp (Challenges and solutions)</h2>
+  <p><span class="pg">tr. 13</span> Trong bối cảnh công cụ kiểm thử xâm nhập tự động, xử lý nhiều vector tấn công và lỗ hổng khác nhau đòi hỏi một khung có hệ thống và thích ứng được. Công cụ tự động không chỉ cần phát hiện lỗ hổng mà còn phân loại chúng và đưa ra chiến lược khắc phục làm theo được. Các công cụ này gặp một số khó khăn riêng trong việc xác định rủi ro chính xác ở môi trường rất động và phức tạp. Các chiến lược ở Bảng 8 được thiết kế riêng để tích hợp vào các công cụ như vậy, bảo đảm đánh giá lỗ hổng và giảm thiểu rủi ro hiệu quả.</p>
+
+  <h3>Bảng 8. Mức rủi ro của một số lỗ hổng trong báo cáo, kèm giải pháp khuyến nghị và điểm CVSS tính theo thuật toán <span class="pg">tr. 14</span></h3>
+  <div class="tbl"><table>
+    <tr><th>Loại lỗ hổng</th><th>Mức rủi ro</th><th>CVSS</th><th>Khó khăn (Challenges)</th><th>Giải pháp đề xuất (Proposed Solution)</th></tr>
+    <tr><td><b>SQL Injection Mitigation</b></td><td><span class="pill p-high">High</span></td><td class="c">9,3</td><td>Truy vấn động có nhiều tham số và các <span class="t ng" data-k="edge">trường hợp biên</span> thường dẫn tới nhiều <span class="t ng" data-k="fpfn">false positive</span>.</td><td>Dùng <span class="t ng" data-k="prepared">prepared statement</span>, kiểm tra đầu vào, <span class="t ng" data-k="sanit">làm sạch</span> dữ liệu và dùng <span class="t ng" data-k="waf">WAF</span>.</td></tr>
+    <tr><td><b>XSS Prevention</b></td><td><span class="pill p-high">High</span></td><td class="c">9,7</td><td>Phân biệt <span class="t ng" data-k="script">script</span> lành tính và độc hại nhúng trong nội dung người dùng gây khó khăn cho phát hiện tự động.</td><td>Dùng <span class="t ng" data-k="csp">Content Security Policy (CSP)</span>, làm sạch đầu vào người dùng và mã hóa đầu ra để ngăn script chạy.</td></tr>
+    <tr><td><b>Command Injection Mitigation</b></td><td><span class="pill p-high">High</span></td><td class="c">8,5</td><td>Khó xác định <span class="t ng" data-k="endpoint">endpoint</span> có lỗ hổng khi lệnh được sinh động hoặc thực thi gián tiếp.</td><td>Kiểm tra và làm sạch đầu vào, dùng <span class="t ng" data-k="api">API</span> an toàn và giới hạn quyền thực thi lệnh hệ thống.</td></tr>
+    <tr><td><b>Directory Traversal Protection</b></td><td><span class="pill p-med">Medium</span></td><td class="c">5,0</td><td>Phát hiện khó hơn khi đường dẫn file bị làm rối hoặc mã hóa để né bộ lọc.</td><td>Kiểm tra đầu vào, giới hạn quyền trên hệ thống file và dùng hệ thống file ảo.</td></tr>
+    <tr><td><b>Authentication Hardening</b></td><td><span class="pill p-med">Medium</span></td><td class="c">4,5</td><td>Công cụ tự động gặp khó với các kịch bản đăng nhập nhiều bước hoặc có <span class="t ng" data-k="captcha">CAPTCHA</span>.</td><td>Triển khai xác thực đa yếu tố (<span class="t ng" data-k="mfa">MFA</span>), áp dụng chính sách mật khẩu mạnh và theo dõi các lần đăng nhập thất bại.</td></tr>
+    <tr><td><b>CSRF Prevention</b></td><td><span class="pill p-med">Medium</span></td><td class="c">5,3</td><td>Endpoint khai thác được cần có ngữ cảnh người dùng.</td><td>Dùng <span class="t ng" data-k="anticsrf">anti-CSRF</span> token, kiểm tra header origin và dùng cookie same-site.</td></tr>
+    <tr><td><b>Buffer Overflow Protection</b></td><td><span class="pill p-med">Medium</span></td><td class="c">4,7</td><td>Xác định lỗ hổng tràn bộ đệm trong ứng dụng nhị phân cần phân tích sâu và công cụ <span class="t ng" data-k="fuzz">fuzzing</span> chuyên dụng.</td><td>Dùng ngôn ngữ lập trình hiện đại có tính năng an toàn bộ nhớ, bật cơ chế bảo vệ của trình biên dịch và kiểm tra độ dài đầu vào.</td></tr>
+    <tr><td><b>XXE Attack Prevention</b></td><td><span class="pill p-high">High</span></td><td class="c">7,8</td><td>Xác định lỗ hổng xử lý XML cần <span class="t ng" data-k="parser">parser</span> chuyên dụng và kiểm tra sâu luồng dữ liệu XML.</td><td>Tắt external entity, kiểm tra XML và dùng parser an toàn.</td></tr>
+  </table></div>
+  <p class="muted">Trong bài, điểm CVSS được in ở đầu cột “Challenges”; ở đây tách thành cột riêng cho dễ đọc.</p>
+
+  <h3>Các khó khăn và hướng xử lý bài nêu <span class="pg">tr. 13–14</span></h3>
+  <div class="card">
+    <ul class="clean">
+      <li><b>Nhóm chèn mã (SQL injection, command injection, XSS):</b> là các vấn đề thường gặp của công cụ kiểm thử tự động. Do bản chất của chúng, đầu vào và tính động của các trường hợp biên thường làm thất bại mọi phương pháp phát hiện theo mẫu truyền thống. Các công cụ này sẽ dùng phương pháp phức tạp, <span class="t ng" data-k="dynq">phân tích truy vấn động</span>, phát hiện theo <span class="t ng" data-k="heur">heuristic</span> và kỹ thuật nhận diện <span class="t ng" data-k="obfus">payload bị làm rối</span>, có thể giúp giảm false positive. Tích hợp vào logic phát hiện của công cụ các công nghệ như prepared statement, kiểm tra đầu vào và làm sạch nội dung có thể giúp phát hiện và giảm thiểu sắc bén hơn.</li>
+      <li><b>Nhóm xác thực và quản lý phiên (privilege escalation, IDOR, session fixation):</b> là một chiều phức tạp khác. Công cụ tự động sẽ phải mô phỏng quy trình xác thực nhiều bước, xử lý endpoint có CAPTCHA và kiểm tra động cơ chế kiểm soát truy cập. Các tính năng như phát hiện <span class="t ng" data-k="hijack">chiếm phiên</span>, nhật ký kiểm tra đặc quyền và kiểm tra xác thực đa yếu tố có thể giúp công cụ kiểm tra toàn diện các luồng xác thực và lỗ hổng của chúng.</li>
+      <li><b>File inclusion và directory traversal:</b> công cụ gặp khó trong việc phát hiện đường dẫn bị làm rối hoặc <span class="t ng" data-k="payload">payload</span> bị mã hóa vượt qua bộ lọc truyền thống. Vì vậy cần phân tích đường dẫn sâu, cơ chế giải mã thời gian thực và thuật toán <span class="t ng" data-k="anomaly">phát hiện bất thường</span>. Để tăng cường thêm, cần cho công cụ khả năng tận dụng nhiều vector đầu vào khác nhau và kiểm tra quyền trên hệ thống file.</li>
+      <li><b>Tràn bộ đệm và XXE:</b> các lỗ hổng nâng cao này phù hợp với việc đưa <span class="t ng" data-k="module">module</span> chuyên dụng vào bộ công cụ, gồm module <span class="t ng" data-k="binary">phân tích nhị phân</span>, fuzz-testing tập trung vào tràn bộ đệm, và kiểm tra parser an toàn cho xử lý XML. Công cụ có thể tích hợp trực tiếp vào giao diện báo cáo các khuyến nghị giảm thiểu như bật bảo vệ của trình biên dịch và tắt xử lý external entity.</li>
+      <li><b>Chung:</b> công cụ có thể phát hiện hiệu quả hơn nếu tích hợp khả năng mô phỏng lưu lượng nâng cao, kiểm tra kênh mã hóa và <span class="t ng" data-k="stress">stress test</span> giới hạn tần suất (rate-limiting).</li>
+      <li><b>Ưu tiên theo CVSS:</b> theo từng nhóm lỗ hổng và thuật toán tính CVSS, mỗi loại lỗ hổng được gán một điểm CVSS để công cụ tự động ưu tiên các phát hiện theo mức nghiêm trọng của đánh giá rủi ro. Việc ưu tiên này giúp đội bảo mật tập trung xử lý tốt nhất các vấn đề rủi ro cao. Với phương pháp có cấu trúc này, công cụ kiểm thử tự động có thể đưa ra kết quả rất chính xác về hiệu năng và đáp ứng yêu cầu của tổ chức và tiêu chuẩn ngành.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="s6">
+  <h2><span class="num">6</span>Kết luận (Conclusion)</h2>
+  <div class="card">
+    <p style="margin-top:0"><span class="pg">tr. 14</span> Công cụ kiểm thử xâm nhập tự động phát triển trong nghiên cứu này đưa ra một giải pháp toàn diện đáp ứng nhu cầu của chuyên gia bảo mật nhờ kiến trúc phần mềm hiện đại và giao diện hướng người dùng.</p>
+    <ul class="clean">
+      <li>Công cụ tự động áp dụng phương pháp kiểm thử xâm nhập và tự động áp dụng các loại lỗ hổng bằng <span class="t ng" data-k="script">script</span> Python.</li>
+      <li>Công cụ phát hiện thành công nhiều loại lỗ hổng bảo mật khi quét nhanh và hiệu quả trên nhiều ứng dụng web nhờ tích hợp OWASP ZAP <span class="t ng" data-k="api">API</span>, và đạt mức cải thiện <b>20%</b> về thời gian quét nhờ các tối ưu.</li>
+      <li>Treemap, công cụ trực quan dựa trên đồ họa và các plugin trực quan, báo cáo khác giúp phân loại và ưu tiên lỗ hổng theo mức rủi ro, nhờ đó nhận được phản hồi tích cực về trải nghiệm người dùng và độ sâu phân tích.</li>
+      <li>Module báo cáo cho phép trình bày chi tiết lỗ hổng bằng hình ảnh và văn bản; công cụ khẳng định vị trí là một công cụ hiệu quả trong quét và phân tích bảo mật nhờ thích ứng với ứng dụng nhiều kích cỡ, với cấu trúc <span class="t ng" data-k="module">module</span> và mở rộng được.</li>
+      <li>Chuyên gia kiểm thử xâm nhập web sẽ được hưởng sự dễ dùng; phương pháp được kỳ vọng phát triển theo các công nghệ mới, tiếp tục nâng cao năng lực và khả năng thích ứng của công cụ.</li>
+      <li>Phương pháp mới này sẽ không chỉ tinh gọn quy trình kiểm thử xâm nhập mà còn giúp chuyên gia bảo mật tập trung vào phân tích quan trọng và khắc phục thay vì các tác vụ quét thủ công.</li>
+      <li><b>Hướng phát triển:</b> khi công cụ phát triển, việc tích hợp dự kiến với các công nghệ hiện đại như <b>phân tích mối đe dọa bằng AI</b> và <b>giám sát lỗ hổng thời gian thực liên tục</b> sẽ giúp nó trở thành nền tảng của bảo mật ứng dụng web hiện nay.</li>
+      <li>Công cụ được thiết kế để đặt ra tiêu chuẩn mới cho giải pháp kiểm thử xâm nhập tự động, với tầm nhìn hướng tới tương lai và các cải tiến lấy người dùng làm trung tâm.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- THÔNG TIN KHÁC -->
+<section id="khac">
+  <h2><span class="num">ℹ</span>Thông tin khác trong bài <span class="pg">tr. 14–15</span></h2>
+  <div class="grid g2">
+    <div class="card">
+      <b>Đóng góp của từng tác giả (CRediT)</b>
+      <ul class="clean">
+        <li><b>Muhammed Onur Kaya:</b> Visualization, Software, Methodology, Writing – original draft, Conceptualization.</li>
+        <li><b>Huseyin Alperen Dagdogen:</b> Conceptualization, Validation, Visualization, Writing – review &amp; editing.</li>
+        <li><b>Mehmet Ozdem:</b> Conceptualization, Validation, Writing – review &amp; editing.</li>
+        <li><b>Resul Das:</b> Conceptualization, Visualization, Writing – review &amp; editing, Software, Supervision.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <b>Khai báo</b>
+      <ul class="clean">
+        <li><b>Data availability (tính sẵn có của dữ liệu):</b> “No data was used for the research described in the article.” — Không có dữ liệu nào được dùng cho nghiên cứu mô tả trong bài.</li>
+        <li><b>Declaration of competing interest (xung đột lợi ích):</b> các tác giả tuyên bố không có lợi ích tài chính cạnh tranh hay quan hệ cá nhân nào đã biết có thể ảnh hưởng tới công trình.</li>
+      </ul>
+    </div>
+  </div>
+  <h3>Danh sách chữ viết tắt (Abbreviations) <span class="pg">tr. 14–15</span></h3>
+  <div class="tbl"><table>
+    <tr><th>Viết tắt</th><th>Đầy đủ</th><th>Viết tắt</th><th>Đầy đủ</th></tr>
+    <tr><td>CSRF</td><td>Cross-Site Request Forgery</td><td>MitM</td><td>Man-in-the-Middle</td></tr>
+    <tr><td>CVE</td><td>Common Vulnerabilities and Exposures</td><td>Nmap</td><td>Network Mapper</td></tr>
+    <tr><td>CWE</td><td>Common Weakness Enumeration</td><td>RCE</td><td>Remote Code Execution</td></tr>
+    <tr><td>DNS</td><td>Domain Name System</td><td>RFI</td><td>Remote File Inclusion</td></tr>
+    <tr><td>DoS</td><td>Denial of Service</td><td><span class="t ng" data-k="ssrf">SSRF</span></td><td>Server-Side Request Forgery</td></tr>
+    <tr><td>HDA</td><td>Hidden Domain Address</td><td>SSL</td><td>Secure Sockets Layer</td></tr>
+    <tr><td><span class="t ng" data-k="https">HTTP</span></td><td>Hypertext Transfer Protocol</td><td><span class="t ng" data-k="tcpudp">TCP</span></td><td>Transmission Control Protocol</td></tr>
+    <tr><td>IDOR</td><td>Insecure Direct Object References</td><td>UDP</td><td>User Datagram Protocol</td></tr>
+    <tr><td>IP</td><td>Internet Protocol</td><td>VAPT</td><td>Vulnerability Assessment and Penetration Testing</td></tr>
+    <tr><td>LFI</td><td>Local File Inclusion</td><td>XSS</td><td>Cross-Site Scripting</td></tr>
+    <tr><td>XML</td><td>Extensible Markup Language</td><td>XXE</td><td>XML External Entity</td></tr>
+    <tr><td>ZAP</td><td>Zed Attack Proxy</td><td></td><td></td></tr>
+  </table></div>
+  <p class="muted">Phần tài liệu tham khảo (tr. 15–16) không dịch lại ở đây.</p>
+</section>
+
+<!-- ÔN TẬP -->
+<section id="ontap">
+  <h2><span class="num">?</span>Câu hỏi ôn tập (trả lời theo bài)</h2>
+  <p class="lead">Bấm vào từng câu để mở đáp án. Đáp án chỉ tóm lại những gì bài viết, có ghi trang; không thêm ý ngoài bài. Nhóm cuối liệt kê các câu mà <b>bài không có thông tin</b> để trả lời.</p>
+
+  <h3>Nhóm 1. Bài báo nói về cái gì</h3>
+  <details class="qa"><summary>1. Bài báo giải quyết vấn đề gì?</summary><div>
+    Ứng dụng web xử lý giao dịch nhạy cảm nên là mục tiêu chính của tấn công mạng <span class="pg">tr. 1</span>. Kiểm thử thủ công tìm tốt lỗ hổng phức tạp nhưng tốn thời gian và khó phủ hết hệ thống lớn; kiểm thử tự động nhanh và rộng nhưng có thể bỏ sót kịch bản phức tạp, đặc thù <span class="pg">tr. 2</span>. Bài muốn có giải pháp <b>lai</b> vừa nhanh vừa sâu <span class="pg">tr. 2–3</span>.
+  </div></details>
+  <details class="qa"><summary>2. Sản phẩm chính của bài là gì?</summary><div>
+    Một <b>công cụ kiểm thử xâm nhập tự động</b> viết bằng Python, đi theo quy trình kiểm thử xâm nhập ở Hình 2, có tích hợp OWASP ZAP qua <span class="t ng" data-k="api">API</span>, giao diện CustomTkinter và <span class="t ng" data-k="module">module</span> báo cáo <span class="pg">tr. 1, 4, 10</span>.
+  </div></details>
+  <details class="qa"><summary>3. Bài nêu những mục tiêu (đóng góp) nào?</summary><div>
+    Ba ý ở mục 1.2 <span class="pg">tr. 3</span>: (1) hướng kiểm thử tự động <b>lai</b>, kết hợp quét tốc độ cao với phân tích bảo mật chuyên sâu; (2) có quét bề mặt cùng phân tích chuyên sâu, kịch bản kiểm thử theo từng ứng dụng và mô hình hóa mối đe dọa động; (3) giao diện thân thiện, báo cáo bằng trực quan hóa phong phú và có khuyến nghị khắc phục.
+  </div></details>
+  <details class="qa"><summary>4. Bài chia nội dung thành những mục nào?</summary><div>
+    Theo Hình 1 <span class="pg">tr. 3</span>: Giới thiệu → Tổng quan tài liệu (truyền thống, tự động, lai) → Phương pháp (trinh sát và quét, xác định lỗ hổng, tích hợp module, thiết kế giao diện, module báo cáo) → Kết quả và đánh giá → Thách thức và giải pháp → Kết luận.
+  </div></details>
+  <details class="qa"><summary>5. Bài phân các nghiên cứu trước thành mấy nhóm? Bài tự định vị mình thế nào?</summary><div>
+    Ba nhóm: truyền thống (Shah, Al-Sabaawi, Casola, Abu-Dabaseh), tự động (PETIoT/Bella, Tudosi, Lakshmi), lai (Akhilesh, Hidayanto/GCbTS, Hu) <span class="pg">tr. 3–4</span>; chi tiết ở Bảng 2 <span class="pg">tr. 5</span>. Dựa trên các khoảng trống đó, bài nói hướng của mình nhằm đưa ra giải pháp “thích ứng hơn, <b>metric-driven</b> và bền vững hơn” <span class="pg">tr. 4</span>.
+  </div></details>
+
+  <h3>Nhóm 2. Công cụ làm việc thế nào</h3>
+  <details class="qa"><summary>6. Quy trình kiểm thử của công cụ gồm những bước nào?</summary><div>
+    Hình 2 <span class="pg">tr. 4</span> có 7 bước: Scope Definition → Exploration → Vulnerability Scanning → System Attack → <span class="t ng" data-k="postexp">Post-Exploitation</span> → Footprint Deletion → Reporting. Bài không giải thích riêng từng bước. Hình 4 <span class="pg">tr. 8</span> chi tiết hơn với 4 khung: Trinh sát và quét → Xác định loại lỗ hổng → Tích hợp module và giao diện → Module báo cáo.
+  </div></details>
+  <details class="qa"><summary>7. Pha trinh sát và quét làm những gì?</summary><div>
+    Quét cổng theo bắt tay <span class="t ng" data-k="tcpudp">TCP</span> (Phương trình 1–3: trạng thái cổng, tập cổng mở, tên dịch vụ theo số cổng); đo thời gian phản hồi (Pt. 4) và tốc độ so với site tham chiếu S<sub>relative</sub> = T<sub>reference</sub>/T<sub>response</sub> × 100 (Pt. 5); phân giải IP qua DNS (Pt. 6); thời hạn chứng chỉ SSL (Pt. 7); liệt kê subdomain (Pt. 8) <span class="pg">tr. 6–7</span>. Hình 3 so sánh 6 chỉ số: thời gian phản hồi, kích thước dữ liệu, số request, tỉ lệ lỗi, độ trễ kết nối, tốc độ tải <span class="pg">tr. 6</span>.
+  </div></details>
+  <details class="qa"><summary>8. Công cụ phát hiện SQL Injection bằng cách nào?</summary><div>
+    Phần chữ: gửi <span class="t ng" data-k="payload">payload</span> như <code>' OR 1=1–</code>, <code>' OR '1'='1</code>, rồi xem phản hồi có lệch khỏi hành vi chuẩn không, tức R<sub>response</sub> ≠ R<sub>normal</sub> <span class="pg">tr. 7</span>.<br>
+    Algorithm 1 <span class="pg">tr. 7</span>: gửi lần lượt từng payload trong bộ <b>300 payload</b> tới URL; <b>nếu mã trạng thái phản hồi là 200</b> thì ghi nhận lỗ hổng.
+  </div></details>
+  <details class="qa"><summary>9. Công cụ phát hiện XSS bằng cách nào?</summary><div>
+    Algorithm 2 <span class="pg">tr. 9</span>: tìm mọi form trên trang, điền payload (vd <code>&lt;script&gt;alert(1)&lt;/script&gt;</code>, <code>&lt;img src=x onerror=alert(1)&gt;</code>) vào các input, gửi form; nếu payload nằm trong nội dung phản hồi thì ghi nhận lỗ hổng. Mô hình: C<sub>content</sub> ⊇ P<sub>payload</sub>.
+  </div></details>
+  <details class="qa"><summary>10. OWASP ZAP được dùng vào việc gì trong công cụ?</summary><div>
+    Script Python kết nối ZAP API qua thư viện <code>zapv2</code>, khởi chạy quét URL mục tiêu, quét sâu bằng <code>zap.spider.scan(url=base_url)</code>, lấy các cảnh báo, phân loại theo mức rủi ro (Low, Medium, High, Informational), rồi tạo biểu đồ tròn, biểu đồ cột, báo cáo Excel và treemap (Algorithm 3) <span class="pg">tr. 10</span>. Dữ liệu từ ZAP cũng được dùng khi tính điểm CVSS <span class="pg">tr. 10</span>.
+  </div></details>
+  <details class="qa"><summary>11. Điểm “CVSS” trong công cụ được tính ra sao?</summary><div>
+    Theo Algorithm 4 <span class="pg">tr. 10</span>: chọn khoảng điểm theo mức rủi ro (Low: 1–3; Medium: 4–6; còn lại: 7–10), rồi S = Min + ((C − 1) / Maximum Risk Probability) × (Max − Min), với C ở phần đầu vào là “Occurrence Count” (số lần xuất hiện), nhưng dòng 9 lại gọi C là “maximum risk probability”; nếu S vượt Max thì lấy Max.
+  </div></details>
+  <details class="qa"><summary>12. Giao diện và báo cáo có gì?</summary><div>
+    Giao diện dùng CustomTkinter: chế độ sáng/tối, co giãn theo độ phân giải, thanh điều hướng với các module Home, Scanner, Settings, Analysis, Attack Tools, các tab theo mức rủi ro <span class="pg">tr. 10</span>. Báo cáo có treemap, biểu đồ cột, <span class="t ng" data-k="histogram">histogram</span>, biểu đồ đường, đồ thị liên kết lỗ hổng, mã màu theo mức rủi ro, xuất PDF/HTML, kèm mô tả, giải pháp và điểm CVSS <span class="pg">tr. 10</span>.
+  </div></details>
+
+  <h3>Nhóm 3. Kết quả</h3>
+  <details class="qa"><summary>13. Công cụ được thử trên máy nào, trên những đối tượng nào?</summary><div>
+    Máy Intel Core i5-11400H, 16 GB RAM, GPU RTX 3050 <span class="pg">tr. 11</span>. Đối tượng được nhắc tới: ứng dụng web nhỏ, vừa, lớn (Bảng 4); hai “Test Page” (Bảng 5); bWAPP (Hình 5); một tên miền được ẩn tên là HDA (Bảng 6, Hình 6–7) <span class="pg">tr. 11–13</span>.
+  </div></details>
+  <details class="qa"><summary>14. Bảng 4 cho biết điều gì?</summary><div>
+    Ứng dụng càng lớn thì thời gian và tài nguyên càng tăng: nhỏ 85 s, CPU 34%, 1250 MB, 6 trang con; vừa 141 s, 38%, 1682 MB, 50 trang con; lớn 432 s, 52%, 7625 MB, 1105 trang con. Công cụ hoàn tất ở cả ba quy mô, nhưng bài nhận xét hiệu năng có thể bị ảnh hưởng ở môi trường phức tạp cao, cho thấy hạn chế tiềm tàng của công cụ <span class="pg">tr. 11</span>.
+  </div></details>
+  <details class="qa"><summary>15. Con số “nhanh hơn 20%” đến từ đâu?</summary><div>
+    Một lần kiểm thử chỉ dùng OWASP ZAP mất <b>212,25 s</b>; cùng lần đó, khi tối ưu bằng Python API, mất <b>169,67 s</b>, tức rút ngắn khoảng 20% <span class="pg">tr. 11</span>. Bài giải thích hai cách tối ưu: quét các trang song song bằng lập trình bất đồng bộ, và loại bỏ lời gọi API trùng lặp không cần thiết <span class="pg">tr. 11</span>.
+  </div></details>
+  <details class="qa"><summary>16. So với các công cụ khác thì sao?</summary><div>
+    Bảng 5 so với <span class="t ng" data-k="acunetix">Acunetix</span>, ImmuniWeb, Penetration Tests-Tools Website Scanner, <span class="t ng" data-k="burp">Burp Suite</span>, <span class="t ng" data-k="vega">Vega</span> trên hai trang thử, đếm số lỗ hổng theo High/Medium/Low/Info. Công cụ đề xuất: Page 1 = 2/2/5/11 (tổng 20), Page 2 = 3/3/10/8 (tổng 24). Bài kết luận công cụ “có thể cạnh tranh” và ưu điểm lớn nhất là gom nhiều kỹ thuật quét vào một nền tảng <span class="pg">tr. 11</span>.
+  </div></details>
+  <details class="qa"><summary>17. bWAPP là gì và dùng để làm gì trong bài?</summary><div>
+    bWAPP (“Buggy Web Applications”) là nền tảng kiểm thử bảo mật web mã nguồn mở, có các lỗ hổng như SQL Injection, XSS, CSRF; bài dùng nó làm mục tiêu để thử khả năng phát hiện của công cụ <span class="pg">tr. 11</span>. Hình 5 là kết quả quét động bằng ZAP API trên bWAPP <span class="pg">tr. 11–12</span>.
+  </div></details>
+  <details class="qa"><summary>18. HDA là gì? Bảng 6 cho ví dụ gì?</summary><div>
+    HDA = Hidden Domain Address, tên miền đã được ẩn vì lý do đạo đức <span class="pg">tr. 13</span>. Bảng 6 là ví dụ định dạng báo cáo cho HDA: SSL Certificate Expired (Medium), Missing <span class="t ng" data-k="cachectl">Cache-Control</span> Header (Low), <span class="t ng" data-k="csp">CSP</span> Header Not Set (Medium), mỗi dòng có giải pháp và URL <span class="pg">tr. 12</span>.
+  </div></details>
+  <details class="qa"><summary>19. Bảng 7, Hình 6 và Hình 7 nói gì?</summary><div>
+    Bảng 7 chia lỗ hổng thành 5 nhóm (Web Application Attacks, Authentication and Authorization, File-based Attacks, Data Breaches, Other Vulnerabilities); phổ biến nhất là XSS (15) và SQL Injection (12) <span class="pg">tr. 12–13</span>. Hình 6: phân bố theo đuôi URL, đuôi .png có hơn 30 lỗ hổng, cao nhất <span class="pg">tr. 12</span>. Hình 7: 10 URL bị nhắm tới nhiều nhất, URL đã được ẩn danh <span class="pg">tr. 13</span>.
+  </div></details>
+  <details class="qa"><summary>20. Người dùng/chuyên gia đánh giá công cụ thế nào?</summary><div>
+    Bài viết phần biểu diễn đồ họa nhận được phản hồi “rất tích cực từ các chuyên gia”, giao diện và tính tương tác được khen ngợi <span class="pg">tr. 12</span>; kết luận nhắc lại phản hồi tích cực về trải nghiệm người dùng và độ sâu phân tích <span class="pg">tr. 14</span>.
+  </div></details>
+
+  <h3>Nhóm 4. Hạn chế và hướng mở rộng</h3>
+  <details class="qa"><summary>21. Bài tự thừa nhận hạn chế gì?</summary><div>
+    Hiệu năng có thể bị ảnh hưởng ở môi trường phức tạp cao, hệ thống lớn <span class="pg">tr. 11</span>. Mục 5 nêu khó khăn của công cụ tự động nói chung: nhóm chèn mã làm thất bại phát hiện theo mẫu truyền thống; xác thực nhiều bước, <span class="t ng" data-k="captcha">CAPTCHA</span>; đường dẫn bị làm rối/mã hóa; tràn bộ đệm và XXE cần module chuyên dụng <span class="pg">tr. 13–14</span>. Bảng 8 ghi cụ thể, vd SQL Injection dễ cho nhiều <span class="t ng" data-k="fpfn">false positive</span> <span class="pg">tr. 14</span>.
+  </div></details>
+  <details class="qa"><summary>22. Bảng 8 trình bày những gì?</summary><div>
+    8 loại lỗ hổng (SQLi, XSS, Command Injection, Directory Traversal, Authentication, CSRF, Buffer Overflow, XXE), mỗi loại có mức rủi ro, điểm CVSS tính theo thuật toán (vd XSS 9,7, SQLi 9,3, XXE 7,8), khó khăn khi phát hiện tự động và giải pháp phòng chống đề xuất <span class="pg">tr. 14</span>.
+  </div></details>
+  <details class="qa"><summary>23. Bài đề ra hướng phát triển nào?</summary><div>
+    Mục 5: <span class="t ng" data-k="dynq">phân tích truy vấn động</span>, <span class="t ng" data-k="heur">heuristic</span>, nhận diện <span class="t ng" data-k="obfus">payload bị làm rối</span> để giảm false positive; mô phỏng xác thực nhiều bước, xử lý CAPTCHA, kiểm tra phân quyền động; phát hiện <span class="t ng" data-k="hijack">chiếm phiên</span>, kiểm tra <span class="t ng" data-k="mfa">MFA</span>; giải mã thời gian thực, <span class="t ng" data-k="anomaly">phát hiện bất thường</span>; <span class="t ng" data-k="binary">phân tích nhị phân</span>, <span class="t ng" data-k="fuzz">fuzzing</span>, kiểm tra <span class="t ng" data-k="parser">parser</span> XML; mô phỏng lưu lượng, kiểm tra kênh mã hóa, <span class="t ng" data-k="stress">stress test</span> rate-limiting <span class="pg">tr. 13–14</span>. Kết luận: tích hợp <b>phân tích mối đe dọa bằng AI</b> và <b>giám sát lỗ hổng liên tục thời gian thực</b> <span class="pg">tr. 14</span>.
+  </div></details>
+  <details class="qa"><summary>24. Phần khai báo dữ liệu của bài viết gì?</summary><div>
+    Data availability: “No data was used for the research described in the article.” Phần xung đột lợi ích: các tác giả tuyên bố không có lợi ích tài chính cạnh tranh hay quan hệ cá nhân nào đã biết có thể ảnh hưởng tới công trình <span class="pg">tr. 15</span>.
+  </div></details>
+
+  <h3>Nhóm 5. Những câu bài KHÔNG có thông tin để trả lời</h3>
+  <p class="muted">Đây là những điều người nghe hay hỏi mà khi tìm trong bài không thấy. Nếu bị hỏi, câu trả lời trung thực là “bài không nêu”.</p>
+  <ul>
+    <li>Test Page 1 và Test Page 2 ở Bảng 5 là website nào; ứng dụng nhỏ/vừa/lớn ở Bảng 4 là ứng dụng nào.</li>
+    <li>Số 212,25 s và 169,67 s đo trên website nào, chạy mấy lần, lấy trung bình hay một lần.</li>
+    <li>Phiên bản và cấu hình OWASP ZAP; ngoài <code>zap.spider.scan</code> còn gọi chức năng quét nào khác.</li>
+    <li>Pha kiểm thử <b>thủ công</b> (nhắc ở phần tóm tắt, tr. 1) được thực hiện cụ thể ra sao.</li>
+    <li>Các phát hiện ở Bảng 5 có được kiểm tra đúng/sai (false positive) hay không; bài không đưa ra precision, recall hay tỉ lệ báo nhầm của công cụ.</li>
+    <li>Có bao nhiêu chuyên gia đánh giá, phản hồi được thu bằng cách nào.</li>
+    <li>Hai website trong Hình 3 là website nào.</li>
+    <li>Giá trị “Maximum Risk Probability” trong Algorithm 4 là bao nhiêu.</li>
+    <li>Mã nguồn công cụ có được công bố không (bài không đưa đường dẫn).</li>
+  </ul>
+</section>
+
+<!-- Glossary -->
+<section id="thuat-ngu">
+  <h2><span class="num">📖</span>Bảng thuật ngữ</h2>
+  <p class="lead">Nhãn <b>Theo bài</b>: định nghĩa hoặc mô tả mà chính bài báo đưa ra, kèm trang. Nhãn <b>Ngoài bài</b>: giải thích của Claude cho những từ bài dùng nhưng không định nghĩa. Gõ để tìm nhanh.</p>
+  <input class="search" id="q" type="search" placeholder="Tìm thuật ngữ… (vd: XSS, IDOR, ZAP)">
+  <div class="gloss" id="gloss"></div>
+</section>
+
+</main>
+
+<footer>
+  Bản dịch và trình bày lại để học tập từ: Kaya, M. O., Dagdogen, H. A., Ozdem, M., &amp; Das, R. (2026). <i>An effective new penetration test approach to detect web attacks on web applications.</i> Expert Systems With Applications, 298, 129623. Hình © 2025 Elsevier Ltd.
+</footer>
+
+<div id="lb" role="dialog" aria-label="Xem hình phóng to"><span class="x">Bấm vào bất kỳ đâu hoặc nhấn Esc để đóng</span><img alt=""></div>
+<div id="tip" role="tooltip"></div>
+<script>
+const G = {
+  pentest:["Penetration test (kiểm thử xâm nhập)","Quy trình phát hiện lỗ hổng có thể có và giúp hệ thống bền vững hơn; thường chia thành thủ công và tự động. Thủ công hiệu quả với lỗ hổng phức tạp nhưng tốn thời gian; tự động nhanh, bao quát nhưng có thể bỏ sót kịch bản phức tạp. (tr. 2)"],
+  sqli:["SQL Injection","Kiểu tấn công khai thác tầng cơ sở dữ liệu của ứng dụng web, dẫn tới truy cập trái phép (tr. 1). Xảy ra khi đầu vào người dùng được đưa vào truy vấn SQL mà không được lọc (tr. 7). Mã CWE-89 (Bảng 1)."],
+  xss:["Cross-Site Scripting (XSS)","Khi script độc hại được chạy trong trình duyệt của người dùng, có thể làm lộ thông tin phiên của người dùng đó (tr. 1). Xuất hiện khi mã HTML/JavaScript chứa đầu vào người dùng không được lọc đúng (tr. 9). Mã CWE-79 (Bảng 1)."],
+  csrf:["Cross-Site Request Forgery (CSRF)","Buộc người dùng gửi yêu cầu nhân danh họ, khiến hệ thống bị lạm dụng (tr. 1). Kẻ tấn công lợi dụng người dùng cuối bằng cách giả vờ gửi cho họ một lệnh giả mạo; người dùng thường không biết (tr. 9)."],
+  brokenauth:["Broken Authentication","Các lỗ hổng cho phép người dùng không có quyền đăng nhập (tr. 1). Xảy ra khi việc dùng tên đăng nhập/mật khẩu mặc định hoặc brute-force khai thác điểm yếu của quá trình xác thực (tr. 9)."],
+  rce:["Remote Code Execution (RCE)","Bài liệt kê RCE trong số các mối đe dọa thường gặp nhất trên ứng dụng web (tr. 1); có trong danh sách viết tắt (tr. 14)."],
+  cve:["CVE (Common Vulnerabilities and Exposures)","Hệ thống được chấp nhận để xác định các lỗ hổng an ninh mạng đã công bố; mỗi mục có mã CVE ID, phần tóm tắt và ít nhất một tài liệu tham chiếu. Tạo năm 1999 theo đề nghị của MITRE. (tr. 1–2)"],
+  cwe:["CWE (Common Weakness Enumeration)","Chuẩn quốc tế để xác định nguyên nhân và cách thức nằm bên dưới các lỗ hổng của phần mềm hệ thống; mỗi biến thể có mã CWE ID riêng. (tr. 2)"],
+  vapt:["VAPT (Vulnerability Assessment and Penetration Testing)","Phương pháp có hệ thống nhằm giảm rủi ro bảo mật bằng cách phân tích lỗ hổng trong hệ thống và mô phỏng việc khai thác chúng. (tr. 4)"],
+  zap:["OWASP ZAP (Zed Attack Proxy)","Công cụ mạnh để phân tích lỗ hổng ứng dụng web, có vai trò quan trọng trong quy trình kiểm thử xâm nhập tự động (tr. 10). Cho phép tương tác tự động với endpoint mục tiêu qua API lập trình (tr. 4)."],
+  zapv2:["zapv2","Thư viện Python API của ZAP, được dùng để quét bảo mật tự động và quản lý quá trình báo cáo. (tr. 10)"],
+  pyvis:["pyvis","Thư viện trực quan hóa đầu ra từ ZAP API, giúp phân tích lỗ hổng hiệu quả hơn. (tr. 10)"],
+  ctk:["CustomTkinter (custom tkinter)","Thư viện Python dùng để dựng giao diện công cụ; cho giao diện hiện đại, linh hoạt, tối giản hơn module Tkinter truyền thống. (tr. 10)"],
+  treemap:["Treemap","Cấu trúc module báo cáo dùng để hiển thị loại lỗ hổng và mức rủi ro theo thứ bậc, kèm mã màu: đỏ = cao, vàng = trung bình, xanh lá = thấp. (tr. 10)"],
+  portscan:["Port Scanning (quét cổng)","Kết nối tới hệ thống mục tiêu để tìm cổng đang mở và dịch vụ chạy trên đó, bằng công cụ như Nmap, Masscan; có thể dùng TCP Connect, SYN Scan, UDP Scan. (tr. 6, Bảng 3)"],
+  nmap:["Nmap (Network Mapper)","Công cụ dùng để tìm cổng mở và dịch vụ trên hệ thống mục tiêu. (tr. 6; viết tắt tr. 14)"],
+  handshake:["Bắt tay 3 bước TCP","Máy khách gửi SYN hỏi cổng có mở không; nếu mở, máy chủ trả SYN-ACK cho biết cổng hoạt động và sẵn sàng; sau đó ACK được gửi lại. Dùng để xác định cổng mở, đóng hay bị lọc. (tr. 6)"],
+  dns:["DNS (Domain Name System)","Chuyển tên miền dễ đọc thành địa chỉ IP mà máy đọc được; dùng trong bước phân giải địa chỉ IP (Phương trình 6). (tr. 6)"],
+  ssl:["Phân tích chứng chỉ SSL","Tính thời hạn hiệu lực của chứng chỉ: khoảng thời gian chứng chỉ SSL được máy khách tin cậy và bảo đảm truyền thông an toàn (Phương trình 7). (tr. 6–7)"],
+  subdomain:["Subdomain","Bài định nghĩa Subdomains(D) = {Sᵢ | Sᵢ ⊆ D}, với D là tên miền chính, Sᵢ là các subdomain (Phương trình 8). (tr. 7)"],
+  cmdi:["Command Injection","Xảy ra khi đầu vào người dùng được đưa vào lệnh hệ thống mà không được kiểm tra, cho phép kẻ tấn công chạy lệnh không mong muốn. (tr. 9)"],
+  xxe:["XML External Entity (XXE) Injection","Lỗ hổng chèn mã cho phép kẻ tấn công khai thác giao dịch XML để thao túng dữ liệu hệ thống và lấy thông tin từ nguồn bên ngoài. (tr. 9)"],
+  traversal:["Directory Traversal","Cho phép kẻ tấn công đi lại trong hệ thống file do đầu vào người dùng không được kiểm tra. (tr. 9)"],
+  lfi:["Local File Inclusion (LFI)","Do thiếu lọc đầu vào, cho phép nạp file cục bộ; phát hiện khi phản hồi chứa nội dung file mục tiêu. (tr. 9)"],
+  rfi:["Remote File Inclusion (RFI)","Xuất hiện khi máy chủ đưa vào một file bên ngoài; xác nhận khi file của kẻ tấn công được thực thi trong phản hồi. (tr. 9)"],
+  idor:["Insecure Direct Object References (IDOR)","Do thiếu kiểm soát phân quyền; vd đổi id=1234 thành id=5678 trên URL mà truy cập được thông tin của người dùng khác. (tr. 9)"],
+  privesc:["Privilege Escalation","Người dùng đặc quyền thấp giành được đặc quyền cao hơn, thường do lỗi phần mềm hoặc cấu hình sai. (tr. 9)"],
+  bof:["Buffer Overflow","Lỗ hổng khiến mã độc được thực thi do vượt giới hạn bộ nhớ của ứng dụng. (tr. 9)"],
+  dos:["Denial of Service (DoS)","Làm quá tải hệ thống mục tiêu khiến nó không truy cập được; phần lớn làm gián đoạn dịch vụ. (tr. 9)"],
+  soceng:["Social engineering","Thao túng con người để vượt qua bảo mật, dựa vào thao túng tâm lý để lấy thông tin hoặc quyền truy cập. (tr. 9)"],
+  sessionfix:["Session Fixation","Việc cố định phiên của người dùng khiến bên thứ ba độc hại truy cập được; do lỗi trong cách xác thực phiên. (tr. 9)"],
+  mitm:["Man-in-the-Middle (MitM)","Chặn dữ liệu trên đường truyền để thao túng; bí mật theo dõi và thay đổi liên lạc giữa hai bên. (tr. 9)"],
+  bwapp:["bWAPP (“Buggy Web Applications”)","Nền tảng kiểm thử bảo mật ứng dụng web mã nguồn mở, môi trường để học, thử và thực hành lỗ hổng web; có các lỗ hổng như SQL Injection, XSS, CSRF. (tr. 11)"],
+  hda:["HDA (Hidden Domain Address)","Tên miền được ẩn để tránh sai sót về đạo đức; hda đại diện cho địa chỉ tên miền thật đã ẩn. (tr. 13)"],
+  lvl:["Mức rủi ro (theo Hình 4)","Informational: thông tin không quan trọng, không có rủi ro bảo mật · Low: vấn đề nhỏ, ảnh hưởng tối thiểu · Medium: rủi ro vừa, có thể gây ảnh hưởng · High: rủi ro nghiêm trọng, cần xử lý ngay. (Hình 4, tr. 8)"],
+  cvss:["Điểm CVSS trong công cụ","Công cụ tính điểm CVSS theo Algorithm 4: lấy khoảng điểm theo mức rủi ro (Low 1–3, Medium 4–6, còn lại 7–10) và số lần xuất hiện C; dùng để ưu tiên phát hiện theo mức nghiêm trọng. (tr. 10, 14)"],
+  petiot:["PETIoT","Đề xuất Cyber Kill Chain để đánh giá và xử lý lỗ hổng thiết bị IoT, kết hợp pha tấn công và phòng thủ. (tr. 3–4)"],
+  gcbts:["GCbTS (Graph Convolutional Two-Fish Security)","Khung bảo đảm an toàn dữ liệu trong mạng y tế, dùng xác minh dựa trên hash và mã hóa/giải mã. (tr. 4)"]
+};
+
+// Giải thích NGOÀI BÀI (Claude viết, bài báo không định nghĩa). Phần tử thứ 3 = 1.
+Object.assign(G, {
+  heur:["Heuristic (phát hiện theo heuristic)","Phát hiện dựa trên quy tắc kinh nghiệm, kết hợp nhiều dấu hiệu để đánh giá, thay vì chỉ so khớp một mẫu cố định. Báo nhầm tăng hay giảm tùy vào việc đem so với cách nào. (1) So với một quy tắc thô, heuristic dùng làm bước xác nhận sẽ GIẢM báo nhầm. Ví dụ: Algorithm 1 của bài kết luận có SQLi chỉ vì mã 200. Heuristic sẽ gửi thêm một điều kiện đúng (AND 1=1) và một điều kiện sai (AND 1=2), và chỉ kết luận khi hai phản hồi khác nhau rõ rệt. (2) So với so khớp chữ ký chính xác (như antivirus, IDS), heuristic bắt rộng hơn nên có thể TĂNG báo nhầm. Bài (tr. 13) xếp heuristic vào nhóm kỹ thuật “có thể giúp giảm false positive”, không mô tả cách làm và không có số liệu.",1],
+  fpfn:["False positive / false negative","False positive (dương tính giả): công cụ báo có lỗ hổng nhưng thực tế không có, tức báo nhầm. False negative (âm tính giả): có lỗ hổng thật nhưng công cụ không báo, tức bỏ sót. Đây là hai thước đo cơ bản về độ chính xác của công cụ quét.",1],
+  payload:["Payload","Chuỗi dữ liệu mà kẻ tấn công, hoặc công cụ kiểm thử, gửi vào ô nhập hay tham số để thử khai thác. Ví dụ: ' OR '1'='1 cho SQLi; <script>alert(1)<\/script> cho XSS.",1],
+  obfus:["Payload bị làm rối (obfuscation)","Payload được mã hóa hoặc biến đổi (URL-encode, đổi chữ hoa/thường, chèn chú thích, tách rồi nối chuỗi…) để lọt qua bộ lọc nhưng vẫn giữ tác dụng. Ví dụ: %3Cscript%3E thay cho <script>, hoặc SeLeCt thay cho SELECT.",1],
+  dynq:["Phân tích truy vấn động (dynamic query analysis)","Bài chỉ nêu tên ở mục 5, không giải thích. Cách hiểu thông dụng: theo dõi câu SQL được ghép từ đầu vào ngay lúc chạy, xem đầu vào có làm thay đổi cấu trúc câu truy vấn hay không. Nếu có, đó là dấu hiệu SQLi.",1],
+  edge:["Trường hợp biên (edge case)","Đầu vào nằm ở giới hạn hoặc bất thường mà logic thông thường không lường trước: chuỗi rỗng, chuỗi rất dài, ký tự đặc biệt, nhiều tham số kết hợp với nhau…",1],
+  anomaly:["Phát hiện bất thường (anomaly detection)","Học xem thế nào là hành vi bình thường, rồi cảnh báo khi có gì lệch khỏi đó, thay vì so với mẫu tấn công đã biết. Bắt được kiểu tấn công mới. Nếu dùng một mình, nó thường báo nhầm nhiều hơn so khớp mẫu, vì không phải điều gì bất thường cũng là tấn công.",1],
+  sanit:["Kiểm tra và làm sạch đầu vào (input validation / sanitization)","Validation: kiểm tra đầu vào có đúng định dạng cho phép không (ví dụ chỉ là số), sai thì từ chối. Sanitization: loại bỏ hoặc vô hiệu hóa ký tự nguy hiểm. Output encoding: mã hóa dữ liệu khi in ra HTML (ví dụ < thành &lt;) để trình duyệt không chạy nó như mã.",1],
+  prepared:["Prepared statement (truy vấn tham số hóa)","Câu SQL được soạn sẵn với chỗ trống (?), dữ liệu người dùng được truyền riêng thành tham số. CSDL không bao giờ coi dữ liệu đó là lệnh SQL, nên chặn được SQLi từ gốc.",1],
+  waf:["WAF (Web Application Firewall)","Tường lửa đặt trước ứng dụng web, lọc các request HTTP theo quy tắc, ví dụ chặn request chứa payload SQLi. Đây là lớp bảo vệ thêm, không thay được việc sửa mã.",1],
+  csp:["CSP (Content Security Policy)","Header HTTP cho trình duyệt biết được phép tải và chạy script, ảnh, style từ những nguồn nào, nhờ đó giảm tác hại của XSS. ZAP báo “Content Security Policy (CSP) Header Not Set” khi trang không gửi header này.",1],
+  xcto:["X-Content-Type-Options / MIME-sniffing","MIME-sniffing: trình duyệt tự đoán loại nội dung thay vì tin vào header Content-Type, nên một file văn bản có thể bị chạy như script. Header “X-Content-Type-Options: nosniff” tắt việc đoán này.",1],
+  cachectl:["Cache-Control","Header HTTP quy định trình duyệt hoặc proxy có được lưu (cache) phản hồi hay không. Trang chứa dữ liệu nhạy cảm nên đặt no-store để không bị lưu lại trên máy.",1],
+  clickjack:["Clickjacking / X-Frame-Options","Kẻ tấn công nhúng trang của bạn vào một khung trong suốt trên trang của họ để lừa người dùng bấm vào nút thật. Header X-Frame-Options (hoặc CSP frame-ancestors) chặn việc nhúng này.",1],
+  anticsrf:["Anti-CSRF token / SameSite cookie","Token: giá trị ngẫu nhiên gắn vào form và được server kiểm tra. Trang giả mạo không biết token nên request bị từ chối. SameSite: thuộc tính cookie khiến trình duyệt không gửi cookie kèm request xuất phát từ trang khác.",1],
+  mfa:["MFA (xác thực đa yếu tố)","Đăng nhập cần từ hai yếu tố trở lên: thứ bạn biết (mật khẩu), thứ bạn có (điện thoại, mã OTP), thứ thuộc về bạn (vân tay).",1],
+  captcha:["CAPTCHA","Bài kiểm tra để phân biệt người với máy, như chọn hình hoặc gõ chữ méo. Công cụ quét tự động thường không vượt qua được, nên không vào được các trang phía sau.",1],
+  endpoint:["Endpoint","Một địa chỉ cụ thể của ứng dụng nhận request, ví dụ POST /login hay GET /api/users?id=5. Mỗi endpoint cùng các tham số của nó là một điểm cần kiểm thử.",1],
+  parser:["Parser (bộ phân tích cú pháp)","Thành phần đọc và diễn giải dữ liệu có cấu trúc như XML, JSON. Lỗ hổng XXE nằm ở parser XML cho phép xử lý thực thể ngoài (external entity).",1],
+  api:["API (giao diện lập trình ứng dụng)","Cách để một chương trình gọi chức năng của chương trình khác. Ví dụ: script Python gọi ZAP qua API (thư viện zapv2) thay vì bấm nút trên giao diện của ZAP.",1],
+  spider:["Spider (crawler) của ZAP","Thành phần tự động đi theo các liên kết để liệt kê trang và URL của website. Spider chỉ thu thập đường dẫn, không gửi payload tấn công; việc thử tấn công thuộc về Active Scan. Theo tài liệu của ZAP.",1],
+  fuzz:["Fuzzing (fuzz-testing)","Gửi hàng loạt đầu vào ngẫu nhiên, dị dạng hoặc cực đoan vào chương trình để xem nó có lỗi hay bị sập không. Hay dùng để tìm tràn bộ đệm.",1],
+  binary:["Phân tích nhị phân (binary analysis)","Phân tích file chương trình đã biên dịch, không cần mã nguồn, bằng cách dịch ngược hoặc chạy và theo dõi, để tìm lỗi như tràn bộ đệm.",1],
+  stress:["Stress test / rate-limiting","Stress test: tạo tải thật lớn để xem hệ thống chịu được tới đâu. Rate limiting (giới hạn tần suất): giới hạn số request một nguồn được gửi trong một khoảng thời gian, để chống brute force và DoS.",1],
+  hijack:["Chiếm phiên (session hijacking)","Kẻ tấn công lấy được mã phiên (session ID, thường nằm trong cookie) của người đã đăng nhập, rồi dùng nó để giả làm người đó. Khác với session fixation: ở fixation, kẻ tấn công ép nạn nhân dùng một mã phiên do mình chọn sẵn.",1],
+  ssrf:["SSRF (Server-Side Request Forgery)","Lừa server gửi request tới địa chỉ do kẻ tấn công chọn, thường là hệ thống nội bộ mà từ bên ngoài không truy cập được.",1],
+  zeroday:["Zero-day","Lỗ hổng mà nhà phát triển chưa biết, hoặc chưa có bản vá.",1],
+  tcpudp:["TCP / UDP","Hai giao thức tầng giao vận. TCP có kết nối (bắt tay 3 bước), bảo đảm dữ liệu đến đủ và đúng thứ tự. UDP không kết nối, nhanh hơn nhưng không bảo đảm. HTTP/HTTPS chạy trên TCP; DNS thường dùng UDP.",1],
+  icmp:["ICMP","Giao thức điều khiển và báo lỗi của IP. Lệnh ping dùng ICMP để kiểm tra một máy có đang hoạt động không.",1],
+  https:["HTTP / HTTPS","Giao thức trao đổi trang web. HTTPS là HTTP chạy trong kênh mã hóa TLS. Cổng mặc định: 80 cho HTTP, 443 cho HTTPS.",1],
+  ftpssh:["FTP / SSH / RDP","FTP: truyền file, cổng 21, không mã hóa. SSH: điều khiển máy từ xa qua kênh mã hóa, cổng 22. RDP: điều khiển màn hình Windows từ xa, cổng 3389.",1],
+  whois:["Whois","Dịch vụ tra cứu thông tin đăng ký tên miền hoặc IP: chủ sở hữu, nhà đăng ký, ngày đăng ký, máy chủ DNS. Thường dùng ở bước trinh sát.",1],
+  histogram:["Histogram","Biểu đồ cột thể hiện phân bố tần suất: trục ngang chia thành các khoảng giá trị, chiều cao cột là số lượng nằm trong khoảng đó.",1],
+  credstuff:["Credential Stuffing","Dùng danh sách tài khoản và mật khẩu bị lộ ở nơi khác để thử đăng nhập hàng loạt, lợi dụng thói quen dùng lại mật khẩu.",1],
+  cookiepois:["Cookie Poisoning","Sửa nội dung cookie (ví dụ đổi role=user thành role=admin) để qua mặt ứng dụng, khi ứng dụng tin dữ liệu trong cookie mà không kiểm tra.",1],
+  sensdata:["Sensitive Data Exposure","Lộ dữ liệu nhạy cảm (mật khẩu, số thẻ, thông tin cá nhân) do không mã hóa, mã hóa yếu, hoặc trả về thừa dữ liệu.",1],
+  bizlogic:["Business Logic Attacks","Lợi dụng sai sót trong quy trình nghiệp vụ chứ không phải lỗi kỹ thuật, ví dụ đặt số lượng âm để được hoàn tiền, hoặc bỏ qua bước thanh toán. Rất khó phát hiện tự động vì công cụ không hiểu nghiệp vụ.",1],
+  redirect:["HTTP Redirect Manipulation (open redirect)","Ứng dụng chuyển hướng tới URL lấy từ tham số mà không kiểm tra. Kẻ tấn công tạo link trông như của trang thật nhưng dẫn tới trang lừa đảo.",1],
+  encrack:["Encryption Cracking","Bẻ hoặc làm suy yếu mã hóa, thường nhắm vào thuật toán yếu, khóa ngắn, cấu hình TLS cũ… Bài chỉ nêu tên ở Bảng 7, không nói cụ thể.",1],
+  brokenapi:["Broken APIs","Bài chỉ nêu tên ở Bảng 7. Thường hiểu là lỗi bảo mật của API web: thiếu xác thực, phân quyền sai theo từng đối tượng, trả thừa dữ liệu, không giới hạn tần suất (xem OWASP API Security Top 10).",1],
+  brute:["Brute force","Thử lần lượt rất nhiều mật khẩu hoặc khóa cho đến khi gặp cái đúng.",1],
+  script:["Script","Chương trình ngắn viết bằng ngôn ngữ thông dịch như Python, dùng để tự động hóa một việc.",1],
+  module:["Module","Một phần của chương trình đảm nhận một chức năng riêng, ví dụ module trinh sát, module báo cáo.",1],
+  iot:["IoT (Internet of Things)","Thiết bị vật lý có kết nối mạng: camera, bóng đèn thông minh, cảm biến…",1],
+  firmware:["Firmware","Phần mềm nhúng sẵn trong thiết bị phần cứng như router, camera, bóng đèn IoT.",1],
+  killchain:["Cyber Kill Chain","Mô hình do Lockheed Martin đề xuất, chia một cuộc tấn công mạng thành 7 giai đoạn: trinh sát, vũ khí hóa, phân phối, khai thác, cài đặt, điều khiển từ xa, hành động trên mục tiêu.",1],
+  postexp:["Post-Exploitation / Footprint Deletion","Post-exploitation: giai đoạn sau khi đã khai thác được, gồm duy trì truy cập, leo thang quyền, thu thập dữ liệu. Footprint Deletion: xóa dấu vết (log, file tạm…) mà người kiểm thử để lại trên hệ thống.",1],
+  burp:["Burp Suite","Công cụ của PortSwigger, làm proxy để chặn và sửa request giữa trình duyệt và web; bản có phí kèm bộ quét lỗ hổng. Rất phổ biến trong kiểm thử web thủ công.",1],
+  acunetix:["Acunetix","Trình quét lỗ hổng ứng dụng web thương mại.",1],
+  nessus:["Nessus","Trình quét lỗ hổng hệ thống và mạng của Tenable: dò dịch vụ, rồi đối chiếu với cơ sở dữ liệu lỗ hổng đã biết.",1],
+  vega:["Vega","Trình quét lỗ hổng web mã nguồn mở, viết bằng Java.",1],
+  wireshark:["Wireshark","Phần mềm bắt và phân tích gói tin mạng.",1],
+  kali:["Kali Linux","Bản phân phối Linux cài sẵn nhiều công cụ kiểm thử xâm nhập.",1],
+  masscan:["Masscan","Công cụ quét cổng tốc độ rất cao, quét được dải IP lớn.",1],
+  metasploitable:["Metasploitable","Máy ảo Linux cố ý chứa nhiều lỗ hổng, dùng để luyện tập kiểm thử xâm nhập.",1],
+  pfsense:["pfSense","Phần mềm tường lửa/router mã nguồn mở, dựa trên FreeBSD.",1],
+  netcat:["Netcat / Ettercap / Medusa","Netcat: đọc/ghi dữ liệu qua kết nối TCP/UDP, được ví như “dao đa năng” của mạng. Ettercap: công cụ tấn công Man-in-the-Middle trong mạng LAN. Medusa: công cụ brute force đăng nhập chạy song song.",1]
+});
+
+// Gắn tooltip
+const tip = document.getElementById('tip');
+let cur = null;
+function show(el){
+  const d = G[el.dataset.k]; if(!d) return;
+  cur = el;
+  tip.innerHTML = '<span class="tt"></span>' + (d[2] ? '<span class="ngl">Giải thích ngoài bài (Claude viết) · bài báo không định nghĩa từ này</span>' : '') + '<span class="bd"></span>';
+  tip.querySelector('.tt').textContent = d[0];
+  tip.querySelector('.bd').textContent = d[1];
+  tip.classList.add('show');
+  const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+  let x = r.left + r.width/2 - tw/2;
+  x = Math.max(8, Math.min(x, window.innerWidth - tw - 8));
+  let y = r.bottom + 8;
+  if (y + th > window.innerHeight - 8) y = r.top - th - 8;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function hide(){ tip.classList.remove('show'); cur = null; }
+document.querySelectorAll('.t').forEach(el=>{
+  el.tabIndex = 0;
+  el.setAttribute('aria-describedby','tip');
+  el.addEventListener('mouseenter',()=>show(el));
+  el.addEventListener('mouseleave',hide);
+  el.addEventListener('focus',()=>show(el));
+  el.addEventListener('blur',hide);
+  el.addEventListener('click',e=>{ e.stopPropagation(); cur===el ? hide() : show(el); });
+});
+document.addEventListener('click',hide);
+window.addEventListener('scroll',()=>{ if(cur) show(cur); },{passive:true});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') hide(); });
+
+
+// Phóng to hình
+const lb = document.getElementById('lb'), lbImg = lb.querySelector('img');
+document.querySelectorAll('.fig img').forEach(im=>{
+  im.addEventListener('click',e=>{ e.stopPropagation(); lbImg.src = im.src; lbImg.alt = im.alt; lb.classList.add('show'); });
+});
+lb.addEventListener('click',()=>lb.classList.remove('show'));
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') lb.classList.remove('show'); });
+
+// Bảng thuật ngữ
+const gl = document.getElementById('gloss');
+Object.values(G).sort((a,b)=>a[0].localeCompare(b[0],'vi')).forEach(([t,d,n])=>{
+  const div = document.createElement('div');
+  const tg = document.createElement('span'); tg.className = 'tag2 ' + (n ? 'ngo' : 'bai'); tg.textContent = n ? 'Ngoài bài' : 'Theo bài';
+  const b = document.createElement('b'); b.textContent = t;
+  div.append(tg, b, document.createTextNode(' — ' + d));
+  div.dataset.s = (t+' '+d).toLowerCase();
+  gl.appendChild(div);
+});
+document.getElementById('q').addEventListener('input',e=>{
+  const q = e.target.value.trim().toLowerCase();
+  gl.querySelectorAll('div').forEach(d=>d.style.display = !q || d.dataset.s.includes(q) ? '' : 'none');
+});
+
+// Đánh dấu mục đang xem trên thanh menu
+const links = [...document.querySelectorAll('nav.toc a')];
+const obs = new IntersectionObserver(es=>{
+  es.forEach(en=>{ if(en.isIntersecting){
+    links.forEach(a=>a.classList.toggle('on', a.getAttribute('href')==='#'+en.target.id));
+  }});
+},{rootMargin:'-45% 0px -50% 0px'});
+document.querySelectorAll('main section').forEach(s=>obs.observe(s));
+</script>
+</body>
+</html>

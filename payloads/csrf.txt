@@ -1,0 +1,73 @@
+# CSRF (Cross-Site Request Forgery) Detection Probes — WebProof
+# Non-destructive. CSRF là logic-based vuln, không dùng injection payload.
+#
+# Nguồn: OWASP WSTG-SESS-05, PayloadsAllTheThings (MIT)
+#
+# Detector kiểm tra:
+# 1. Form/endpoint có CSRF token không?
+# 2. Token có thực sự được validate không?
+# 3. Có header-based protection (Origin, Referer) không?
+#
+# File này chứa TEST PATTERNS cho Detector, không phải injection strings.
+
+# ===================================================================
+# 1. TOKEN REMOVAL — gửi request không có token
+# ===================================================================
+REMOVE_TOKEN
+REMOVE_CSRF
+REMOVE_XSRF
+
+# ===================================================================
+# 2. TOKEN MANIPULATION — thay bằng giá trị giả
+# ===================================================================
+empty_token=
+null_token=null
+zero_token=0
+fake_token=aaaaaaaaaaaaaaaa
+short_token=abc
+long_token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+# ===================================================================
+# 3. COMMON CSRF TOKEN FIELD NAMES (Detector tìm trong form)
+# ===================================================================
+csrf_token
+_token
+_csrf
+csrfmiddlewaretoken
+__RequestVerificationToken
+authenticity_token
+XSRF-TOKEN
+X-CSRF-Token
+X-XSRF-TOKEN
+_csrf_token
+csrf
+token
+nonce
+state
+
+# ===================================================================
+# 4. HEADER CHECKS (Detector kiểm tra response headers)
+# ===================================================================
+# Kiểm tra SameSite cookie attribute
+# Kiểm tra Access-Control-Allow-Origin
+# Kiểm tra Referer validation
+# Kiểm tra Origin validation
+
+# ===================================================================
+# 5. METHOD OVERRIDE (bypass CSRF check)
+# ===================================================================
+# Detector thử đổi POST→GET xem có bypass CSRF không
+# Thử thêm header X-HTTP-Method-Override
+X-HTTP-Method-Override: GET
+X-Method-Override: GET
+X-HTTP-Method: GET
+_method=GET
+
+# ===================================================================
+# 6. CONTENT-TYPE BYPASS
+# ===================================================================
+# Thử đổi Content-Type xem có bypass validation
+# text/plain thường bypass CORS preflight
+Content-Type: text/plain
+Content-Type: application/x-www-form-urlencoded
+Content-Type: multipart/form-data

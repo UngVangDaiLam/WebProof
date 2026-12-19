@@ -1,0 +1,599 @@
+{% extends "base.html" %}
+{% block title %}New Scan · WebProof{% endblock %}
+{% block content %}
+<header class="hero">
+  <div>
+    <h1>Launch a scan</h1>
+    <p class="lead">Configure target, authentication, checks, and scan intensity.</p>
+  </div>
+</header>
+
+<div id="scan-banner" class="panel scan-banner {% if scan_state.running %}active{% endif %}" style="{% if not scan_state.running %}display:none{% endif %}">
+  <div class="scan-progress">
+    <span class="live-dot"></span>
+    <strong>Scan running...</strong>
+    <span id="scan-progress-text">Initializing</span>
+  </div>
+  <button class="btn btn-danger" id="stop-btn" type="button">Stop</button>
+</div>
+
+{% if scan_state.error %}
+<div class="scan-error">
+  <strong>Last scan error:</strong> {{ scan_state.error }}
+</div>
+{% endif %}
+
+<form id="scan-form" class="scan-form">
+
+  <!-- Target -->
+  <section class="panel">
+    <h2>Target</h2>
+    <div class="form-group">
+      <label for="target">Target URL</label>
+      <input type="url" id="target" name="target" required
+             value="{{ config.get('target', '') }}"
+             placeholder="http://target:port" class="input-mono">
+    </div>
+    <div class="form-group">
+      <label for="scope_hosts">Scope hosts <small style="color:var(--text-3)">(comma separated, auto-derived if empty)</small></label>
+      <input type="text" id="scope_hosts" name="scope_hosts"
+             value="{{ config.get('scope_hosts', [])|join(', ') }}"
+             placeholder="host:port" class="input-mono">
+    </div>
+  </section>
+
+  <!-- Authentication -->
+  <section class="panel" id="auth-section">
+    <div class="auth-toggle">
+      <h2 style="margin:0">Authentication</h2>
+      <label class="checkbox-label">
+        <input type="checkbox" id="auth_enabled" name="auth_enabled"
+               {% if config.get('auth') %}checked{% endif %}
+               onchange="document.getElementById('auth-fields').style.display=this.checked?'':'none'">
+        Requires login
+      </label>
+    </div>
+    <div id="auth-fields" style="{% if not config.get('auth') %}display:none{% endif %}">
+      <div class="form-row" style="grid-template-columns:1fr 2fr">
+        <div class="form-group">
+          <label for="auth_method">Method</label>
+          <select id="auth_method" name="auth_method">
+            {% set am = config.get('auth', {}).get('method', 'form') %}
+            <option value="form" {% if am == 'form' %}selected{% endif %}>Form-based</option>
+            <option value="json" {% if am == 'json' %}selected{% endif %}>JSON / API</option>
+            <option value="basic" {% if am == 'basic' %}selected{% endif %}>HTTP Basic</option>
+            <option value="oauth2" {% if am == 'oauth2' %}selected{% endif %}>OAuth2</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="auth_login_url">Login URL</label>
+          <input type="url" id="auth_login_url" name="auth_login_url"
+                 value="{{ config.get('auth', {}).get('login_url', '') }}"
+                 placeholder="http://target/login.php" class="input-mono">
+        </div>
+      </div>
+      <div class="form-row" style="grid-template-columns:1fr 1fr 2fr">
+        <div class="form-group">
+          <label for="auth_username">Username</label>
+          <input type="text" id="auth_username" name="auth_username"
+                 value="{{ config.get('auth', {}).get('username', '') }}"
+                 placeholder="admin" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="auth_password">Password</label>
+          <input type="text" id="auth_password" name="auth_password"
+                 value="{{ config.get('auth', {}).get('password', '') }}"
+                 placeholder="password" autocomplete="off" class="input-mono">
+        </div>
+        <div class="form-group">
+          <label for="auth_indicator">Logged-in indicator <small style="color:var(--text-3)">(text visible after login)</small></label>
+          <input type="text" id="auth_indicator" name="auth_indicator"
+                 value="{{ config.get('auth', {}).get('logged_in_indicator', '') }}"
+                 placeholder="Logout">
+        </div>
+      </div>
+      <div class="form-row" style="grid-template-columns:1fr 1fr 1fr">
+        <div class="form-group">
+          <label for="auth_username_field">Username field name</label>
+          <input type="text" id="auth_username_field" name="auth_username_field"
+                 value="{{ config.get('auth', {}).get('username_field', 'username') }}"
+                 placeholder="username" class="input-mono">
+        </div>
+        <div class="form-group">
+          <label for="auth_password_field">Password field name</label>
+          <input type="text" id="auth_password_field" name="auth_password_field"
+                 value="{{ config.get('auth', {}).get('password_field', 'password') }}"
+                 placeholder="password" class="input-mono">
+        </div>
+        <div class="form-group">
+          <label for="auth_csrf_field">CSRF field name <small style="color:var(--text-3)">(để trống nếu không có)</small></label>
+          <input type="text" id="auth_csrf_field" name="auth_csrf_field"
+                 value="{{ config.get('auth', {}).get('csrf_field', '') }}"
+                 placeholder="user_token" class="input-mono">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Scan settings -->
+  <section class="panel">
+    <h2>Scan intensity</h2>
+    <div class="form-group">
+      <div class="mode-selector">
+        <label class="mode-btn" data-mode="passive"><input type="radio" name="scan_mode" value="passive" {% if config.get('scan_mode') == 'passive' %}checked{% endif %}> Passive</label>
+        <label class="mode-btn" data-mode="safe"><input type="radio" name="scan_mode" value="safe" {% if config.get('scan_mode', 'safe') == 'safe' %}checked{% endif %}> Safe</label>
+        <label class="mode-btn" data-mode="moderate"><input type="radio" name="scan_mode" value="moderate" {% if config.get('scan_mode') == 'moderate' %}checked{% endif %}> Moderate</label>
+        <label class="mode-btn" data-mode="full"><input type="radio" name="scan_mode" value="full" {% if config.get('scan_mode') == 'full' %}checked{% endif %}> Full</label>
+        <label class="mode-btn" data-mode="aggressive"><input type="radio" name="scan_mode" value="aggressive" {% if config.get('scan_mode') == 'aggressive' %}checked{% endif %}> Aggressive</label>
+      </div>
+      <div id="mode-tooltip" class="mode-tooltip"></div>
+    </div>
+    <div class="form-row" style="grid-template-columns:1fr 1fr;margin-top:10px">
+      <div class="form-group">
+        <label for="rate_limit">Rate limit (req/s)</label>
+        <input type="number" id="rate_limit" name="rate_limit" min="1" max="100"
+               value="{{ config.get('rate_limit', 10) }}">
+      </div>
+      <div class="form-group" style="display:flex;align-items:flex-end;padding-bottom:14px">
+        <label class="checkbox-label">
+          <input type="checkbox" id="use_llm" name="use_llm"
+                 {% if config.get('use_llm') %}checked{% endif %}>
+          LLM enrichment
+        </label>
+      </div>
+    </div>
+    <small class="form-hint">LLM uses Ollama locally (gemma2:9b). No scan data leaves your machine.</small>
+  </section>
+
+  <!-- Checks grouped by category -->
+  <section class="panel">
+    <div class="auth-toggle">
+      <h2 style="margin:0">Checks to run</h2>
+      <div class="form-actions-inline">
+        <button type="button" class="btn btn-ghost btn-sm" id="select-all-checks">Select all</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="deselect-all-checks">Deselect all</button>
+      </div>
+    </div>
+
+    {% set enabled = config.get('enabled_checks', ['sqli','xss','cmdi','ssti','xxe','nosqli','path-traversal','lfi','rfi','ssrf','http-smuggling','deserialization','csrf','open-redirect','cors','crlf','session-fixation','security-headers','host-header','jwt','websocket','idor']) %}
+
+    <div class="check-group">
+      <h3 class="check-group-title">Injection</h3>
+      <div class="checks-grid">
+        {% for check in ['sqli', 'xss', 'cmdi', 'ssti', 'xxe', 'nosqli'] %}
+        <label class="checkbox-label check-item">
+          <input type="checkbox" name="checks" value="{{ check }}" {% if check in enabled %}checked{% endif %}>
+          {{ check }}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="check-group">
+      <h3 class="check-group-title">File & Path</h3>
+      <div class="checks-grid">
+        {% for check in ['path-traversal', 'lfi', 'rfi'] %}
+        <label class="checkbox-label check-item">
+          <input type="checkbox" name="checks" value="{{ check }}" {% if check in enabled %}checked{% endif %}>
+          {{ check }}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="check-group">
+      <h3 class="check-group-title">Server-side</h3>
+      <div class="checks-grid">
+        {% for check in ['ssrf', 'http-smuggling', 'deserialization'] %}
+        <label class="checkbox-label check-item">
+          <input type="checkbox" name="checks" value="{{ check }}" {% if check in enabled %}checked{% endif %}>
+          {{ check }}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="check-group">
+      <h3 class="check-group-title">Client-side & Session</h3>
+      <div class="checks-grid">
+        {% for check in ['csrf', 'open-redirect', 'cors', 'crlf', 'session-fixation'] %}
+        <label class="checkbox-label check-item">
+          <input type="checkbox" name="checks" value="{{ check }}" {% if check in enabled %}checked{% endif %}>
+          {{ check }}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="check-group">
+      <h3 class="check-group-title">Configuration & Auth</h3>
+      <div class="checks-grid">
+        {% for check in ['security-headers', 'host-header', 'jwt', 'websocket', 'idor'] %}
+        <label class="checkbox-label check-item">
+          <input type="checkbox" name="checks" value="{{ check }}" {% if check in enabled %}checked{% endif %}>
+          {{ check }}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary btn-lg" id="launch-btn"
+            {% if scan_state.running %}disabled{% endif %}>
+      Launch scan
+    </button>
+  </div>
+</form>
+
+<!-- Scan progress detail -->
+<div id="scan-detail" class="panel" style="display:none">
+  <h2>Scan progress</h2>
+
+  <!-- Phase Pipeline -->
+  <div class="phase-pipeline" id="phase-pipeline">
+    <div class="phase-step" id="phase-recon" data-phase="recon">
+      <span class="phase-icon"></span>
+      <span class="phase-label">Recon</span>
+    </div>
+    <div class="phase-arrow"></div>
+    <div class="phase-step" id="phase-auth" data-phase="auth">
+      <span class="phase-icon"></span>
+      <span class="phase-label">Auth</span>
+    </div>
+    <div class="phase-arrow"></div>
+    <div class="phase-step" id="phase-spider" data-phase="spider">
+      <span class="phase-icon"></span>
+      <span class="phase-label">Spider</span>
+    </div>
+    <div class="phase-arrow"></div>
+    <div class="phase-step" id="phase-detect" data-phase="detect">
+      <span class="phase-icon"></span>
+      <span class="phase-label">Detect</span>
+    </div>
+    <div class="phase-arrow"></div>
+    <div class="phase-step" id="phase-report" data-phase="report">
+      <span class="phase-icon"></span>
+      <span class="phase-label">Report</span>
+    </div>
+  </div>
+
+  <!-- Current status -->
+  <div class="scan-status-row" id="scan-status-detail">
+    <span id="prog-detail" class="scan-status-text">Đang chuẩn bị...</span>
+  </div>
+
+  <!-- Progress bar -->
+  <div class="progress-bar-wrap">
+    <div class="progress-bar" id="prog-bar" style="width:0%"></div>
+  </div>
+
+  <!-- Stats grid -->
+  <div class="progress-stats">
+    <div><strong>Injection points:</strong> <span id="prog-points">-</span></div>
+    <div><strong>Requests:</strong> <span id="prog-requests">-</span></div>
+    <div><strong>Findings:</strong> <span id="prog-findings">0</span></div>
+    <div><strong>Duration:</strong> <span id="prog-duration">-</span></div>
+  </div>
+</div>
+
+<!-- Scan complete summary -->
+<div id="scan-complete" class="panel scan-complete" style="display:none">
+  <div class="scan-complete-header">
+    <span class="scan-complete-icon">✓</span>
+    <h2>Scan complete</h2>
+  </div>
+  <div class="progress-stats" id="complete-stats"></div>
+  <div class="form-actions" style="margin-top:16px">
+    <a href="/" class="btn btn-primary">View dashboard</a>
+    <button type="button" class="btn btn-ghost" onclick="document.getElementById('scan-complete').style.display='none'">Dismiss</button>
+  </div>
+</div>
+
+<!-- Live event feed -->
+<div id="event-feed" class="panel" style="display:none">
+  <h2>Live feed <span class="live-dot" id="sse-dot" style="display:none"></span></h2>
+  <div id="event-list" style="max-height:300px;overflow-y:auto;font-size:.85rem;font-family:var(--font-mono)"></div>
+</div>
+
+<script>
+(function(){
+  var CHECK_DESCRIPTIONS = {
+    'sqli':'SQL Injection — error-based, boolean, time-based',
+    'xss':'Cross-Site Scripting — reflected, DOM, stored',
+    'cmdi':'OS Command Injection — pipes, backticks, $() substitution',
+    'ssti':'Server-Side Template Injection — Jinja2, Twig, Freemarker',
+    'xxe':'XML External Entity — file read, SSRF via XML',
+    'ssrf':'Server-Side Request Forgery — cloud metadata, internal IP',
+    'cors':'CORS Misconfiguration — origin reflection, wildcard',
+    'crlf':'CRLF Injection — header injection, response splitting',
+    'nosqli':'NoSQL Injection — MongoDB operator injection',
+    'jwt':'JWT Vulnerabilities — none algorithm, key confusion',
+    'deserialization':'Insecure Deserialization — PHP, Java, Python, .NET',
+    'http-smuggling':'HTTP Request Smuggling — CL.TE, TE.CL, TE.TE',
+    'websocket':'WebSocket — endpoint detection, upgrade check',
+    'path-traversal':'Directory Traversal — ../ sequences, encoding bypass',
+    'lfi':'Local File Inclusion — PHP wrappers, /proc, null byte',
+    'rfi':'Remote File Inclusion — external URL inclusion',
+    'open-redirect':'Open Redirect — external domain redirect',
+    'idor':'Insecure Direct Object Reference — authorization bypass',
+    'csrf':'Cross-Site Request Forgery — missing CSRF token',
+    'session-fixation':'Session Fixation — fixed session ID accepted',
+    'security-headers':'Security Headers — CSP, HSTS, X-Frame-Options',
+    'host-header':'Host Header Injection — cache poisoning, password reset'
+  };
+  document.querySelectorAll('input[name=checks]').forEach(function(input){
+    var text = CHECK_DESCRIPTIONS[input.value];
+    if(text) input.parentElement.title = text;
+  });
+
+  var MODE_INFO = {
+    passive: {
+      title: 'Passive', desc: 'Observe only — no attack payloads sent. Safe for production.',
+      features: {heuristic:1,probes:0,evasion:0,fuzzer:0,deep_recon:0,llm:0,oob:0,traffic_sim:0,time_based:0}
+    },
+    safe: {
+      title: 'Safe', desc: 'Basic payloads, minimal footprint. Suitable for staging environments.',
+      features: {heuristic:1,probes:1,evasion:0,fuzzer:0,deep_recon:0,llm:0,oob:0,traffic_sim:0,time_based:0}
+    },
+    moderate: {
+      title: 'Moderate', desc: 'Adds WAF bypass evasion. Good balance of depth and safety.',
+      features: {heuristic:1,probes:1,evasion:1,fuzzer:0,deep_recon:0,llm:0,oob:0,traffic_sim:0,time_based:0}
+    },
+    full: {
+      title: 'Full', desc: 'All features enabled — evasion, fuzzer, deep recon, LLM, OOB, time-based.',
+      features: {heuristic:1,probes:1,evasion:1,fuzzer:1,deep_recon:1,llm:1,oob:1,traffic_sim:1,time_based:1}
+    },
+    aggressive: {
+      title: 'Aggressive', desc: 'Full + extended depth — more variants, longer delays, more repetitions.',
+      features: {heuristic:1,probes:1,evasion:1,fuzzer:1,deep_recon:1,llm:1,oob:1,traffic_sim:1,time_based:1}
+    }
+  };
+  var FEAT_LABELS = {heuristic:'Heuristic scan',probes:'Active probes',evasion:'WAF evasion',fuzzer:'Mutation fuzzer',deep_recon:'Deep recon',llm:'LLM detector',oob:'OOB listener',traffic_sim:'Traffic simulation',time_based:'Time-based blind'};
+  var tooltipEl = document.getElementById('mode-tooltip');
+
+  function renderTooltip(mode){
+    var info = MODE_INFO[mode];
+    if(!info){ tooltipEl.classList.remove('active'); return; }
+    var html = '<div class="mt-title">' + info.title + '</div>';
+    html += '<div class="mt-desc">' + info.desc + '</div>';
+    html += '<table><tr><th>Feature</th><th>Status</th></tr>';
+    for(var k in FEAT_LABELS){
+      var on = info.features[k];
+      html += '<tr><td>' + FEAT_LABELS[k] + '</td><td class="' + (on?'on':'off') + '">' + (on?'✓ On':'— Off') + '</td></tr>';
+    }
+    if(mode === 'aggressive')
+      html += '<tr><td colspan="2" style="color:var(--amber);padding-top:6px">Evasion depth ×2 · Fuzzer depth ×2 · Time delay 3s · 3 reps</td></tr>';
+    html += '</table>';
+    tooltipEl.innerHTML = html;
+    tooltipEl.classList.add('active');
+  }
+
+  function getSelectedMode(){
+    var checked = document.querySelector('input[name=scan_mode]:checked');
+    return checked ? checked.value : 'safe';
+  }
+  document.querySelectorAll('.mode-btn').forEach(function(btn){
+    btn.addEventListener('mouseenter', function(){ renderTooltip(btn.dataset.mode); });
+    btn.addEventListener('mouseleave', function(){ renderTooltip(getSelectedMode()); });
+    btn.addEventListener('click', function(){ renderTooltip(btn.dataset.mode); });
+  });
+  var checkedMode = document.querySelector('input[name=scan_mode]:checked');
+  if(checkedMode) renderTooltip(checkedMode.value);
+
+  var form = document.getElementById('scan-form');
+  var banner = document.getElementById('scan-banner');
+  var detail = document.getElementById('scan-detail');
+  var launchBtn = document.getElementById('launch-btn');
+  var stopBtn = document.getElementById('stop-btn');
+  var pollTimer = null;
+  var scanStartedAt = 0;
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var targetValue = document.getElementById('target').value;
+    if(!window.confirm('Confirm authorized scan of ' + targetValue + '?')) return;
+    var checks = [];
+    document.querySelectorAll('input[name=checks]:checked').forEach(function(cb){ checks.push(cb.value); });
+    var scope = document.getElementById('scope_hosts').value.trim();
+    var scopeList = scope ? scope.split(',').map(function(s){ return s.trim(); }) : [];
+
+    var payload = {
+      target: document.getElementById('target').value,
+      scope_hosts: scopeList,
+      enabled_checks: checks,
+      scan_mode: document.querySelector('input[name=scan_mode]:checked').value,
+      rate_limit: parseInt(document.getElementById('rate_limit').value),
+      use_llm: document.getElementById('use_llm').checked,
+    };
+    if(document.getElementById('auth_enabled').checked){
+      payload.auth = {
+        method: document.getElementById('auth_method').value,
+        login_url: document.getElementById('auth_login_url').value,
+        username: document.getElementById('auth_username').value,
+        password: document.getElementById('auth_password').value,
+        logged_in_indicator: document.getElementById('auth_indicator').value,
+        username_field: document.getElementById('auth_username_field').value || 'username',
+        password_field: document.getElementById('auth_password_field').value || 'password',
+        csrf_field: document.getElementById('auth_csrf_field').value || '',
+      };
+    }
+
+    fetch('/api/scan/start', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    }).then(function(r){ return r.json(); }).then(function(data){
+      if(data.error){ alert(data.error); return; }
+      banner.style.display = '';
+      banner.classList.add('active');
+      detail.style.display = '';
+      launchBtn.disabled = true;
+      scanStartedAt = Date.now();
+      document.getElementById('prog-bar').classList.add('active');
+      startPolling();
+    });
+  });
+
+  stopBtn.addEventListener('click', function(){
+    fetch('/api/scan/stop', {method:'POST'}).then(function(){ stopPolling(); });
+  });
+
+  document.getElementById('select-all-checks').addEventListener('click', function(){
+    document.querySelectorAll('input[name=checks]').forEach(function(cb){ cb.checked = true; });
+  });
+  document.getElementById('deselect-all-checks').addEventListener('click', function(){
+    document.querySelectorAll('input[name=checks]').forEach(function(cb){ cb.checked = false; });
+  });
+
+  var findingsCount = 0;
+  var PHASE_MAP = {
+    recon:'phase-recon', recon_done:'phase-recon',
+    auth:'phase-auth', auth_done:'phase-auth',
+    spider:'phase-spider', spider_progress:'phase-spider', spider_done:'phase-spider',
+    detect:'phase-detect', detect_progress:'phase-detect',
+    report:'phase-report',
+  };
+  var DONE_PHASES = ['recon_done','auth_done','spider_done'];
+  var currentPhaseEl = null;
+
+  function setPhase(phase){
+    var elId = PHASE_MAP[phase];
+    if(!elId) return;
+    var el = document.getElementById(elId);
+    if(!el) return;
+    if(DONE_PHASES.indexOf(phase) >= 0){
+      el.classList.remove('active');
+      el.classList.add('done');
+    } else {
+      if(currentPhaseEl && currentPhaseEl !== el){
+        if(!currentPhaseEl.classList.contains('done'))
+          currentPhaseEl.classList.add('done');
+        currentPhaseEl.classList.remove('active');
+      }
+      el.classList.add('active');
+      currentPhaseEl = el;
+    }
+  }
+
+  function formatDuration(ms){
+    var s = Math.floor(ms/1000);
+    if(s < 60) return s + 's';
+    return Math.floor(s/60) + 'm ' + (s%60) + 's';
+  }
+
+  function startPolling(){ pollTimer = setInterval(pollStatus, 2000); }
+  function stopPolling(){ if(pollTimer) clearInterval(pollTimer); }
+  function pollStatus(){
+    fetch('/api/scan/status').then(function(r){ return r.json(); }).then(function(data){
+      if(data.checkpoint){
+        var cp = data.checkpoint;
+        document.getElementById('prog-points').textContent =
+          cp.completed_injection_points + ' / ' + cp.total_injection_points;
+        document.getElementById('prog-requests').textContent = cp.requests_sent;
+        var pct = cp.total_injection_points ? (cp.completed_injection_points / cp.total_injection_points * 100) : 0;
+        document.getElementById('prog-bar').style.width = pct + '%';
+      }
+      if(scanStartedAt){
+        document.getElementById('prog-duration').textContent = formatDuration(Date.now() - scanStartedAt);
+      }
+      if(!data.running){
+        stopPolling();
+        banner.classList.remove('active');
+        banner.style.display = 'none';
+        launchBtn.disabled = false;
+        document.getElementById('prog-bar').classList.remove('active');
+        if(data.error){
+          alert('Scan failed: ' + data.error);
+        }
+      }
+    });
+  }
+
+  // SSE
+  var evtSource = null;
+  var feedEl = document.getElementById('event-feed');
+  var listEl = document.getElementById('event-list');
+  var sseDot = document.getElementById('sse-dot');
+
+  function startSSE(){
+    if(evtSource) return;
+    feedEl.style.display = '';
+    sseDot.style.display = '';
+    evtSource = new EventSource('/api/events');
+    evtSource.onmessage = function(e){
+      try { var evt = JSON.parse(e.data); } catch(_){ return; }
+      var line = document.createElement('div');
+      line.style.padding = '2px 0';
+      line.style.borderBottom = '1px solid var(--border)';
+      var time = new Date().toLocaleTimeString();
+      var color = 'var(--text-2)';
+      if(evt.type === 'finding_new') color = 'var(--amber)';
+      if(evt.type === 'scan_error') color = 'var(--red)';
+      if(evt.type === 'scan_completed') color = 'var(--accent)';
+      if(evt.type === 'scan_progress') color = 'var(--indigo)';
+
+      var text = '[' + time + '] <span style="color:' + color + '">' + evt.type + '</span>';
+      if(evt.detail) text += ' — ' + evt.detail;
+      else if(evt.phase) text += ' — ' + evt.phase;
+      if(evt.check_id) text += ' — ' + evt.check_id + ' @ ' + (evt.url||'').substring(0,60) + ' (' + evt.status + ')';
+      if(evt.error) text += ' — ' + evt.error;
+      if(evt.total_findings !== undefined) text += ' — ' + evt.total_findings + ' findings in ' + (evt.duration_sec||0).toFixed(1) + 's';
+      line.innerHTML = text;
+      listEl.appendChild(line);
+      listEl.scrollTop = listEl.scrollHeight;
+
+      // Phase pipeline update
+      if(evt.type === 'scan_progress' && evt.phase){
+        setPhase(evt.phase);
+        document.getElementById('prog-detail').textContent = evt.detail || '';
+        document.getElementById('scan-progress-text').textContent = evt.detail || evt.phase || '';
+
+        if(evt.phase === 'spider_progress' && evt.progress !== undefined){
+          document.getElementById('prog-bar').style.width = Math.min(evt.progress, 100) + '%';
+        }
+        if(evt.phase === 'detect_progress' && evt.completed && evt.total){
+          var pct = (evt.completed / evt.total * 100);
+          document.getElementById('prog-bar').style.width = pct + '%';
+          document.getElementById('prog-points').textContent = evt.completed + ' / ' + evt.total;
+        }
+      }
+
+      // Real-time finding count
+      if(evt.type === 'finding_new'){
+        findingsCount++;
+        document.getElementById('prog-findings').textContent = findingsCount;
+      }
+
+      // Scan complete — show summary instead of redirecting
+      if(evt.type === 'scan_completed'){
+        document.querySelectorAll('.phase-step').forEach(function(el){ el.classList.add('done'); el.classList.remove('active'); });
+        document.getElementById('prog-detail').textContent = 'Quét hoàn tất!';
+        document.getElementById('prog-bar').style.width = '100%';
+        var dur = evt.duration_sec ? evt.duration_sec.toFixed(1) + 's' : '-';
+        document.getElementById('complete-stats').innerHTML =
+          '<div><strong>Findings:</strong> ' + (evt.total_findings||0) + '</div>' +
+          '<div><strong>Duration:</strong> ' + dur + '</div>' +
+          '<div><strong>Requests:</strong> ' + (document.getElementById('prog-requests').textContent || '-') + '</div>';
+        document.getElementById('scan-complete').style.display = '';
+        stopSSE();
+      }
+      if(evt.type === 'scan_error'){
+        document.getElementById('prog-detail').textContent = 'Lỗi: ' + (evt.error || 'unknown');
+        stopSSE();
+      }
+    };
+    evtSource.onerror = function(){ stopSSE(); };
+  }
+  function stopSSE(){
+    if(evtSource){ evtSource.close(); evtSource = null; }
+    sseDot.style.display = 'none';
+  }
+
+  form.addEventListener('submit', function(){ setTimeout(startSSE, 500); }, true);
+  stopBtn.addEventListener('click', function(){ setTimeout(stopSSE, 1000); });
+
+  {% if scan_state.running %}startPolling(); detail.style.display=''; startSSE();{% endif %}
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,25 @@
+# WebProof + ZAP — scanning stack
+# DVWA (target) chạy riêng: docker compose -f docker-compose.dvwa.yml up -d
+services:
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    command: >
+      zap.sh -daemon -host 0.0.0.0 -port 8090
+      -config api.addrs.addr.name=.* -config api.addrs.addr.regex=true
+      -config api.disablekey=false -config api.key=${WEBPROOF_ZAP_KEY:-webproof-dev-key}
+    ports: ["8090:8090"]
+    networks: [webproof-net]
+
+  webproof:
+    build: .
+    ports: ["5001:5001"]
+    environment:
+      WEBPROOF_PASSWORD: password
+      WEBPROOF_ZAP_KEY: webproof-dev-key
+    volumes: ["./output:/app/output"]
+    networks: [webproof-net]
+    depends_on: [zap]
+
+networks:
+  webproof-net:
+    external: true

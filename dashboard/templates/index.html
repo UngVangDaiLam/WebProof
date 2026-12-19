@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}WebProof · Dashboard{% endblock %}
+{% block content %}
+<header class="hero">
+  <div>
+    <h1>Security findings</h1>
+    <p class="meta">{{ report.target }} <span>|</span> {{ report.started_at }} <span>|</span> {{ "%.1f"|format(report.duration_sec) }}s</p>
+  </div>
+  <div class="hero-actions">
+    <span class="live-dot"></span> Report loaded
+    <span class="export-actions">
+      <a href="/output/results.html" download class="btn btn-ghost btn-sm">HTML Report</a>
+      <a href="/output/results.json" download class="btn btn-ghost btn-sm">JSON</a>
+    </span>
+  </div>
+</header>
+
+{% if report.executive_summary %}
+<section class="panel executive-summary">
+  <div class="panel-heading">
+    <h2>Executive Summary</h2>
+    <span class="panel-caption">AI-generated assessment</span>
+  </div>
+  <div class="summary-text">{{ report.executive_summary|replace('\n', '<br>')|safe }}</div>
+</section>
+{% endif %}
+
+<section class="summary-cards">
+  <div class="card card-primary">
+    <span class="card-icon">◈</span>
+    <span class="num">{{ report.summary.get('total', 0) }}</span>
+    <span class="label">Total findings</span>
+  </div>
+  <div class="card verified">
+    <span class="card-icon">✓</span>
+    <span class="num">{{ report.summary.get('verified', 0) }}</span>
+    <span class="label">Verified</span>
+  </div>
+  <div class="card suspected">
+    <span class="card-icon">!</span>
+    <span class="num">{{ report.summary.get('suspected', 0) }}</span>
+    <span class="label">Suspected</span>
+  </div>
+  <div class="card observed">
+    <span class="card-icon">◉</span>
+    <span class="num">{{ report.summary.get('observed', 0) }}</span>
+    <span class="label">Observed</span>
+  </div>
+  <div class="card refuted">
+    <span class="card-icon">⊘</span>
+    <span class="num">{{ report.summary.get('false_positives_filtered', 0) }}</span>
+    <span class="label">FP filtered</span>
+  </div>
+</section>
+
+<section class="summary-cards compact">
+  <div class="card">
+    <span class="num">{{ report.urls_crawled }}</span>
+    <span class="label">URLs crawled</span>
+  </div>
+  <div class="card">
+    <span class="num">{{ report.injection_points }}</span>
+    <span class="label">Injection points</span>
+  </div>
+  <div class="card">
+    <span class="num">{{ report.requests_sent }}</span>
+    <span class="label">Requests sent</span>
+  </div>
+</section>
+
+{% if report.recon_summary %}
+<section class="panel">
+  <div class="panel-heading">
+    <h2>Recon Summary</h2>
+    <span class="panel-caption">target intelligence</span>
+  </div>
+  <div class="summary-cards compact">
+    <div class="card"><span class="num">{{ report.recon_summary.ip_addresses|length if report.recon_summary.ip_addresses else 0 }}</span><span class="label">IP addresses</span></div>
+    <div class="card"><span class="num">{{ report.recon_summary.open_ports|length if report.recon_summary.open_ports else 0 }}</span><span class="label">Open ports</span></div>
+    <div class="card"><span class="num">{{ report.recon_summary.web_services|length if report.recon_summary.web_services else 0 }}</span><span class="label">Web services</span></div>
+    <div class="card"><span class="num">{{ report.recon_summary.discovered_paths|default(0) }}</span><span class="label">Paths found</span></div>
+    <div class="card"><span class="num">{{ report.recon_summary.cookies|length if report.recon_summary.cookies else 0 }}</span><span class="label">Cookies</span></div>
+  </div>
+  <div class="recon-details">
+    {% if report.recon_summary.open_ports %}
+    <div>
+      <strong>Open Ports</strong>
+      <div style="margin-top:6px">
+        {% for p in report.recon_summary.open_ports %}
+        <span class="badge" style="background:var(--surface-2);margin:2px">{{ p.port }} <small style="color:var(--text-3)">{{ p.service }}</small></span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% if report.recon_summary.technologies %}
+    <div>
+      <strong>Technologies</strong>
+      <div style="margin-top:6px">
+        {% for cat, techs in report.recon_summary.technologies.items() %}
+        {% for t in techs %}
+        <span class="badge" style="background:rgba(0,212,170,0.08);margin:2px">{{ t }} <small style="color:var(--text-3)">{{ cat }}</small></span>
+        {% endfor %}
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% if report.recon_summary.tls %}
+    <div>
+      <strong>TLS</strong>
+      <div style="margin-top:6px;font-size:.85rem;color:var(--text-2)">
+        {{ report.recon_summary.tls.protocol }} · {{ report.recon_summary.tls.subject }}
+        {% if report.recon_summary.tls.days_remaining >= 0 %} · {{ report.recon_summary.tls.days_remaining }}d remaining{% endif %}
+        {% if report.recon_summary.tls.issues %}<br>{% for issue in report.recon_summary.tls.issues %}<span style="color:var(--red)">{{ issue }}</span> {% endfor %}{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% if report.recon_summary.performance %}
+    <div>
+      <strong>Performance</strong>
+      <div style="margin-top:6px;font-size:.85rem;color:var(--text-2)">
+        Avg: {{ report.recon_summary.performance.avg_response_ms }}ms · P95: {{ report.recon_summary.performance.p95_response_ms }}ms · {{ "%.1f"|format(report.recon_summary.performance.download_speed_kbps) }} KB/s
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+{% if report.scan_metadata %}
+<section class="panel">
+  <div class="panel-heading">
+    <h2>Scan Configuration</h2>
+    <span class="panel-caption">mode: <strong style="color:var(--accent)">{{ report.scan_metadata.scan_mode|upper }}</strong></span>
+  </div>
+  <div class="summary-cards compact">
+    {% set meta = report.scan_metadata %}
+    {% set features = meta.get('features', {}) %}
+    {% set feat_list = [('WAF Evasion', features.get('evasion',false)), ('Fuzzer', features.get('fuzzer',false)), ('Deep Recon', features.get('deep_recon',false)), ('LLM', features.get('llm_detect',false)), ('OOB', features.get('oob_listener',false)), ('Traffic Sim', features.get('traffic_simulation',false)), ('Time-based', features.get('time_based_blind',false))] %}
+    {% for name, on in feat_list %}
+    <div class="card" style="{% if on %}border-left:3px solid var(--accent){% endif %}">
+      <span class="num" style="font-size:1.2rem;color:{% if on %}var(--accent){% else %}var(--text-3){% endif %}">{% if on %}✓{% else %}—{% endif %}</span>
+      <span class="label">{{ name }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  {% if meta.enabled_checks %}
+  <div style="margin-top:10px">
+    <strong style="color:var(--text-3);font-size:.78rem">Coverage</strong>
+    <span style="color:var(--text);font-size:.85rem;margin-left:6px">{{ meta.enabled_checks|length }} / {{ meta.total_checks_available }} checks</span>
+    <div style="background:var(--border);border-radius:6px;height:6px;margin-top:6px">
+      <div style="width:{{ (meta.enabled_checks|length / meta.total_checks_available * 100)|round }}%;height:100%;border-radius:6px;background:var(--accent)"></div>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="charts-grid">
+  <div class="panel chart-panel">
+    <div class="panel-heading"><h2>Status distribution</h2></div>
+    <div class="chart-wrap donut-wrap"><canvas id="status-chart"></canvas></div>
+  </div>
+  <div class="panel chart-panel">
+    <div class="panel-heading"><h2>Severity</h2></div>
+    <div class="chart-wrap"><canvas id="severity-chart"></canvas></div>
+  </div>
+  <div class="panel chart-panel">
+    <div class="panel-heading"><h2>Vulnerability types</h2></div>
+    <div class="chart-wrap"><canvas id="type-chart"></canvas></div>
+  </div>
+</section>
+
+<section class="panel findings-panel">
+  <div class="section-heading">
+    <div>
+      <h2>Evidence Queue <span id="result-count" class="count-pill">{{ report.findings|length }}</span></h2>
+    </div>
+    <span class="hint">Press <kbd>/</kbd> to search · <kbd>j</kbd>/<kbd>k</kbd> to navigate</span>
+  </div>
+  <div class="filters">
+    <label class="search-box">⌕ <input type="search" id="search" placeholder="Search URL, parameter, type..." autocomplete="off"></label>
+    <select id="filter-status"><option value="">All status</option><option value="verified">Verified</option><option value="suspected">Suspected</option><option value="observed">Observed</option><option value="unconfirmed">Unconfirmed</option></select>
+    <select id="filter-severity"><option value="">All severity</option><option value="Critical">Critical</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option></select>
+    <select id="filter-type"><option value="">All types</option>{% for t in report.summary.get('by_type', {}).keys() %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select>
+    <button class="btn btn-ghost" id="clear-filters" type="button">Clear</button>
+  </div>
+  <div class="table-shell">
+    <table id="findings-table">
+      <thead><tr>
+        <th data-sort="status">Status</th>
+        <th data-sort="severity">Severity</th>
+        <th data-sort="type">Type</th>
+        <th>Location</th>
+        <th>Param</th>
+        <th>Payload</th>
+        <th data-sort="cvss">CVSS</th>
+        <th></th>
+      </tr></thead>
+      <tbody>
+        {% for f in report.findings %}
+        <tr data-status="{{ f.status }}" data-severity="{{ f.cvss.severity if f.cvss else 'Unrated' }}" data-type="{{ f.vuln_type }}" data-cvss="{{ f.cvss.score if f.cvss else 0 }}">
+          <td><span class="badge status-{{ f.status }}">{{ f.status }}</span></td>
+          <td><span class="badge sev-{{ f.cvss.severity if f.cvss else 'Unrated' }}">{{ f.cvss.severity if f.cvss else 'Unrated' }}</span></td>
+          <td class="type-cell">{{ f.vuln_type }}<small>{{ f.subtype }}</small></td>
+          <td class="mono url-cell" title="{{ f.url }}">{{ f.url|truncate(64) }}</td>
+          <td class="mono">{{ f.param }}</td>
+          <td class="mono payload-cell" title="{{ f.payload }}">{{ f.payload|truncate(40) }}</td>
+          <td class="cvss-score">{{ f.cvss.score if f.cvss else '—' }}</td>
+          <td><a class="details-link" href="/finding/{{ loop.index0 }}">View <span>→</span></a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div id="pagination" class="pagination"></div>
+</section>
+
+<script>window.WEBPROOF_REPORT={{ report|tojson }};</script>
+{% endblock %}

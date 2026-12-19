@@ -1,0 +1,755 @@
+"""Detector cho SQL injection và reflected XSS.
+
+Module này chỉ tạo ứng viên ``suspected``. Việc kết luận phải do Verifier
+thực hiện bằng oracle tương ứng.
+"""
+
+from __future__ import annotations
+
+import difflib
+import html
+import logging
+import re
+import secrets
+import base64
+import json
+from datetime import datetime, timezone
+from typing import Iterable
+
+import httpx
+
+from webproof.http_client import ScopeGuard
+from webproof.models import Finding, InjectionPoint, Session
+from webproof.payloads import load as load_payloads, safety_filter
+from webproof.scan_helpers import body as _body, request_kwargs as _request_kwargs, decode_response
+from webproof.anomaly import ResponseProfile, detect_heuristic_issues
+
+logger = logging.getLogger("webproof.scanner")
+
+# Các dấu hiệu lỗi phổ biến chỉ dùng để tạo ứng viên. Chúng không phải oracle.
+_SQL_ERROR_SIGNATURES = (
+    "sql syntax",
+    "mysql",
+    "mariadb",
+    "postgresql",
+    "pg_query",
+    "sqlite error",
+    "ora-00",
+    "odbc sql",
+    "jdbc sql",
+    "unclosed quotation mark",
+    "unterminated quoted string",
+    "quoted string not properly terminated",
+)
+
+_SQL_PROBES = ("'", '"', ")")
+
+_FILE_SIGNATURES = ("root:x:0:0:", "root:*:", "[extensions]", "[fonts]")
+_CMD_SIGNATURES = ("uid=", "gid=", "groups=")
+_CMD_SIGNATURES_PING = ("bytes from", "icmp_seq=", "ttl=", "reply from", "packets transmitted")
+_CMD_SIGNATURES_EXTRA = ("windows ip configuration", "inet ", "volume serial number", "directory of ")
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _reflection_context(body: str, marker: str) -> str:
+    """Ghi nhận context thô để Verifier chọn payload phù hợp."""
+    escaped = html.escape(marker, quote=True)
+    if re.search(r"<script[^>]*>[^<]*" + re.escape(marker), body, re.I | re.S):
+        return "script"
+    if re.search(r"<(?:a|img|form)\b[^>]*\b(?:href|src|action)\s*=\s*['\"][^'\"]*" + re.escape(marker), body, re.I):
+        return "attribute-url"
+    if re.search(r"\b(?:href|src|value|action)\s*=\s*['\"][^'\"]*" + re.escape(marker), body, re.I):
+        return "attribute"
+    if escaped in body:
+        return "html-escaped"
+    return "html-body"
+
+
+def _response_changed(baseline: httpx.Response, candidate: httpx.Response) -> bool:
+    """Dynamic query analysis — kế thừa đề xuất bài báo (Section 5).
+
+    Phân tích đa tầng thay vì chỉ so sánh text:
+    1. Status code khác → chắc chắn thay đổi
+    2. Content-Length chênh lệch lớn → tín hiệu mạnh
+    3. Header quan trọng khác → tín hiệu phụ
+    4. Body similarity ratio → tín hiệu chi tiết
+    5. HTML structure diff (tag-only) → phát hiện thay đổi cấu trúc
+    """
+    if baseline.status_code != candidate.status_code:
+        return True
+
+    before = _body(baseline)
+    after = _body(candidate)
+    if before == after:
+        return False
+
+    len_before = len(before)
+    len_after = len(after)
+    if len_before > 0:
+        length_ratio = abs(len_after - len_before) / max(len_before, 1)
+        if length_ratio > 0.5:
+            return True
+
+    ct_before = baseline.headers.get("content-type", "")
+    ct_after = candidate.headers.get("content-type", "")
+    if ct_before != ct_after:
+        return True
+
+    body_ratio = difflib.SequenceMatcher(None, before, after, autojunk=False).ratio()
+    if body_ratio < 0.85:
+        return True
+
+    tags_before = _extract_tag_skeleton(before)
+    tags_after = _extract_tag_skeleton(after)
+    if tags_before != tags_after:
+        tag_ratio = difflib.SequenceMatcher(None, tags_before, tags_after, autojunk=False).ratio()
+        if tag_ratio < 0.90:
+            return True
+
+    return False
+
+
+_TAG_RE = re.compile(r'<(/?\w+)[^>]*>')
+
+
+def _extract_tag_skeleton(html_body: str) -> str:
+    """Trích chuỗi tag HTML (bỏ nội dung text) để so sánh cấu trúc DOM."""
+    return " ".join(m.group(1).lower() for m in _TAG_RE.finditer(html_body[:50_000]))
+
+
+class Detector:
+    """Sinh finding nghi ngờ từ một ``InjectionPoint``."""
+
+    def __init__(
+        self,
+        guard: ScopeGuard,
+        enabled_checks: Iterable[str] = ("sqli", "xss"),
+        *,
+        xss_marker_factory=secrets.token_hex,
+        session: Session | None = None,
+        payload_root: str = "payloads",
+        use_evasion: bool = False,
+        use_fuzzer: bool = False,
+        llm=None,
+        passive_only: bool = False,
+        evasion_depth: int = 5,
+        fuzzer_depth: int = 3,
+    ):
+        self.guard = guard
+        self.enabled_checks = {str(check).lower() for check in enabled_checks}
+        self._xss_marker_factory = xss_marker_factory
+        self.session = session
+        self.payload_root = payload_root
+        self._use_evasion = use_evasion
+        self._use_fuzzer = use_fuzzer
+        self._llm = llm
+        self._passive_only = passive_only
+        self._evasion_depth = evasion_depth
+        self._fuzzer_depth = fuzzer_depth
+        self._heuristic_cache: set[str] = set()
+        self._security_headers_cache: set[str] = set()
+        self._profiles: dict[str, ResponseProfile] = {}
+        self.sql_probes = self._clean_probes((*_SQL_PROBES, *load_payloads("sqli", payload_root)))
+        self.cmdi_probes = self._clean_probes(load_payloads("cmdi", payload_root))
+        self.ssti_probes = self._clean_probes(load_payloads("ssti", payload_root))
+        self.path_traversal_probes = self._clean_probes(load_payloads("path-traversal", payload_root))
+        self.lfi_probes = self._clean_probes(load_payloads("lfi", payload_root))
+        self.xxe_probes = self._clean_probes(load_payloads("xxe", payload_root), allow_xml=True)
+        self.rfi_probes = self._clean_probes(load_payloads("rfi", payload_root))
+        self.open_redirect_probes = self._clean_probes(load_payloads("open-redirect", payload_root))
+        self.csrf_tokens = self._clean_probes(load_payloads("csrf", payload_root))
+        self.session_fixation_probes = self._clean_probes(load_payloads("session-fixation", payload_root))
+        self.idor_probes = self._clean_probes(load_payloads("idor", payload_root))
+        self.ssrf_probes = self._clean_probes(safety_filter(load_payloads("ssrf", payload_root)))
+        self.nosqli_probes = self._clean_probes(safety_filter(load_payloads("nosqli", payload_root)))
+        self.deserialization_probes = self._clean_probes(safety_filter(load_payloads("deserialization", payload_root)))
+        self.cors_probes = self._clean_probes(load_payloads("cors", payload_root))
+        self.crlf_probes = self._clean_probes(load_payloads("crlf", payload_root))
+        self.host_header_probes = self._clean_probes(load_payloads("host-header", payload_root))
+        self.jwt_probes = self._clean_probes(load_payloads("jwt", payload_root))
+        self.smuggling_probes = self._clean_probes(load_payloads("http-smuggling", payload_root))
+        self.websocket_probes = self._clean_probes(load_payloads("websocket", payload_root))
+        if use_evasion:
+            self._apply_evasion()
+        if use_fuzzer:
+            self._apply_fuzzer()
+
+    @staticmethod
+    def _clean_probes(probes: Iterable[str], **_kw: object) -> list[str]:
+        """Loại trùng lặp. Comment/blank đã lọc bởi payloads.load()."""
+        seen: set[str] = set()
+        cleaned: list[str] = []
+        for probe in probes:
+            value = probe.strip()
+            if not value or value in seen:
+                continue
+            seen.add(value)
+            cleaned.append(value)
+        return cleaned
+
+    def _apply_evasion(self) -> None:
+        """Mở rộng probe list bằng evasion variants (cải tiến #7)."""
+        from webproof.evasion import obfuscate
+        probe_attrs = [
+            "sql_probes", "cmdi_probes", "ssti_probes",
+            "path_traversal_probes", "lfi_probes", "ssrf_probes",
+            "nosqli_probes", "crlf_probes",
+        ]
+        depth = self._evasion_depth
+        variants_per = 3 if depth <= 5 else 5
+        for attr in probe_attrs:
+            original = getattr(self, attr, [])
+            if not original:
+                continue
+            extended = list(original)
+            seen = set(original)
+            for probe in original[:depth]:
+                for variant in obfuscate(probe)[:variants_per]:
+                    if variant not in seen:
+                        seen.add(variant)
+                        extended.append(variant)
+            setattr(self, attr, extended)
+
+    def _apply_fuzzer(self) -> None:
+        """Mở rộng probe list bằng mutation variants (cải tiến #9)."""
+        from webproof.fuzzer import mutate
+        probe_attrs = [
+            "sql_probes", "cmdi_probes", "ssti_probes",
+            "path_traversal_probes", "lfi_probes",
+        ]
+        depth = self._fuzzer_depth
+        mutations_per = 2 if depth <= 3 else 4
+        for attr in probe_attrs:
+            original = getattr(self, attr, [])
+            if not original:
+                continue
+            extended = list(original)
+            seen = set(original)
+            for probe in original[:depth]:
+                for variant in mutate(probe, mutations_per):
+                    if variant not in seen:
+                        seen.add(variant)
+                        extended.append(variant)
+            setattr(self, attr, extended)
+
+    def _request(self, ip: InjectionPoint, value: str) -> httpx.Response:
+        kwargs = _request_kwargs(ip, value)
+        if self.session:
+            if self.session.cookies:
+                kwargs["cookies"] = self.session.cookies
+            if self.session.headers:
+                kwargs["headers"] = self.session.headers
+        try:
+            return self.guard.request(ip.method, ip.url, **kwargs)
+        except httpx.TransportError:
+            logger.debug("TransportError cho %s %s — trả response giả", ip.method, ip.url[:60])
+            return httpx.Response(status_code=0, request=httpx.Request(ip.method, ip.url))
+
+    def find_candidates(self, ip: InjectionPoint) -> list[Finding]:
+        """Chạy các detector được bật cho một điểm chèn."""
+        findings: list[Finding] = []
+        if ip.url not in self._heuristic_cache:
+            self._heuristic_cache.add(ip.url)
+            findings.extend(self._detect_heuristics(ip))
+        if self._passive_only:
+            return findings
+        if not ip.param:
+            logger.info("Bỏ qua active scan cho %s — không có param", ip.url[:60])
+            return findings
+        if "sqli" in self.enabled_checks:
+            findings.extend(self._detect_sqli(ip))
+        if "xss" in self.enabled_checks:
+            findings.extend(self._detect_xss(ip))
+        if "cmdi" in self.enabled_checks:
+            findings.extend(self._detect_cmdi(ip))
+        if "ssti" in self.enabled_checks:
+            findings.extend(self._detect_ssti(ip))
+        if "path-traversal" in self.enabled_checks:
+            findings.extend(self._detect_path_traversal(ip))
+        if "lfi" in self.enabled_checks:
+            findings.extend(self._detect_lfi(ip))
+        if "xxe" in self.enabled_checks:
+            findings.extend(self._detect_xxe(ip))
+        if "rfi" in self.enabled_checks:
+            findings.extend(self._detect_rfi(ip))
+        if "open-redirect" in self.enabled_checks:
+            findings.extend(self._detect_open_redirect(ip))
+        if "csrf" in self.enabled_checks:
+            findings.extend(self._detect_csrf(ip))
+        if "session-fixation" in self.enabled_checks:
+            findings.extend(self._detect_session_fixation(ip))
+        if "security-headers" in self.enabled_checks:
+            findings.extend(self._detect_security_headers(ip))
+        if "idor" in self.enabled_checks:
+            findings.extend(self._detect_idor(ip))
+        for check, method in (("ssrf", self._detect_ssrf), ("cors", self._detect_cors),
+                              ("crlf", self._detect_crlf), ("host-header", self._detect_host_header),
+                              ("jwt", self._detect_jwt), ("nosqli", self._detect_nosqli),
+                              ("deserialization", self._detect_deserialization),
+                              ("http-smuggling", self._detect_http_smuggling),
+                              ("websocket", self._detect_websocket)):
+            if check in self.enabled_checks:
+                findings.extend(method(ip))
+        # Anomaly detection — khi đủ baseline stats, tìm bất thường về size/status
+        profile = self._profiles.get(ip.url)
+        if profile and profile.sample_count >= 5:
+            baseline_resp = self._baseline(ip)
+            resp_size = len(_body(baseline_resp))
+            anomalies = profile.detect_anomalies(0, resp_size, baseline_resp.status_code)
+            if anomalies:
+                for anomaly in anomalies:
+                    findings.append(self._finding(
+                        ip, "anomaly", "Anomaly Detection", anomaly.split(":")[0],
+                        "", f"Statistical anomaly: {anomaly}", status="observed",
+                    ))
+        # LLM suggest_payloads — khi không tìm thấy gì bằng standard probes
+        if not findings and self._llm:
+            findings.extend(self._detect_with_llm(ip))
+        return findings
+
+    def _finding(self, ip: InjectionPoint, check_id: str, vuln_type: str, subtype: str,
+                 payload: str, evidence: str, *, status: str = "suspected") -> Finding:
+        return Finding(
+            vuln_type=vuln_type, subtype=subtype, check_id=check_id,
+            url=ip.url, method=ip.method.upper(), param=ip.param, payload=payload,
+            status=status, severity="", evidence=evidence, source="script", detected_at=_now(),
+        )
+
+    def _detect_with_llm(self, ip: InjectionPoint) -> list[Finding]:
+        """Thử payload do LLM gợi ý khi standard probes thất bại."""
+        try:
+            from webproof.llm_interface import suggest_payloads
+        except ImportError:
+            return []
+        for check_id in ("sqli", "xss", "cmdi"):
+            if check_id not in self.enabled_checks:
+                continue
+            context = {
+                "check_id": check_id,
+                "url": ip.url,
+                "param": ip.param,
+                "evidence": "",
+                "existing_payloads": getattr(self, f"{check_id.replace('-','_')}_probes", [])[:5],
+            }
+            payloads = suggest_payloads(self._llm, context)
+            if not payloads:
+                continue
+            baseline = self._baseline(ip)
+            for payload in payloads[:5]:
+                response = self._request(ip, payload)
+                if _response_changed(baseline, response):
+                    return [self._finding(
+                        ip, check_id, f"LLM-detected {check_id}",
+                        "llm-suggested", payload,
+                        f"LLM-suggested payload changed response (check_id={check_id})",
+                    )]
+        return []
+
+    def _detect_heuristics(self, ip: InjectionPoint) -> list[Finding]:
+        """Phát hiện vấn đề bảo mật theo heuristic — không cần payload (cải tiến #5/#6)."""
+        try:
+            response = self._baseline(ip)
+            body_text = _body(response)
+            headers = dict(response.headers)
+            issues = detect_heuristic_issues(body_text, headers)
+        except Exception:
+            return []
+        findings: list[Finding] = []
+        for issue in issues:
+            findings.append(self._finding(
+                ip, "heuristic", "Information Disclosure",
+                issue["type"], "", issue["detail"], status="observed",
+            ))
+        return findings
+
+    def _detect_cmdi(self, ip: InjectionPoint) -> list[Finding]:
+        baseline = decode_response(_body(self._baseline(ip))).lower()
+        all_sigs = (*_CMD_SIGNATURES, *_CMD_SIGNATURES_PING, *_CMD_SIGNATURES_EXTRA)
+        for probe in self.cmdi_probes:
+            text = decode_response(_body(self._request(ip, probe))).lower()
+            for signature in all_sigs:
+                if signature in text and signature not in baseline:
+                    return [self._finding(ip, "cmdi", "Command Injection", "os-command", probe,
+                                           f"command output signature='{signature}' found in response")]
+        return []
+
+    _SSTI_EXPECT = {"49", "7777777"}
+
+    def _detect_ssti(self, ip: InjectionPoint) -> list[Finding]:
+        baseline = _body(self._baseline(ip))
+        for probe in self.ssti_probes:
+            if "7*7" not in probe and "7*'7'" not in probe:
+                continue
+            expected = "7777777" if "7*'7'" in probe else "49"
+            if expected in baseline:
+                continue
+            text = _body(self._request(ip, probe))
+            if expected in text:
+                return [self._finding(ip, "ssti", "Server-Side Template Injection", "expression", probe,
+                                       f"template expression '{probe}' evaluated to '{expected}'")]
+        return []
+
+    def _detect_path_traversal(self, ip: InjectionPoint) -> list[Finding]:
+        baseline = decode_response(_body(self._baseline(ip))).lower()
+        for probe in self.path_traversal_probes:
+            text = decode_response(_body(self._request(ip, probe))).lower()
+            for signature in _FILE_SIGNATURES:
+                if signature.lower() in text and signature.lower() not in baseline:
+                    return [self._finding(ip, "path-traversal", "Directory Traversal", "file-read", probe,
+                                           f"file content signature='{signature}' in response after path traversal")]
+        return []
+
+    def _detect_lfi(self, ip: InjectionPoint) -> list[Finding]:
+        raw_baseline = _body(self._baseline(ip)).lower()
+        decoded_baseline = decode_response(raw_baseline)
+        base64_pattern = re.compile(r"[A-Za-z0-9+/]{50,}={0,2}")
+        for probe in self.lfi_probes:
+            raw_text = _body(self._request(ip, probe)).lower()
+            decoded_text = decode_response(raw_text)
+            signature = next((s for s in _FILE_SIGNATURES if s.lower() in decoded_text and s.lower() not in decoded_baseline), None)
+            if signature:
+                detail = f"file signature='{signature}'"
+            elif base64_pattern.search(raw_text) and not base64_pattern.search(raw_baseline):
+                detail = "base64 file content"
+            else:
+                continue
+            return [self._finding(ip, "lfi", "Local File Inclusion", "file-read", probe, f"LFI indicator: {detail}")]
+        return []
+
+    def _detect_xxe(self, ip: InjectionPoint) -> list[Finding]:
+        if ip.method.upper() != "POST" or not self.xxe_probes:
+            return []
+        baseline_response = self._baseline(ip)
+        baseline = _body(baseline_response).lower()
+        headers = {"Content-Type": "application/xml"}
+        if self.session and self.session.headers:
+            headers.update(self.session.headers)
+        for probe in self.xxe_probes:
+            response = self.guard.request("POST", ip.url, content=probe.encode(), headers=headers,
+                                           cookies=self.session.cookies if self.session else None)
+            text = _body(response).lower()
+            signature = next((s for s in _FILE_SIGNATURES if s.lower() in text and s.lower() not in baseline), None)
+            if signature:
+                return [self._finding(ip, "xxe", "XML External Entity", "file-read", probe,
+                                       f"XXE response contains '{signature}' indicating file read")]
+            if response.status_code >= 400 and response.status_code != baseline_response.status_code:
+                return [self._finding(ip, "xxe", "XML External Entity", "xml-error", probe,
+                                       "XXE probe changed the XML parser response")]
+        return []
+
+    def _detect_rfi(self, ip: InjectionPoint) -> list[Finding]:
+        baseline = self._baseline(ip)
+        baseline_text = _body(baseline)
+        for probe in self.rfi_probes:
+            response = self._request(ip, probe)
+            text = _body(response)
+            if "example domain" in text.lower() or "illustrative examples" in text.lower():
+                return [self._finding(ip, "rfi", "Remote File Inclusion", "remote-content", probe,
+                                       f"remote content from '{probe}' included in response")]
+            if response.status_code == 200 and _response_changed(baseline, response):
+                return [self._finding(ip, "rfi", "Remote File Inclusion", "remote-content", probe,
+                                       f"remote content from '{probe}' changed response")]
+        return []
+
+    def _detect_open_redirect(self, ip: InjectionPoint) -> list[Finding]:
+        for probe in self.open_redirect_probes:
+            response = self._request(ip, probe)
+            location = response.headers.get("location", "")
+            if 300 <= response.status_code < 400 and "example.com" in location.lower():
+                return [self._finding(ip, "open-redirect", "Open Redirect", "external-redirect", probe,
+                                       f"redirect to external domain 'example.com' via {ip.method.upper()}")]
+            if "<meta" in _body(response).lower() and "example.com" in _body(response).lower():
+                return [self._finding(ip, "open-redirect", "Open Redirect", "meta-refresh", probe,
+                                       "response contains meta refresh to external domain 'example.com'")]
+        return []
+
+    _CSRF_TOKEN_NAMES = frozenset({
+        "csrf_token", "_token", "_csrf", "csrfmiddlewaretoken",
+        "__requestverificationtoken", "authenticity_token",
+        "xsrf-token", "x-csrf-token", "x-xsrf-token", "_csrf_token",
+        "csrf", "token", "nonce", "state", "csrftoken",
+    })
+
+    def _detect_csrf(self, ip: InjectionPoint) -> list[Finding]:
+        if ip.method.upper() != "POST":
+            return []
+        response = self._baseline(ip)
+        text = _body(response)
+        if "<form" not in text.lower():
+            return []
+        inputs = re.findall(r"<input\b[^>]*\bname\s*=\s*['\"]([^'\"]+)", text, re.I)
+        if not any(name.lower() in self._CSRF_TOKEN_NAMES for name in inputs):
+            return [self._finding(ip, "csrf", "Cross-Site Request Forgery", "missing-token", "",
+                                   f"POST form at {ip.url} has no CSRF token field")]
+        return []
+
+    def _detect_session_fixation(self, ip: InjectionPoint) -> list[Finding]:
+        if not self.session or not self.session_fixation_probes:
+            return []
+        for name in self.session_fixation_probes:
+            if "=" in name:
+                name, value = name.split("=", 1)
+            else:
+                value = "WEBPROOF_FIXATION_TEST"
+            response = self.guard.request(ip.method, ip.url, **_request_kwargs(ip, ip.params.get(ip.param, "")),
+                                          cookies={name: value})
+            set_cookie = response.headers.get("set-cookie", "")
+            if f"{name}={value}".lower() in set_cookie.lower():
+                return [self._finding(ip, "session-fixation", "Session Fixation", "fixed-session", value,
+                                       f"server accepted attacker-supplied session ID '{name}={value}'")]
+        return []
+
+    def _detect_security_headers(self, ip: InjectionPoint) -> list[Finding]:
+        if ip.url in self._security_headers_cache:
+            return []
+        self._security_headers_cache.add(ip.url)
+        response = self._baseline(ip)
+        headers = {key.lower() for key in response.headers}
+        required = ["x-content-type-options", "content-security-policy"]
+        if ip.url.lower().startswith("https://"):
+            required.append("strict-transport-security")
+        if "x-frame-options" not in headers and "content-security-policy" not in headers:
+            required.append("x-frame-options")
+        for header in required:
+            if header not in headers:
+                return [self._finding(ip, "security-headers", "Security Headers", "missing-header", header,
+                                       f"missing security header: {header}", status="observed")]
+        return []
+
+    def _detect_idor(self, ip: InjectionPoint) -> list[Finding]:
+        if self.session is None:
+            return []
+        baseline = self._baseline(ip)
+        original = ip.params.get(ip.param, "")
+        for probe in self.idor_probes:
+            if probe == original:
+                continue
+            response = self._request(ip, probe)
+            if response.status_code == 200 and _body(response) != _body(baseline):
+                return [self._finding(ip, "idor", "Insecure Direct Object Reference", "object-reference", probe,
+                                       f"param '{ip.param}' changed from '{original}' to '{probe}' returned different valid response")]
+        return []
+
+    def _detect_ssrf(self, ip: InjectionPoint) -> list[Finding]:
+        baseline = _body(self._baseline(ip))
+        signatures = ("ami-id", "instance-id", "iam/security-credentials", "computemetadata", "redis_version", "mongodb", "ssh-2.0", "root:")
+        for probe in self.ssrf_probes:
+            text = _body(self._request(ip, probe)).lower()
+            hit = next((s for s in signatures if s in text and s not in baseline.lower()), None)
+            if hit:
+                return [self._finding(ip, "ssrf", "Server-Side Request Forgery", "internal-response", probe, f"SSRF signature '{hit}' returned")]
+        return []
+
+    def _detect_cors(self, ip: InjectionPoint) -> list[Finding]:
+        origins = self.cors_probes if self.cors_probes else ["http://webproof-origin.example"]
+        for origin in origins:
+            headers = {"Origin": origin}
+            if self.session:
+                headers.update(self.session.headers)
+            try:
+                response = self.guard.request(ip.method, ip.url, headers=headers, cookies=self.session.cookies if self.session else None)
+            except (UnicodeEncodeError, httpx.InvalidURL):
+                continue
+            acao = response.headers.get("access-control-allow-origin", "")
+            if acao == origin or acao == "*":
+                return [self._finding(ip, "cors", "CORS Misconfiguration", "reflected-origin", origin, f"ACAO={acao}")]
+        return []
+
+    _CRLF_SIGNATURES = ("x-injected", "crlftest", "injected-header")
+
+    def _detect_crlf(self, ip: InjectionPoint) -> list[Finding]:
+        for probe in self.crlf_probes:
+            response = self._request(ip, probe)
+            hdrs = str(response.headers).lower()
+            if any(sig in hdrs for sig in self._CRLF_SIGNATURES):
+                return [self._finding(ip, "crlf", "CRLF Injection", "header-injection", probe, "CRLF injected header reflected")]
+        marker = f"X-CRLF-{secrets.token_hex(4)}"
+        for prefix in ("%0d%0a", "%0a", "%E5%98%8A%E5%98%8D", "%250d%250a"):
+            probe = f"{prefix}{marker}:true"
+            response = self._request(ip, probe)
+            if marker.lower() in str(response.headers).lower():
+                return [self._finding(ip, "crlf", "CRLF Injection", "header-injection", probe, f"Injected header {marker} reflected")]
+        return []
+
+    _HOST_HEADER_NAMES = ("X-Forwarded-Host", "X-Host", "X-Forwarded-Server", "Host")
+
+    def _detect_host_header(self, ip: InjectionPoint) -> list[Finding]:
+        baseline = _body(self._baseline(ip))
+        marker = f"wp-{secrets.token_hex(4)}.example"
+        for name in self._HOST_HEADER_NAMES:
+            headers = {name: marker}
+            if self.session:
+                headers.update(self.session.headers)
+            response = self.guard.request(ip.method, ip.url, headers=headers, cookies=self.session.cookies if self.session else None)
+            body = _body(response)
+            location = response.headers.get("location", "")
+            if marker in body and marker not in baseline:
+                return [self._finding(ip, "host-header", "Host Header Injection", "host-override", marker, f"{name} reflected in body")]
+            if marker in location:
+                return [self._finding(ip, "host-header", "Host Header Injection", "host-override", marker, f"{name} reflected in Location header")]
+        for host_val in self.host_header_probes:
+            for name in ("X-Forwarded-Host", "Host"):
+                headers = {name: host_val}
+                if self.session:
+                    headers.update(self.session.headers)
+                response = self.guard.request(ip.method, ip.url, headers=headers, cookies=self.session.cookies if self.session else None)
+                body = _body(response)
+                location = response.headers.get("location", "")
+                if host_val in body and host_val not in baseline:
+                    return [self._finding(ip, "host-header", "Host Header Injection", "host-override", host_val, f"{name}={host_val} reflected in body")]
+                if host_val in location and host_val not in baseline:
+                    return [self._finding(ip, "host-header", "Host Header Injection", "host-override", host_val, f"{name}={host_val} reflected in Location")]
+        return []
+
+    def _detect_jwt(self, ip: InjectionPoint) -> list[Finding]:
+        response = self._baseline(ip)
+        token_re = re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*")
+        token = next(iter(token_re.findall(_body(response) + response.headers.get("set-cookie", ""))), None)
+        if not token:
+            return []
+        parts = token.split(".")
+        forged = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0." + parts[1] + "."
+        candidate = self._request(ip, forged)
+        if candidate.status_code < 400:
+            return [self._finding(ip, "jwt", "JWT Vulnerability", "none-algorithm", forged, "JWT alg=none accepted")]
+        for probe in self.jwt_probes:
+            candidate = self._request(ip, probe)
+            if candidate.status_code < 400 and _response_changed(response, candidate):
+                return [self._finding(ip, "jwt", "JWT Vulnerability", "malformed-token", probe, "malformed JWT accepted")]
+        return []
+
+    def _detect_nosqli(self, ip: InjectionPoint) -> list[Finding]:
+        baseline = self._baseline(ip)
+        for probe in self.nosqli_probes:
+            response = self._request(ip, probe)
+            if response.status_code < 400 and _response_changed(baseline, response):
+                return [self._finding(ip, "nosqli", "NoSQL Injection", "operator-injection", probe, "NoSQL operator changed response")]
+        return []
+
+    def _detect_deserialization(self, ip: InjectionPoint) -> list[Finding]:
+        baseline = _body(self._baseline(ip))
+        signatures = ("objectinputstream", "unserialize()", "pickle.loads", "classnotfoundexception", "unpicklingerror")
+        for probe in self.deserialization_probes:
+            text = _body(self._request(ip, probe)).lower()
+            hit = next((s for s in signatures if s in text and s not in baseline.lower()), None)
+            if hit:
+                return [self._finding(ip, "deserialization", "Insecure Deserialization", "error-disclosure", probe, f"deserialization signature '{hit}'")]
+        return []
+
+    def _detect_http_smuggling(self, ip: InjectionPoint) -> list[Finding]:
+        cookies = self.session.cookies if self.session else None
+        try:
+            response = self.guard.request("POST", ip.url, content=b"0\r\n\r\n",
+                                           headers={"Content-Length": "0", "Transfer-Encoding": "chunked"}, cookies=cookies)
+            if response.status_code >= 500:
+                return [self._finding(ip, "http-smuggling", "HTTP Request Smuggling", "parser-differential", "CL.TE probe", "ambiguous framing caused server error")]
+        except Exception:
+            pass
+        te_variants = [p for p in self.smuggling_probes if p.lower().startswith("transfer-encoding")]
+        for te_val in te_variants:
+            te_header = te_val.split(":", 1)[1].strip() if ":" in te_val else te_val
+            try:
+                response = self.guard.request("POST", ip.url, content=b"0\r\n\r\n",
+                                               headers={"Content-Length": "0", "Transfer-Encoding": te_header}, cookies=cookies)
+                if response.status_code >= 500:
+                    return [self._finding(ip, "http-smuggling", "HTTP Request Smuggling", "te-obfuscation", te_val, f"TE.TE obfuscation '{te_header}' caused server error")]
+            except Exception:
+                continue
+        return []
+
+    def _detect_websocket(self, ip: InjectionPoint) -> list[Finding]:
+        headers = {"Upgrade": "websocket", "Connection": "Upgrade", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": base64.b64encode(secrets.token_bytes(16)).decode()}
+        response = self.guard.request("GET", ip.url, headers=headers, cookies=self.session.cookies if self.session else None)
+        if response.status_code == 101:
+            return [self._finding(ip, "websocket", "WebSocket Vulnerability", "ws-endpoint", "Upgrade: websocket", "WebSocket endpoint detected", status="observed")]
+        return []
+
+    def _baseline(self, ip: InjectionPoint) -> httpx.Response:
+        resp = self._request(ip, ip.params.get(ip.param, ""))
+        profile = self._profiles.get(ip.url)
+        if profile is None:
+            profile = ResponseProfile()
+            self._profiles[ip.url] = profile
+        profile.record(0, len(_body(resp)), resp.status_code)
+        return resp
+
+    def _detect_sqli(self, ip: InjectionPoint) -> list[Finding]:
+        baseline = self._baseline(ip)
+        findings: list[Finding] = []
+
+        for probe in self.sql_probes:
+            response = self._request(ip, probe)
+            text = decode_response(_body(response))
+            lowered = text.lower()
+            signature = next((s for s in _SQL_ERROR_SIGNATURES if s in lowered), None)
+            changed = _response_changed(baseline, response)
+            server_error = response.status_code >= 500 and baseline.status_code < 500
+            if not (signature or changed or server_error):
+                continue
+
+            reasons = []
+            if signature:
+                reasons.append(f"database error signature={signature!r}")
+            if changed:
+                reasons.append("response differs from baseline")
+            if server_error:
+                reasons.append(f"status changed {baseline.status_code}->{response.status_code}")
+            findings.append(
+                Finding(
+                    vuln_type="SQL Injection",
+                    subtype="error-based",
+                    check_id="sqli",
+                    url=ip.url,
+                    method=ip.method.upper(),
+                    param=ip.param,
+                    payload=probe,
+                    status="suspected",
+                    severity="",
+                    evidence="; ".join(reasons),
+                    source="script",
+                    detected_at=_now(),
+                )
+            )
+            # Một ứng viên cho mỗi điểm là đủ. Verifier sẽ thử oracle theo thứ tự.
+            break
+        return findings
+
+    def _detect_xss(self, ip: InjectionPoint) -> list[Finding]:
+        marker = f"WPXSS_{self._xss_marker_factory(8)}"
+        response = self._request(ip, marker)
+        text = _body(response)
+        if marker not in text:
+            return []
+
+        return [
+            Finding(
+                vuln_type="Cross-Site Scripting",
+                subtype="reflected",
+                check_id="xss",
+                url=ip.url,
+                method=ip.method.upper(),
+                param=ip.param,
+                payload=marker,
+                status="suspected",
+                severity="",
+                evidence=(
+                    "unique marker phản chiếu trong response; "
+                    f"context={_reflection_context(text, marker)}; cần browser-exec verifier"
+                ),
+                source="script",
+                detected_at=_now(),
+            )
+        ]
+
+
+def find_candidates(
+    ip: InjectionPoint,
+    guard: ScopeGuard,
+    enabled_checks: Iterable[str] = ("sqli", "xss"),
+) -> list[Finding]:
+    """Hàm tiện ích tương thích với interface ``find_candidates(ip)``."""
+    return Detector(guard, enabled_checks).find_candidates(ip)
+

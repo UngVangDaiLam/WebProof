@@ -1,0 +1,65 @@
+# RFI (Remote File Inclusion) Detection Probes — WebProof
+# Non-destructive. Probe dùng URL harmless để detect khả năng include remote.
+#
+# Nguồn: OWASP WSTG-INPV-11, PayloadsAllTheThings (MIT)
+#
+# LƯU Ý: RFI probe dùng URL an toàn (httpbin, example.com) hoặc marker.
+# Detector kiểm tra xem response có chứa nội dung remote hay error signature.
+# Không dùng URL chứa code thực thi.
+
+# ===================================================================
+# 1. BASIC RFI — HTTP URLs (harmless targets)
+# ===================================================================
+http://example.com
+http://example.com/
+https://example.com
+http://example.com/robots.txt
+https://example.com/robots.txt
+
+# ===================================================================
+# 2. PROTOCOL-RELATIVE
+# ===================================================================
+//example.com
+//example.com/
+//example.com/robots.txt
+
+# ===================================================================
+# 3. FTP PROTOCOL
+# ===================================================================
+ftp://example.com/
+ftp://anonymous@example.com/
+
+# ===================================================================
+# 4. NULL BYTE TRICKS (PHP < 5.3.4)
+# ===================================================================
+http://example.com%00
+http://example.com%00.php
+http://example.com/robots.txt%00
+
+# ===================================================================
+# 5. ENCODED VARIANTS
+# ===================================================================
+%68%74%74%70%3a%2f%2f%65%78%61%6d%70%6c%65%2e%63%6f%6d
+http:%2f%2fexample.com
+http://example%2ecom
+
+# ===================================================================
+# 6. PHP WRAPPER (remote context)
+# ===================================================================
+http://example.com/test.txt?
+http://example.com/test.txt#
+http://example.com/test.txt%23
+
+# ===================================================================
+# 7. DATA URI
+# ===================================================================
+data://text/plain,WEBPROOF_RFI_TEST
+data://text/html,<h1>RFI_TEST</h1>
+
+# ===================================================================
+# 8. DOUBLE SLASH / SCHEME BYPASS
+# ===================================================================
+http:///example.com
+htTp://example.com
+hTtPs://example.com
+HTTP://EXAMPLE.COM

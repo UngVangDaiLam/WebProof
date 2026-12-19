@@ -1,0 +1,11 @@
+target: ""
+scope_hosts: []
+rate_limit: 10
+scan_mode: "safe"  # passive | safe | moderate | full | aggressive
+use_llm: false
+enabled_checks:
+  - "sqli"
+  - "xss"
+zap:
+  api_url: "http://127.0.0.1:8090"
+  api_key: "${WEBPROOF_ZAP_KEY}"

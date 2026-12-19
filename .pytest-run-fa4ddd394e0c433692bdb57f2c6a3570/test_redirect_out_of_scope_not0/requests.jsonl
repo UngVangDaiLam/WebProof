@@ -1,0 +1,2 @@
+{"ts": "2026-12-17T06:51:08.334271+00:00", "event": "sent", "method": "GET", "url": "http://127.0.0.1:8080/start", "status": 302, "elapsed_ms": 0}
+{"ts": "2026-12-17T06:51:08.335271+00:00", "event": "blocked-redirect", "method": "GET", "url": "http://evil.test/steal", "reason": "host ngoài scope"}

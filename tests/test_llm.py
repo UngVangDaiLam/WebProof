@@ -1,0 +1,168 @@
+"""Tests cho LLM interface: NullLLM, OllamaLLM (mock), create_adapter."""
+
+import sys, types
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+
+def _ensure_webproof():
+    if "webproof" not in sys.modules:
+        sys.path.insert(0, ".")
+
+_ensure_webproof()
+
+from webproof.llm_interface import NullLLM, OllamaLLM, create_adapter, suggest_payloads
+
+
+class TestNullLLM:
+    def test_suggest_payloads_empty(self):
+        llm = NullLLM()
+        assert llm.suggest_payloads({"check_id": "sqli"}) == []
+
+    def test_describe_impact_empty(self):
+        llm = NullLLM()
+        assert llm.describe_impact({"vuln_type": "sqli"}) == ""
+
+    def test_suggest_remediation_empty(self):
+        llm = NullLLM()
+        assert llm.suggest_remediation({"vuln_type": "sqli"}) == ""
+
+
+class TestOllamaLLM:
+    def _mock_response(self, text):
+        resp = MagicMock()
+        resp.json.return_value = {"response": text}
+        resp.raise_for_status = MagicMock()
+        return resp
+
+    def test_describe_impact(self):
+        llm = OllamaLLM(model="test-model")
+        with patch("webproof.llm_interface.httpx.post") as mock_post:
+            mock_post.return_value = self._mock_response("Critical SQL injection allows data theft.")
+            result = llm.describe_impact({"vuln_type": "sqli", "url": "http://test.local"})
+        assert "SQL injection" in result
+
+    def test_suggest_remediation(self):
+        llm = OllamaLLM()
+        with patch("webproof.llm_interface.httpx.post") as mock_post:
+            mock_post.return_value = self._mock_response("- Use parameterized queries\n- Validate input")
+            result = llm.suggest_remediation({"vuln_type": "sqli"})
+        assert "parameterized" in result
+
+    def test_suggest_payloads_safety_filtered(self):
+        llm = OllamaLLM()
+        with patch("webproof.llm_interface.httpx.post") as mock_post:
+            mock_post.return_value = self._mock_response(
+                "' OR 1=1--\n'; DROP TABLE users;--\n\" OR \"a\"=\"a"
+            )
+            result = llm.suggest_payloads({"check_id": "sqli"})
+        # DROP TABLE bị safety_filter chặn
+        assert all("DROP" not in p for p in result)
+        # Payload safe vẫn qua
+        assert any("OR" in p for p in result)
+
+    def test_ollama_timeout_returns_empty(self):
+        llm = OllamaLLM()
+        with patch("webproof.llm_interface.httpx.post", side_effect=Exception("timeout")):
+            result = llm.describe_impact({"vuln_type": "xss"})
+        assert result == ""
+
+
+class TestCreateAdapter:
+    def test_use_llm_false_returns_null(self):
+        adapter = create_adapter({"use_llm": False})
+        assert isinstance(adapter, NullLLM)
+
+    def test_use_llm_true_returns_ollama(self):
+        adapter = create_adapter({"use_llm": True})
+        assert isinstance(adapter, OllamaLLM)
+
+    def test_custom_model(self):
+        adapter = create_adapter({"use_llm": True, "llm_model": "mistral"})
+        assert isinstance(adapter, OllamaLLM)
+        assert adapter.model == "mistral"
+
+
+class TestNullLLMThreatAnalysis:
+    def test_analyze_patterns_empty(self):
+        assert NullLLM().analyze_patterns([]) == {}
+
+    def test_suggest_exploit_chains_empty(self):
+        assert NullLLM().suggest_exploit_chains([]) == []
+
+    def test_correlate_severity_empty(self):
+        assert NullLLM().correlate_severity([]) == []
+
+
+class TestOllamaLLMThreatAnalysis:
+    def _mock_response(self, text):
+        resp = MagicMock()
+        resp.json.return_value = {"response": text}
+        resp.raise_for_status = MagicMock()
+        return resp
+
+    def test_analyze_patterns_returns_dict(self):
+        llm = OllamaLLM()
+        json_response = '{"clusters": [], "hotspots": [], "missing_defenses": ["input validation"]}'
+        with patch("webproof.llm_interface.httpx.post") as mock_post:
+            mock_post.return_value = self._mock_response(json_response)
+            result = llm.analyze_patterns([{"check_id": "sqli", "url": "/test"}])
+        assert isinstance(result, dict)
+        assert "missing_defenses" in result
+
+    def test_analyze_patterns_invalid_json_fallback(self):
+        llm = OllamaLLM()
+        with patch("webproof.llm_interface.httpx.post") as mock_post:
+            mock_post.return_value = self._mock_response("not valid json")
+            result = llm.analyze_patterns([{"check_id": "sqli"}])
+        assert "raw_analysis" in result
+
+    def test_analyze_patterns_empty_input(self):
+        llm = OllamaLLM()
+        assert llm.analyze_patterns([]) == {}
+
+    def test_suggest_exploit_chains_returns_list(self):
+        llm = OllamaLLM()
+        json_response = '[{"chain_name": "SQLi to data theft", "steps": ["sqli", "idor"], "impact": "data exfil", "likelihood": "high", "combined_severity": "critical"}]'
+        with patch("webproof.llm_interface.httpx.post") as mock_post:
+            mock_post.return_value = self._mock_response(json_response)
+            result = llm.suggest_exploit_chains([{"check_id": "sqli"}, {"check_id": "idor"}])
+        assert isinstance(result, list)
+        assert len(result) == 1
+        assert result[0]["chain_name"] == "SQLi to data theft"
+
+    def test_suggest_exploit_chains_empty_input(self):
+        llm = OllamaLLM()
+        assert llm.suggest_exploit_chains([]) == []
+
+    def test_correlate_severity_returns_list(self):
+        llm = OllamaLLM()
+        json_response = '[{"check_id": "sqli", "url": "/test", "param": "id", "original_severity": "Medium", "adjusted_severity": "High", "reason": "chained with IDOR"}]'
+        with patch("webproof.llm_interface.httpx.post") as mock_post:
+            mock_post.return_value = self._mock_response(json_response)
+            result = llm.correlate_severity([{"check_id": "sqli", "cvss": {"score": 5.0, "severity": "Medium"}}])
+        assert isinstance(result, list)
+        assert result[0]["adjusted_severity"] == "High"
+
+    def test_correlate_severity_empty_input(self):
+        llm = OllamaLLM()
+        assert llm.correlate_severity([]) == []
+
+    def test_correlate_severity_invalid_json(self):
+        llm = OllamaLLM()
+        with patch("webproof.llm_interface.httpx.post") as mock_post:
+            mock_post.return_value = self._mock_response("not json at all")
+            result = llm.correlate_severity([{"check_id": "xss"}])
+        assert result == []
+
+
+class TestSuggestPayloadsFunction:
+    def test_none_adapter(self):
+        assert suggest_payloads(None, {}) == []
+
+    def test_with_adapter(self):
+        mock = MagicMock()
+        mock.suggest_payloads.return_value = ["' OR 1=1--"]
+        result = suggest_payloads(mock, {"check_id": "sqli"})
+        assert len(result) == 1

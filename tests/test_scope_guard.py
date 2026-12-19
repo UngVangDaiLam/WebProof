@@ -1,0 +1,286 @@
+import json
+
+import httpx
+import pytest
+
+from webproof.config_loader import load_config
+from webproof.consent import confirm_scan
+from webproof.http_client import (
+    EmergencyStopError,
+    OutOfScopeError,
+    ScopeGuard,
+    TooManyRedirectsError,
+    redact_url,
+)
+from webproof.models import ScanConfig
+
+
+def _mock(handler):
+    """MockTransport ghi lại mọi URL đi qua; không có kết nối mạng thật."""
+    seen: list[str] = []
+
+    def wrapped(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        return handler(request)
+
+    return httpx.MockTransport(wrapped), seen
+
+
+def _guard(scope, handler=lambda r: httpx.Response(200), **kw):
+    transport, seen = _mock(handler)
+    kw.setdefault("rate_limit", 1000)
+    kw.setdefault("sleep", lambda s: None)
+    return ScopeGuard(scope, transport=transport, **kw), seen
+
+
+# ---- chuẩn hoá URL -----------------------------------------------------------
+
+def test_hostname_case_insensitive():
+    g, _ = _guard(["localhost:8080"])
+    assert g.is_in_scope("http://LOCALHOST:8080/x")
+    assert g.is_in_scope("HTTP://LocalHost:8080/")
+
+
+def test_default_ports():
+    g, _ = _guard(["example.test"])
+    assert g.is_in_scope("http://example.test/")
+    assert g.is_in_scope("https://example.test/")
+    assert g.is_in_scope("http://example.test:80/")
+    assert not g.is_in_scope("http://example.test:8080/")
+
+    g2, _ = _guard(["example.test:8080"])
+    assert not g2.is_in_scope("http://example.test/")
+    assert g2.is_in_scope("https://example.test:8080/")
+
+
+def test_userinfo_rejected():
+    g, _ = _guard(["127.0.0.1:8080"])
+    assert not g.is_in_scope("http://user:pw@127.0.0.1:8080/")
+    assert not g.is_in_scope("http://evil.test\\@127.0.0.1:8080/")
+
+
+@pytest.mark.parametrize("url", ["", "not a url", "ftp://127.0.0.1:8080/", "javascript:alert(1)", "//127.0.0.1:8080/"])
+def test_invalid_urls_fail_closed(url):
+    g, seen = _guard(["127.0.0.1:8080"])
+    assert not g.is_in_scope(url)
+    with pytest.raises(OutOfScopeError):
+        g.request("GET", url)
+    assert seen == []
+
+
+@pytest.mark.parametrize("bad", ["http://127.0.0.1:8080", "127.0.0.1:8080/path", "u@127.0.0.1"])
+def test_bad_scope_entry_rejected(bad):
+    with pytest.raises(ValueError):
+        ScopeGuard([bad])
+
+
+def test_empty_scope_rejected():
+    with pytest.raises(ValueError):
+        ScopeGuard([])
+
+
+# ---- redirect ----------------------------------------------------------------
+
+def test_redirect_out_of_scope_not_followed(tmp_path):
+    log = tmp_path / "requests.jsonl"
+    g, seen = _guard(
+        ["127.0.0.1:8080"],
+        lambda r: httpx.Response(302, headers={"location": "http://evil.test/steal"}),
+        log_path=log,
+    )
+    resp = g.request("GET", "http://127.0.0.1:8080/start")
+    assert resp.status_code == 302
+    assert seen == ["http://127.0.0.1:8080/start"]
+    events = [json.loads(line)["event"] for line in log.read_text(encoding="utf-8").splitlines()]
+    assert events == ["sent", "blocked-redirect"]
+
+
+def test_redirect_in_scope_followed_and_post_becomes_get():
+    methods = []
+
+    def handler(r):
+        methods.append(r.method)
+        if r.url.path == "/login":
+            return httpx.Response(302, headers={"location": "/home"})
+        return httpx.Response(200)
+
+    g, seen = _guard(["127.0.0.1:8080"], handler)
+    resp = g.request("POST", "http://127.0.0.1:8080/login", data={"a": "b"})
+    assert resp.status_code == 200
+    assert seen == ["http://127.0.0.1:8080/login", "http://127.0.0.1:8080/home"]
+    assert methods == ["POST", "GET"]
+
+
+def test_redirect_loop_capped():
+    g, seen = _guard(["127.0.0.1:8080"], lambda r: httpx.Response(302, headers={"location": "/loop"}), max_redirects=3)
+    with pytest.raises(TooManyRedirectsError):
+        g.request("GET", "http://127.0.0.1:8080/loop")
+    assert len(seen) == 4
+
+
+def test_follow_redirects_kwarg_refused():
+    g, seen = _guard(["127.0.0.1:8080"])
+    with pytest.raises(ValueError):
+        g.request("GET", "http://127.0.0.1:8080/", follow_redirects=True)
+    assert seen == []
+
+
+# ---- dừng khẩn cấp / Retry-After --------------------------------------------
+
+def test_emergency_stop_on_5xx_spike():
+    g, seen = _guard(["127.0.0.1:8080"], lambda r: httpx.Response(500), stop_min_samples=10)
+    for _ in range(9):
+        g.request("GET", "http://127.0.0.1:8080/")
+    with pytest.raises(EmergencyStopError):
+        g.request("GET", "http://127.0.0.1:8080/")
+    assert g.halted
+    with pytest.raises(EmergencyStopError):
+        g.request("GET", "http://127.0.0.1:8080/")
+    assert len(seen) == 10
+
+
+def test_emergency_stop_on_connection_errors():
+    def handler(r):
+        raise httpx.ConnectError("refused")
+
+    g, _ = _guard(["127.0.0.1:8080"], handler, stop_min_samples=3)
+    for _ in range(2):
+        with pytest.raises(httpx.ConnectError):
+            g.request("GET", "http://127.0.0.1:8080/")
+    with pytest.raises(EmergencyStopError):
+        g.request("GET", "http://127.0.0.1:8080/")
+
+
+def test_occasional_5xx_does_not_stop():
+    count = {"n": 0}
+
+    def handler(r):
+        count["n"] += 1
+        return httpx.Response(500 if count["n"] % 5 == 0 else 200)
+
+    g, _ = _guard(["127.0.0.1:8080"], handler)
+    for _ in range(40):
+        g.request("GET", "http://127.0.0.1:8080/")
+    assert not g.halted
+
+
+def test_retry_after_respected():
+    slept = []
+    responses = iter([httpx.Response(429, headers={"retry-after": "3"}), httpx.Response(200)])
+    g, _ = _guard(["127.0.0.1:8080"], lambda r: next(responses), sleep=slept.append)
+    g.request("GET", "http://127.0.0.1:8080/")
+    g.request("GET", "http://127.0.0.1:8080/")
+    assert slept and max(slept) > 2.5
+
+
+def test_retry_after_capped():
+    slept = []
+    responses = iter([httpx.Response(503, headers={"retry-after": "99999"}), httpx.Response(200)])
+    g, _ = _guard(["127.0.0.1:8080"], lambda r: next(responses), sleep=slept.append, max_retry_after=30)
+    g.request("GET", "http://127.0.0.1:8080/")
+    g.request("GET", "http://127.0.0.1:8080/")
+    assert max(slept) <= 30
+
+
+# ---- log request -------------------------------------------------------------
+
+def test_request_log_written(tmp_path):
+    log = tmp_path / "logs" / "requests.jsonl"
+    g, _ = _guard(["127.0.0.1:8080"], log_path=log)
+    g.request("GET", "http://127.0.0.1:8080/a")
+    with pytest.raises(OutOfScopeError):
+        g.request("GET", "http://evil.test/")
+    records = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert records[0]["event"] == "sent" and records[0]["status"] == 200
+    assert records[1]["event"] == "blocked" and records[1]["url"] == "http://evil.test/"
+    assert all("ts" in r for r in records)
+
+
+@pytest.mark.parametrize(
+    "url,hidden,kept",
+    [
+        ("http://h/x?user_token=abc123&id=1", "abc123", "id=1"),
+        ("http://h/x?PHPSESSID=s3cr3t&q=hello", "s3cr3t", "q=hello"),
+        ("http://h/x?api_key=K1&password=P1&access_token=T1", "K1", None),
+        ("http://h/cb?code=oauthcode&state=1", "oauthcode", "state=1"),
+    ],
+)
+def test_redact_url(url, hidden, kept):
+    out = redact_url(url)
+    assert hidden not in out
+    assert "REDACTED" in out
+    if kept:
+        assert kept in out
+
+
+def test_redact_keeps_ordinary_params():
+    assert redact_url("http://h/x?zipcode=70000&keyword=abc") == "http://h/x?zipcode=70000&keyword=abc"
+
+
+def test_log_file_has_no_token(tmp_path):
+    log = tmp_path / "requests.jsonl"
+    g, seen = _guard(["127.0.0.1:8080"], log_path=log)
+    g.request("GET", "http://127.0.0.1:8080/vuln?id=1&user_token=SECRETTOKEN")
+    assert "SECRETTOKEN" in seen[0]
+    assert "SECRETTOKEN" not in log.read_text(encoding="utf-8")
+
+
+def test_ipv6_scope():
+    g, _ = _guard(["[::1]:8080"])
+    assert g.is_in_scope("http://[::1]:8080/")
+    assert not g.is_in_scope("http://[::2]:8080/")
+    assert not g.is_in_scope("http://[::1]:9090/")
+
+
+# ---- xác nhận trước khi quét --------------------------------------------------
+
+def _cfg():
+    return ScanConfig(
+        target="http://127.0.0.1:8080", scope_hosts=["127.0.0.1:8080"], enabled_checks=["sqli"],
+        use_llm=False, rate_limit=10, max_pages=10, scan_mode="safe", zap={},
+    )
+
+
+@pytest.mark.parametrize("answer,expected", [("yes", True), (" yes \n", True), ("y", False), ("YES", False), ("", False)])
+def test_confirm_scan(answer, expected):
+    assert confirm_scan(_cfg(), input_fn=lambda _: answer, print_fn=lambda *a: None) is expected
+
+
+def test_confirm_scan_eof():
+    def eof(_):
+        raise EOFError
+
+    assert confirm_scan(_cfg(), input_fn=eof, print_fn=lambda *a: None) is False
+
+
+# ---- config ------------------------------------------------------------------
+
+def _write_cfg(tmp_path, target, login_url="http://127.0.0.1:8080/login.php"):
+    p = tmp_path / "c.yaml"
+    p.write_text(
+        f"""
+target: "{target}"
+scope_hosts: ["127.0.0.1:8080"]
+enabled_checks: ["sqli"]
+auth:
+  method: form
+  login_url: "{login_url}"
+  username: admin
+  password: "${{WEBPROOF_PASSWORD}}"
+  logged_in_indicator: Logout
+""",
+        encoding="utf-8",
+    )
+    return str(p)
+
+
+def test_config_target_out_of_scope(tmp_path, monkeypatch):
+    monkeypatch.setenv("WEBPROOF_PASSWORD", "x")
+    with pytest.raises(ValueError, match="target"):
+        load_config(_write_cfg(tmp_path, "http://other.test/"))
+
+
+def test_config_login_url_out_of_scope(tmp_path, monkeypatch):
+    monkeypatch.setenv("WEBPROOF_PASSWORD", "x")
+    with pytest.raises(ValueError, match="login_url"):
+        load_config(_write_cfg(tmp_path, "http://127.0.0.1:8080", "http://sso.other.test/login"))
