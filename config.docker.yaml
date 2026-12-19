@@ -1,9 +1,34 @@
 target: "http://dvwa:80"
 scope_hosts: ["dvwa:80"]
-rate_limit: 10
+rate_limit: 100
 scan_mode: "full"
-use_llm: false
-enabled_checks: ["sqli", "xss", "cmdi", "ssti", "xxe"]
+use_llm: true
+llm_url: "http://ollama:11434"
+llm_model: "gemma2:9b"
+llm_timeout: 120
+enabled_checks:
+  - "sqli"
+  - "xss"
+  - "cmdi"
+  - "ssti"
+  - "xxe"
+  - "path-traversal"
+  - "lfi"
+  - "rfi"
+  - "open-redirect"
+  - "csrf"
+  - "session-fixation"
+  - "security-headers"
+  - "idor"
+  - "ssrf"
+  - "cors"
+  - "crlf"
+  - "host-header"
+  - "jwt"
+  - "nosqli"
+  - "deserialization"
+  - "http-smuggling"
+  - "websocket"
 auth:
   method: "form"
   login_url: "http://dvwa:80/login.php"

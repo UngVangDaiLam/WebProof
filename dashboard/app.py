@@ -247,7 +247,7 @@ def _run_scan(scan_config: dict) -> None:
         from webproof.config_loader import load_config
         from webproof.engine import Engine
         from webproof.models import ScanConfig
-        from webproof.reporter import write_report, write_html_report
+        from webproof.reporter import write_report, write_html_report, result_to_dict
         from webproof.llm_interface import create_adapter
 
         event_bus.publish("scan_started", {
@@ -256,6 +256,7 @@ def _run_scan(scan_config: dict) -> None:
         })
 
         zap_cfg = {"api_url": "", "api_key": ""}
+        disk = {}
         if CONFIG_PATH.exists():
             import yaml
             disk = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8")) or {}
@@ -303,6 +304,9 @@ def _run_scan(scan_config: dict) -> None:
             scan_mode=scan_config["scan_mode"],
             zap=zap_cfg,
             auth=auth_cfg,
+            llm_url=os.environ.get("WEBPROOF_LLM_URL") or disk.get("llm_url") or "http://localhost:11434",
+            llm_model=os.environ.get("WEBPROOF_LLM_MODEL") or disk.get("llm_model") or "gemma2:9b",
+            llm_timeout=float(os.environ.get("WEBPROOF_LLM_TIMEOUT") or disk.get("llm_timeout") or 60.0),
         )
 
         def on_progress(phase, detail, **kwargs):
@@ -342,10 +346,19 @@ def _run_scan(scan_config: dict) -> None:
         })
 
         REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-        write_report(result, REPORT_PATH, llm=llm)
-        write_html_report(result, REPORT_PATH.with_suffix(".html"), llm=llm)
+        event_bus.publish("scan_progress", {
+            "phase": "report",
+            "detail": "Engine xong — bắt đầu tạo báo cáo (LLM enrichment)...",
+        })
+
+        def report_progress(phase, detail, **kw):
+            event_bus.publish("scan_progress", {"phase": phase, "detail": detail})
+
+        report = result_to_dict(result, llm=llm, progress_fn=report_progress)
+        write_report(result, REPORT_PATH, report=report)
+        write_html_report(result, REPORT_PATH.with_suffix(".html"), report=report)
         ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        write_report(result, REPORT_PATH.parent / f"results_{ts}.json", llm=llm)
+        write_report(result, REPORT_PATH.parent / f"results_{ts}.json", report=report)
         logger.info("Scan completed: %d findings", len(result.findings))
 
         event_bus.publish("scan_completed", {

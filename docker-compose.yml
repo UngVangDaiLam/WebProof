@@ -10,15 +10,47 @@ services:
     ports: ["8090:8090"]
     networks: [webproof-net]
 
+  ollama:
+    image: ollama/ollama:latest
+    ports: ["11434:11434"]
+    volumes:
+      - ollama-data:/root/.ollama
+      - ./scripts/ollama-entrypoint.sh:/entrypoint.sh
+    entrypoint: ["/bin/bash", "/entrypoint.sh"]
+    environment:
+      OLLAMA_MODEL: gemma2:9b
+    networks: [webproof-net]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list | grep -q gemma2 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 600s
+
   webproof:
     build: .
     ports: ["5001:5001"]
     environment:
       WEBPROOF_PASSWORD: password
       WEBPROOF_ZAP_KEY: webproof-dev-key
+      WEBPROOF_OOB_HOST: webproof
     volumes: ["./output:/app/output"]
     networks: [webproof-net]
-    depends_on: [zap]
+    depends_on:
+      zap:
+        condition: service_started
+      ollama:
+        condition: service_healthy
+
+volumes:
+  ollama-data:
 
 networks:
   webproof-net:

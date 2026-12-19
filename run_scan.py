@@ -9,7 +9,7 @@ from pathlib import Path
 from webproof.config_loader import load_config
 from webproof.engine import run
 from webproof.llm_interface import create_adapter
-from webproof.reporter import write_report, write_html_report
+from webproof.reporter import write_report, write_html_report, result_to_dict
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -32,8 +32,10 @@ def main(argv: list[str] | None = None) -> int:
         "llm_timeout": cfg.llm_timeout,
     })
     output = Path(args.output)
-    path = write_report(result, output, llm=llm)
-    html_path = write_html_report(result, output.with_suffix(".html"), llm=llm)
+    report = result_to_dict(result, llm=llm,
+                            progress_fn=lambda phase, detail, **kw: print(f"  [{phase}] {detail}"))
+    path = write_report(result, output, report=report)
+    html_path = write_html_report(result, output.with_suffix(".html"), report=report)
     print(f"Đã ghi báo cáo: {path}")
     print(f"Đã ghi HTML: {html_path}")
     return 0

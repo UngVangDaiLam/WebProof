@@ -219,7 +219,11 @@ class Engine:
             )
             if mf["oob"]:
                 try:
-                    oob = OOBListener(port=9999)
+                    import os
+                    oob = OOBListener(
+                        port=9999,
+                        advertise_host=os.environ.get("WEBPROOF_OOB_HOST") or None,
+                    )
                     oob.start()
                 except OSError as e:
                     logger.warning("OOB listener không khởi động được: %s — bỏ qua OOB", e)

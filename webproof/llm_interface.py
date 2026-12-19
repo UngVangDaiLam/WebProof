@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Protocol
 
 import httpx
@@ -15,6 +16,47 @@ import httpx
 from webproof.payloads import safety_filter
 
 logger = logging.getLogger("webproof.llm_interface")
+
+_FENCE_RE = re.compile(r"^\s*```(?:json|javascript|js)?\s*|\s*```\s*$", re.IGNORECASE)
+_JSON_SPAN_RE = re.compile(r"(\{.*\}|\[.*\])", re.DOTALL)
+_LIST_PREFIX_RE = re.compile(r"^\s*(?:[-*>]|\d+[.)])\s+")
+
+
+def _strip_fences(text: str) -> str:
+    """Bỏ ```json ... ``` fences mà model nhỏ hay thêm dù đã dặn không."""
+    return _FENCE_RE.sub("", text).strip()
+
+
+def _parse_json(raw: str):
+    """Parse JSON chịu được fences và text thừa quanh JSON. None nếu không parse được."""
+    if not raw or not raw.strip():
+        return None
+    candidate = _strip_fences(raw)
+    try:
+        return json.loads(candidate)
+    except (json.JSONDecodeError, ValueError):
+        pass
+    m = _JSON_SPAN_RE.search(candidate)
+    if m:
+        try:
+            return json.loads(m.group(1))
+        except (json.JSONDecodeError, ValueError):
+            return None
+    return None
+
+
+def _clean_payload_lines(raw: str) -> list[str]:
+    """Tách payload từ output LLM: bỏ fences, đánh số, bullet, dòng rỗng."""
+    lines: list[str] = []
+    for line in _strip_fences(raw).splitlines():
+        line = line.strip()
+        if not line or line.startswith("```"):
+            continue
+        line = _LIST_PREFIX_RE.sub("", line)
+        if line:
+            lines.append(line)
+    return lines
+
 
 _SYSTEM_PROMPT = (
     "You are a senior penetration tester writing a professional security assessment report. "
@@ -72,17 +114,21 @@ class OllamaLLM:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
 
-    def _generate(self, prompt: str, *, system: str = _SYSTEM_PROMPT) -> str:
+    def _generate(self, prompt: str, *, system: str = _SYSTEM_PROMPT,
+                  json_mode: bool = False) -> str:
+        payload = {
+            "model": self.model,
+            "system": system,
+            "prompt": prompt,
+            "stream": False,
+            "options": {"temperature": 0.3, "top_p": 0.9},
+        }
+        if json_mode:
+            payload["format"] = "json"  # Ollama ép xuất JSON hợp lệ
         try:
             resp = httpx.post(
                 f"{self.base_url}/api/generate",
-                json={
-                    "model": self.model,
-                    "system": system,
-                    "prompt": prompt,
-                    "stream": False,
-                    "options": {"temperature": 0.3, "top_p": 0.9},
-                },
+                json=payload,
                 timeout=self.timeout,
             )
             resp.raise_for_status()
@@ -125,8 +171,7 @@ class OllamaLLM:
 Return ONLY the payloads, one per line. No explanations, no numbering, no markdown."""
 
         raw = self._generate(prompt)
-        lines = [line.strip() for line in raw.splitlines() if line.strip()]
-        return safety_filter(lines)
+        return safety_filter(_clean_payload_lines(raw))
 
     def describe_impact(self, finding_dict: dict) -> str:
         vuln_type = finding_dict.get("vuln_type", "")
@@ -217,12 +262,12 @@ Format: bullet points with `-` prefix. Include short code snippets in backticks 
 Return a JSON object with keys: clusters (list of {{endpoints, vuln_types, root_cause}}), hotspots (list of {{url, risk_level, reason}}), missing_defenses (list of strings).
 Return ONLY valid JSON, no markdown fences."""
 
-        raw = self._generate(prompt)
-        try:
-            return json.loads(raw)
-        except (json.JSONDecodeError, ValueError):
-            logger.warning("LLM analyze_patterns trả về JSON không hợp lệ")
-            return {"raw_analysis": raw}
+        raw = self._generate(prompt, json_mode=True)
+        parsed = _parse_json(raw)
+        if isinstance(parsed, dict):
+            return parsed
+        logger.warning("LLM analyze_patterns trả về JSON không hợp lệ")
+        return {"raw_analysis": raw} if raw.strip() else {}
 
     def suggest_exploit_chains(self, findings: list[dict]) -> list[dict]:
         if not findings:
@@ -254,15 +299,18 @@ Return ONLY valid JSON, no markdown fences."""
 4. likelihood: low/medium/high
 5. combined_severity: the aggregate severity when chained
 
-Return a JSON array of chain objects. Return ONLY valid JSON, no markdown fences."""
+Return a JSON object with a single key "chains" whose value is the array of chain objects. No markdown fences."""
 
-        raw = self._generate(prompt)
-        try:
-            result = json.loads(raw)
-            return result if isinstance(result, list) else []
-        except (json.JSONDecodeError, ValueError):
-            logger.warning("LLM suggest_exploit_chains trả về JSON không hợp lệ")
-            return []
+        raw = self._generate(prompt, json_mode=True)
+        result = _parse_json(raw)
+        if isinstance(result, list):
+            return result
+        if isinstance(result, dict):
+            for v in result.values():
+                if isinstance(v, list):
+                    return v
+        logger.warning("LLM suggest_exploit_chains trả về JSON không hợp lệ")
+        return []
 
     def correlate_severity(self, findings: list[dict]) -> list[dict]:
         if not findings:
@@ -296,15 +344,18 @@ Return a JSON array of chain objects. Return ONLY valid JSON, no markdown fences
 - adjusted_severity: recommended severity
 - reason: why the adjustment is warranted
 
-Return a JSON array. Only include findings whose severity should change. Return ONLY valid JSON, no markdown fences."""
+Return a JSON object with a single key "adjustments" whose value is the array. Only include findings whose severity should change. No markdown fences."""
 
-        raw = self._generate(prompt)
-        try:
-            result = json.loads(raw)
-            return result if isinstance(result, list) else []
-        except (json.JSONDecodeError, ValueError):
-            logger.warning("LLM correlate_severity trả về JSON không hợp lệ")
-            return []
+        raw = self._generate(prompt, json_mode=True)
+        result = _parse_json(raw)
+        if isinstance(result, list):
+            return result
+        if isinstance(result, dict):
+            for v in result.values():
+                if isinstance(v, list):
+                    return v
+        logger.warning("LLM correlate_severity trả về JSON không hợp lệ")
+        return []
 
     def executive_summary(self, report_dict: dict) -> str:
         summary = report_dict.get("summary", {})

@@ -20,6 +20,15 @@ logger = logging.getLogger("webproof.zap")
 SQLI_RULES = [40018, 40019, 40020, 40021, 40022, 40024]
 XSS_RULES = [40012, 40014, 40016, 40017]
 
+# Regex URL mà Spider KHÔNG được ghé: logout huỷ session giữa crawl →
+# phần còn lại thành unauthenticated → mất URL. Loại để spider giữ session.
+SPIDER_EXCLUDE_REGEXES = [
+    r".*[/.]logout.*",
+    r".*[/.]logoff.*",
+    r".*[/.]signout.*",
+    r".*[/.]sign-out.*",
+]
+
 
 class ZapClient:
     """Wrapper quanh ZAP API (thư viện zaproxy/zapv2)."""
@@ -101,6 +110,13 @@ class ZapClient:
                 self._zap.context.include_in_context(context_name, pattern)
         else:
             self._zap.context.include_in_context(context_name, f".*{_escape_regex(target)}.*")
+
+        # Loại logout khỏi context để Spider không huỷ session giữa chừng
+        for regex in SPIDER_EXCLUDE_REGEXES:
+            try:
+                self._zap.context.exclude_from_context(context_name, regex)
+            except Exception as e:
+                logger.warning("Exclude '%s' khỏi context lỗi: %s", regex, e)
 
         if session.cookies:
             logger.info("Truyền %d cookie(s) vào ZAP context", len(session.cookies))
@@ -192,6 +208,14 @@ class ZapClient:
             except Exception:
                 pass
         logger.info("ZAP seed %d URLs xong", len(seed_urls))
+
+        # --- Loại logout khỏi Spider (giữ session suốt crawl) ---
+        for regex in SPIDER_EXCLUDE_REGEXES:
+            try:
+                self._zap.spider.exclude_from_scan(regex)
+            except Exception as e:
+                logger.warning("Spider exclude '%s' lỗi: %s", regex, e)
+        logger.info("Spider exclude: %d regex (logout/logoff/signout)", len(SPIDER_EXCLUDE_REGEXES))
 
         # --- Spider thường ---
         _progress("spider", "ZAP Traditional Spider bắt đầu...")

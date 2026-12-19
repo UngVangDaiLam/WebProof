@@ -207,7 +207,7 @@ def _poc(finding: Finding) -> dict[str, Any]:
     return {"method": finding.method, "url": finding.url, "headers": {}, "body": None}
 
 
-def finding_to_dict(finding: Finding, llm=None) -> dict[str, Any]:
+def finding_to_dict(finding: Finding, llm=None, progress_fn=None) -> dict[str, Any]:
     template = _template_for(finding)
     result: dict[str, Any] = {
         "vuln_type": finding.vuln_type,
@@ -231,22 +231,39 @@ def finding_to_dict(finding: Finding, llm=None) -> dict[str, Any]:
         {"cwe": template["cwe"], "wstg": template["wstg"]} if template else {}
     )
     if llm and finding.status == "verified":
+        _emit(progress_fn, f"LLM: viết impact cho {finding.vuln_type} @ {finding.url[:40]}")
         llm_impact = llm.describe_impact(result)
         if llm_impact:
             result["impact"] = llm_impact
+        _emit(progress_fn, f"LLM: viết remediation cho {finding.vuln_type}")
         llm_remed = llm.suggest_remediation(result)
         if llm_remed:
             result["remediation"] = llm_remed
     return result
 
 
-def result_to_dict(result: ScanResult, llm=None) -> dict[str, Any]:
+def _emit(progress_fn, detail: str) -> None:
+    if progress_fn:
+        try:
+            progress_fn("report", detail)
+        except Exception:
+            pass
+
+
+def result_to_dict(result: ScanResult, llm=None, progress_fn=None) -> dict[str, Any]:
     by_status: dict[str, int] = {}
     by_severity: dict[str, int] = {}
     by_type: dict[str, int] = {}
     findings = []
+    verified_total = sum(1 for f in result.findings if f.status == "verified")
+    verified_done = 0
+    if llm and verified_total:
+        _emit(progress_fn, f"LLM enrichment: {verified_total} finding(s) verified cần mô tả — bắt đầu")
     for finding in result.findings:
-        findings.append(finding_to_dict(finding, llm=llm))
+        if llm and finding.status == "verified":
+            verified_done += 1
+            _emit(progress_fn, f"LLM enrichment {verified_done}/{verified_total}: {finding.vuln_type}")
+        findings.append(finding_to_dict(finding, llm=llm, progress_fn=progress_fn))
         by_status[finding.status] = by_status.get(finding.status, 0) + 1
         severity = findings[-1]["cvss"]["severity"] if findings[-1]["cvss"] else "Unrated"
         by_severity[severity] = by_severity.get(severity, 0) + 1
@@ -281,32 +298,39 @@ def result_to_dict(result: ScanResult, llm=None) -> dict[str, Any]:
         "threat_analysis": {},
     }
     if llm:
+        _emit(progress_fn, "LLM: viết executive summary...")
         exec_summary = llm.executive_summary(report)
         if exec_summary:
             report["executive_summary"] = exec_summary
         if findings and hasattr(llm, "analyze_patterns"):
+            _emit(progress_fn, "LLM: phân tích pattern & root cause...")
             patterns = llm.analyze_patterns(findings)
             if patterns:
                 report["threat_analysis"]["patterns"] = patterns
         if findings and hasattr(llm, "suggest_exploit_chains"):
+            _emit(progress_fn, "LLM: dựng exploit chains...")
             chains = llm.suggest_exploit_chains(findings)
             if chains:
                 report["threat_analysis"]["exploit_chains"] = chains
         if findings and hasattr(llm, "correlate_severity"):
+            _emit(progress_fn, "LLM: hiệu chỉnh severity tương quan...")
             severity_adj = llm.correlate_severity(findings)
             if severity_adj:
                 report["threat_analysis"]["severity_adjustments"] = severity_adj
+        _emit(progress_fn, "LLM: hoàn tất viết báo cáo")
     return report
 
 
-def to_json(result: ScanResult, *, indent: int = 2, llm=None) -> str:
-    return json.dumps(result_to_dict(result, llm=llm), ensure_ascii=False, indent=indent)
+def to_json(result: ScanResult, *, indent: int = 2, llm=None, report: dict | None = None) -> str:
+    if report is None:
+        report = result_to_dict(result, llm=llm)
+    return json.dumps(report, ensure_ascii=False, indent=indent)
 
 
-def write_report(result: ScanResult, path: str | Path, llm=None) -> Path:
+def write_report(result: ScanResult, path: str | Path, llm=None, report: dict | None = None) -> Path:
     output = Path(path)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(to_json(result, llm=llm) + "\n", encoding="utf-8")
+    output.write_text(to_json(result, llm=llm, report=report) + "\n", encoding="utf-8")
     return output
 
 
@@ -367,9 +391,10 @@ def _scan_features_html(metadata: dict | None) -> str:
     return f'<table><tr><th>Feature</th><th>Status</th></tr>{rows}{extra}</table>{coverage}'
 
 
-def write_html_report(result: ScanResult, path: str | Path, llm=None) -> Path:
+def write_html_report(result: ScanResult, path: str | Path, llm=None, report: dict | None = None) -> Path:
     """Xuất báo cáo HTML tĩnh self-contained."""
-    report = result_to_dict(result, llm=llm)
+    if report is None:
+        report = result_to_dict(result, llm=llm)
     findings = report["findings"]
     summary = report["summary"]
 

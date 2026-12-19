@@ -52,15 +52,19 @@ class _CallbackHandler(BaseHTTPRequestHandler):
 class OOBListener:
     """OOB HTTP listener chạy trong background thread."""
 
-    def __init__(self, host: str = "0.0.0.0", port: int = 9999):
+    def __init__(self, host: str = "0.0.0.0", port: int = 9999,
+                 advertise_host: str | None = None):
         self.host = host
         self.port = port
+        # Địa chỉ target gọi callback về. Khác host bind khi chạy Docker:
+        # bind 0.0.0.0 nhưng target phải gọi tên service (vd "webproof").
+        self.advertise_host = advertise_host or ("127.0.0.1" if host == "0.0.0.0" else host)
         self._server: HTTPServer | None = None
         self._thread: threading.Thread | None = None
 
     @property
     def base_url(self) -> str:
-        return f"http://{self.host}:{self.port}"
+        return f"http://{self.advertise_host}:{self.port}"
 
     @property
     def received_tokens(self) -> set[str]:
