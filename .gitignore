@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Test artifacts
+.pytest-run-*/
+.pytest-tmp-*/
+.pytest_cache/
+htmlcov/
+.coverage
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Scan output (mỗi máy quét ra khác nhau)
+output/results*.json
+output/results*.html
+output/checkpoint.json
+output/screenshots/
+
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Claude Code local
+.claude/settings.local.json
+
+# OS
+Thumbs.db
+.DS_Store

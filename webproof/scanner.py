@@ -374,6 +374,11 @@ class Detector:
                 if signature in text and signature not in baseline:
                     return [self._finding(ip, "cmdi", "Command Injection", "os-command", probe,
                                            f"command output signature='{signature}' found in response")]
+            if probe.lower().startswith("echo wp_safe_"):
+                marker = probe.split()[-1].lower()
+                if marker in text and marker not in baseline:
+                    return [self._finding(ip, "cmdi", "Command Injection", "os-command", probe,
+                                           f"echo marker '{marker}' reflected — command executed")]
         return []
 
     _SSTI_EXPECT = {"49", "7777777"}

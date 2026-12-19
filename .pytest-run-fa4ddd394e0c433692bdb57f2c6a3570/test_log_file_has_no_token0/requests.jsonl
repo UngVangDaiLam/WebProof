@@ -1,1 +1,0 @@
-{"ts": "2026-12-17T06:51:08.385061+00:00", "event": "sent", "method": "GET", "url": "http://127.0.0.1:8080/vuln?id=1&user_token=REDACTED", "status": 200, "elapsed_ms": 0}
