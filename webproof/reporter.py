@@ -304,7 +304,7 @@ def result_to_dict(result: ScanResult, llm=None, progress_fn=None) -> dict[str, 
             report["executive_summary"] = exec_summary
         if findings and hasattr(llm, "analyze_patterns"):
             _emit(progress_fn, "LLM: phân tích pattern & root cause...")
-            patterns = llm.analyze_patterns(findings)
+            patterns = llm.analyze_patterns(findings, recon_summary=report.get("recon_summary"))
             if patterns:
                 report["threat_analysis"]["patterns"] = patterns
         if findings and hasattr(llm, "suggest_exploit_chains"):

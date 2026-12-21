@@ -137,6 +137,7 @@ class Detector:
         passive_only: bool = False,
         evasion_depth: int = 5,
         fuzzer_depth: int = 3,
+        recon_summary: dict | None = None,
     ):
         self.guard = guard
         self.enabled_checks = {str(check).lower() for check in enabled_checks}
@@ -149,6 +150,7 @@ class Detector:
         self._passive_only = passive_only
         self._evasion_depth = evasion_depth
         self._fuzzer_depth = fuzzer_depth
+        self._recon_summary = recon_summary or {}
         self._heuristic_cache: set[str] = set()
         self._security_headers_cache: set[str] = set()
         self._profiles: dict[str, ResponseProfile] = {}
@@ -333,6 +335,7 @@ class Detector:
                 "param": ip.param,
                 "evidence": "",
                 "existing_payloads": getattr(self, f"{check_id.replace('-','_')}_probes", [])[:5],
+                "technologies": self._recon_summary.get("technologies", {}),
             }
             payloads = suggest_payloads(self._llm, context)
             if not payloads:

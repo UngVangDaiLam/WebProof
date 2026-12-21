@@ -144,6 +144,14 @@ class OllamaLLM:
         url = context.get("url", "")
         evidence = context.get("evidence", "")
         existing = context.get("existing_payloads", [])[:5]
+        technologies = context.get("technologies", {})
+
+        tech_hint = ""
+        if technologies:
+            tech_parts = []
+            for category, names in technologies.items():
+                tech_parts.append(f"{category}: {', '.join(names)}")
+            tech_hint = f"\n- Detected technologies: {'; '.join(tech_parts)}"
 
         prompt = f"""Generate 10 non-destructive detection payloads for **{check_id}** vulnerability testing.
 
@@ -151,7 +159,7 @@ class OllamaLLM:
 - URL: {url}
 - Parameter: {param}
 - Evidence from initial scan: {evidence}
-- Existing payloads already tried (do NOT repeat): {json.dumps(existing)}
+- Existing payloads already tried (do NOT repeat): {json.dumps(existing)}{tech_hint}
 
 **Requirements:**
 - Read-only, non-destructive only — NO DROP, DELETE, UPDATE, rm, shutdown, reboot
@@ -236,7 +244,7 @@ Format: bullet points with `-` prefix. Include short code snippets in backticks 
 
         return self._generate(prompt)
 
-    def analyze_patterns(self, findings: list[dict]) -> dict:
+    def analyze_patterns(self, findings: list[dict], recon_summary: dict | None = None) -> dict:
         if not findings:
             return {}
         brief = []
@@ -249,14 +257,26 @@ Format: bullet points with `-` prefix. Include short code snippets in backticks 
                 "severity": (f.get("cvss") or {}).get("severity", ""),
             })
 
+        recon_ctx = ""
+        if recon_summary:
+            parts = []
+            if recon_summary.get("technologies"):
+                parts.append(f"Technologies: {json.dumps(recon_summary['technologies'])}")
+            if recon_summary.get("open_ports"):
+                parts.append(f"Open ports: {json.dumps(recon_summary['open_ports'][:10])}")
+            if recon_summary.get("tls") and recon_summary["tls"].get("issues"):
+                parts.append(f"TLS issues: {recon_summary['tls']['issues']}")
+            if parts:
+                recon_ctx = "\n\n**Reconnaissance context:**\n" + "\n".join(f"- {p}" for p in parts)
+
         prompt = f"""Analyze these {len(brief)} security findings for patterns and correlations.
 
 **Findings:**
-{json.dumps(brief, indent=2)}
+{json.dumps(brief, indent=2)}{recon_ctx}
 
 **Identify:**
 1. **Clustering**: Which endpoints/parameters share multiple vulnerability types?
-2. **Root causes**: What common coding mistakes explain groups of findings?
+2. **Root causes**: What common coding mistakes explain groups of findings? Consider the detected technology stack.
 3. **Attack surface hotspots**: Which parts of the application are most vulnerable?
 4. **Missing defenses**: What security layers are absent (input validation, output encoding, auth checks)?
 
@@ -366,6 +386,7 @@ Return a JSON object with a single key "adjustments" whose value is the array. O
         by_severity = summary.get("by_severity", {})
         by_type = summary.get("by_type", {})
         duration = report_dict.get("duration_sec", 0)
+        recon = report_dict.get("recon_summary", {})
 
         findings_brief = []
         for f in report_dict.get("findings", [])[:10]:
@@ -377,6 +398,32 @@ Return a JSON object with a single key "adjustments" whose value is the array. O
                 "status": f.get("status"),
             })
 
+        recon_section = ""
+        if recon:
+            parts = []
+            if recon.get("technologies"):
+                tech_items = []
+                for cat, names in recon["technologies"].items():
+                    tech_items.append(f"{cat}: {', '.join(names)}")
+                parts.append(f"Technologies: {'; '.join(tech_items)}")
+            if recon.get("open_ports"):
+                port_strs = [f"{p['port']}/{p['service']}" for p in recon["open_ports"][:10]]
+                parts.append(f"Open ports: {', '.join(port_strs)}")
+            tls = recon.get("tls")
+            if tls and tls.get("issues"):
+                parts.append(f"TLS issues: {', '.join(tls['issues'])}")
+            if recon.get("hsts") and recon["hsts"].get("issues"):
+                parts.append(f"HSTS issues: {', '.join(recon['hsts']['issues'])}")
+            if recon.get("cookies"):
+                insecure = [c["name"] for c in recon["cookies"] if not c.get("httponly") or not c.get("secure")]
+                if insecure:
+                    parts.append(f"Insecure cookies: {', '.join(insecure[:5])}")
+            perf = recon.get("performance")
+            if perf:
+                parts.append(f"Avg response: {perf.get('avg_response_ms', 0):.0f}ms")
+            if parts:
+                recon_section = "\n\n**Reconnaissance findings:**\n" + "\n".join(f"- {p}" for p in parts)
+
         prompt = f"""Write an executive summary for this penetration test report.
 
 **Scan results:**
@@ -386,12 +433,13 @@ Return a JSON object with a single key "adjustments" whose value is the array. O
 - Verified: {verified}
 - By severity: {json.dumps(by_severity)}
 - By type: {json.dumps(by_type)}
-- Top findings: {json.dumps(findings_brief)}
+- Top findings: {json.dumps(findings_brief)}{recon_section}
 
 **Write 2-3 paragraphs covering:**
 1. Overall security posture assessment (critical/high/medium risk level)
 2. Most significant findings and their potential impact
-3. Priority recommendations (what to fix first and why)
+3. Reconnaissance insights (exposed services, technology stack risks, TLS/HSTS issues)
+4. Priority recommendations (what to fix first and why)
 
 Write in professional tone suitable for a CTO or security manager. Be direct — state the risk level upfront."""
 

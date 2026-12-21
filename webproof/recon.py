@@ -9,12 +9,28 @@ import ssl
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
-from typing import Iterable
+from typing import TYPE_CHECKING, Iterable
 from urllib.parse import urljoin, urlparse
 
 import httpx
 
+if TYPE_CHECKING:
+    from webproof.http_client import ScopeGuard
+
 logger = logging.getLogger("webproof.recon")
+
+
+def _guarded_get(
+    url: str,
+    guard: ScopeGuard | None,
+    *,
+    timeout: float = 5.0,
+    follow_redirects: bool = False,
+) -> httpx.Response:
+    """GET qua ScopeGuard nếu có, fallback httpx.get nếu không."""
+    if guard is not None:
+        return guard.request("GET", url)
+    return httpx.get(url, timeout=timeout, follow_redirects=follow_redirects, verify=False)
 
 TAKEOVER_FINGERPRINTS = {
     "github.io": "There isn't a GitHub Pages site here",
@@ -31,15 +47,19 @@ TAKEOVER_FINGERPRINTS = {
 }
 
 
-def check_subdomain_takeover(cname_targets: list[str]) -> list[dict]:
+def check_subdomain_takeover(cname_targets: list[str], guard: ScopeGuard | None = None) -> list[dict]:
     """Check known CNAME fingerprints using read-only HTTP requests."""
     results = []
     for target in cname_targets:
         fingerprint = next((value for service, value in TAKEOVER_FINGERPRINTS.items() if service in target), None)
         if not fingerprint:
             continue
+        url = f"http://{target}"
+        if guard is not None and not guard.is_in_scope(url):
+            logger.debug("Subdomain takeover check skipped (out of scope): %s", target)
+            continue
         try:
-            response = httpx.get(f"http://{target}", timeout=5, follow_redirects=True)
+            response = _guarded_get(url, guard, timeout=5, follow_redirects=True)
             if fingerprint.lower() in response.text.lower():
                 results.append({"cname": target, "service": next(service for service in TAKEOVER_FINGERPRINTS if service in target), "fingerprint": fingerprint, "status": "vulnerable"})
         except Exception:
@@ -298,6 +318,7 @@ def measure_performance(
     url: str,
     sample_count: int = 5,
     timeout: float = 10.0,
+    guard: ScopeGuard | None = None,
 ) -> PerformanceMetrics:
     """Đo hiệu năng trang web — kế thừa Eq. 4 (T_response) và Eq. 5 (S_relative).
 
@@ -311,7 +332,7 @@ def measure_performance(
     for _ in range(sample_count):
         try:
             t0 = _time.perf_counter()
-            resp = httpx.get(url, timeout=timeout, follow_redirects=True, verify=False)
+            resp = _guarded_get(url, guard, timeout=timeout, follow_redirects=True)
             elapsed_ms = (_time.perf_counter() - t0) * 1000
             metrics.times.append(elapsed_ms)
             metrics.data_size_bytes += len(resp.content)
@@ -404,12 +425,12 @@ def _guess_service(port: int) -> str:
     return "unknown"
 
 
-def detect_http(host: str, port: int, timeout: float = 5.0) -> WebService | None:
+def detect_http(host: str, port: int, timeout: float = 5.0, guard: ScopeGuard | None = None) -> WebService | None:
     schemes = ["https", "http"] if port in (443, 8443, 4443, 6443, 9443, 10443) else ["http", "https"]
     for scheme in schemes:
         url = f"{scheme}://{host}:{port}/" if port not in (80, 443) else f"{scheme}://{host}/"
         try:
-            resp = httpx.get(url, timeout=timeout, follow_redirects=True, verify=False)
+            resp = _guarded_get(url, guard, timeout=timeout, follow_redirects=True)
             if resp.status_code < 600:
                 headers = dict(resp.headers)
                 title = ""
@@ -627,16 +648,17 @@ def discover_paths(
     timeout: float = 5.0,
     max_workers: int = 10,
     delay: float = 0.05,
+    guard: ScopeGuard | None = None,
 ) -> list[PathResult]:
     results: list[PathResult] = []
 
     def _probe(path: str) -> PathResult | None:
         import time as _t
-        if delay > 0:
+        if delay > 0 and guard is None:
             _t.sleep(delay)
         url = urljoin(base_url, path)
         try:
-            resp = httpx.get(url, timeout=timeout, follow_redirects=False, verify=False)
+            resp = _guarded_get(url, guard, timeout=timeout)
             if resp.status_code in (200, 201, 301, 302, 307, 308, 401, 403):
                 redirect = ""
                 if resp.status_code in (301, 302, 307, 308):
@@ -671,6 +693,7 @@ def discover_paths_deep(
     max_depth: int = 2,
     max_total: int = 500,
     delay: float = 0.05,
+    guard: ScopeGuard | None = None,
 ) -> list[PathResult]:
     """Deep path analysis — kế thừa đề xuất bài báo (Section 5).
 
@@ -689,11 +712,11 @@ def discover_paths_deep(
             return None, []
         visited.add(path)
         import time as _t
-        if delay > 0:
+        if delay > 0 and guard is None:
             _t.sleep(delay)
         url = urljoin(base_url, path)
         try:
-            resp = httpx.get(url, timeout=timeout, follow_redirects=False, verify=False)
+            resp = _guarded_get(url, guard, timeout=timeout)
         except Exception:
             return None, []
         if resp.status_code not in (200, 201, 301, 302, 307, 308, 401, 403):
@@ -744,10 +767,10 @@ def discover_paths_deep(
 
 # --- robots.txt / sitemap.xml parser --------------------------------------
 
-def parse_robots(base_url: str, timeout: float = 5.0) -> list[str]:
+def parse_robots(base_url: str, timeout: float = 5.0, guard: ScopeGuard | None = None) -> list[str]:
     url = urljoin(base_url, "/robots.txt")
     try:
-        resp = httpx.get(url, timeout=timeout, verify=False)
+        resp = _guarded_get(url, guard, timeout=timeout)
         if resp.status_code != 200:
             return []
         paths: list[str] = []
@@ -764,10 +787,10 @@ def parse_robots(base_url: str, timeout: float = 5.0) -> list[str]:
         return []
 
 
-def parse_sitemap(base_url: str, timeout: float = 5.0) -> list[str]:
+def parse_sitemap(base_url: str, timeout: float = 5.0, guard: ScopeGuard | None = None) -> list[str]:
     url = urljoin(base_url, "/sitemap.xml")
     try:
-        resp = httpx.get(url, timeout=timeout, verify=False)
+        resp = _guarded_get(url, guard, timeout=timeout)
         if resp.status_code != 200:
             return []
         urls: list[str] = []
@@ -792,6 +815,7 @@ def recon(
     max_port_workers: int = 30,
     max_path_workers: int = 10,
     deep: bool = False,
+    guard: ScopeGuard | None = None,
 ) -> ReconResult:
     """Recon sâu: từ URL hoặc domain → thông tin đầy đủ về target."""
 
@@ -819,7 +843,7 @@ def recon(
     # 3. Web service detection + fingerprint
     web_ports_open = [p for p in open_ports if p in WEB_PORTS]
     if base_url:
-        ws = detect_http(host, urlparse(target).port or (443 if "https" in target else 80), timeout)
+        ws = detect_http(host, urlparse(target).port or (443 if "https" in target else 80), timeout, guard=guard)
         if ws:
             ws.url = base_url + "/"
             result.web_services.append(ws)
@@ -827,7 +851,7 @@ def recon(
     for port in web_ports_open:
         already = any(str(port) in w.url for w in result.web_services)
         if not already:
-            ws = detect_http(host, port, timeout)
+            ws = detect_http(host, port, timeout, guard=guard)
             if ws:
                 result.web_services.append(ws)
                 result.urls.append(ws.url)
@@ -845,7 +869,7 @@ def recon(
         primary = result.web_services[0]
         body = ""
         try:
-            resp = httpx.get(primary.url, timeout=timeout, verify=False)
+            resp = _guarded_get(primary.url, guard, timeout=timeout)
             body = resp.text[:50_000]
             all_headers = dict(resp.headers)
             result.cookies = analyze_cookies(all_headers)
@@ -856,23 +880,23 @@ def recon(
     # 6. robots.txt + sitemap.xml
     scan_base = base_url or (result.urls[0] if result.urls else "")
     if scan_base:
-        result.robots_paths = parse_robots(scan_base, timeout)
-        result.sitemap_urls = parse_sitemap(scan_base, timeout)
+        result.robots_paths = parse_robots(scan_base, timeout, guard=guard)
+        result.sitemap_urls = parse_sitemap(scan_base, timeout, guard=guard)
 
     # 7. Path discovery (concurrent) — deep mode dùng wordlist lớn + link extraction
     if scan_base:
         if deep:
             result.discovered_paths = discover_paths_deep(
-                scan_base, timeout=timeout, max_workers=max_path_workers,
+                scan_base, timeout=timeout, max_workers=max_path_workers, guard=guard,
             )
         else:
             result.discovered_paths = discover_paths(
-                scan_base, COMMON_PATHS, timeout, max_workers=max_path_workers
+                scan_base, COMMON_PATHS, timeout, max_workers=max_path_workers, guard=guard,
             )
 
     # 8. Performance measurement (Eq. 4, 5)
     if scan_base:
-        result.performance = measure_performance(scan_base, sample_count=3, timeout=timeout)
+        result.performance = measure_performance(scan_base, sample_count=3, timeout=timeout, guard=guard)
 
     # 9. HSTS check (encrypted channel validation)
     if result.web_services:

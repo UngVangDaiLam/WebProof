@@ -71,6 +71,100 @@ def _timestamp() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _build_recon_seeds(target: str, recon_result) -> list[str]:
+    """Xây danh sách seed URL từ Recon để feed cho ZAP Spider."""
+    base = target.rstrip("/")
+    seeds: list[str] = []
+    seen: set[str] = set()
+
+    for path_result in recon_result.discovered_paths:
+        if path_result.status in (200, 301, 302, 307, 308, 401, 403):
+            url = base + path_result.path
+            if url not in seen:
+                seen.add(url)
+                seeds.append(url)
+
+    for sitemap_url in recon_result.sitemap_urls:
+        if sitemap_url not in seen:
+            seen.add(sitemap_url)
+            seeds.append(sitemap_url)
+
+    for robots_path in recon_result.robots_paths:
+        if robots_path.startswith("/"):
+            url = base + robots_path
+            if url not in seen:
+                seen.add(url)
+                seeds.append(url)
+
+    return seeds
+
+
+_SENSITIVE_PORTS = {
+    3306: "MySQL", 5432: "PostgreSQL", 1433: "MSSQL", 1521: "Oracle",
+    6379: "Redis", 27017: "MongoDB", 11211: "Memcached", 9200: "Elasticsearch",
+    5900: "VNC", 22: "SSH", 23: "Telnet", 445: "SMB", 135: "MSRPC",
+}
+
+
+def _findings_from_recon(recon_summary: dict, target: str) -> list[Finding]:
+    """Tạo Finding trực tiếp từ dữ liệu Recon (TLS, ports, cookies, HSTS)."""
+    findings: list[Finding] = []
+    now = _timestamp()
+
+    tls = recon_summary.get("tls")
+    if tls and tls.get("issues"):
+        for issue in tls["issues"]:
+            findings.append(Finding(
+                url=target, vuln_type="tls-misconfiguration",
+                subtype=issue.split(":")[0], check_id="tls-misconfiguration",
+                method="GET", param="", payload="", evidence=issue,
+                status="observed", severity="medium", source="recon",
+                detected_at=now,
+            ))
+
+    for port_info in recon_summary.get("open_ports", []):
+        port = port_info["port"]
+        service = port_info.get("service", "")
+        if port in _SENSITIVE_PORTS:
+            findings.append(Finding(
+                url=target, vuln_type="exposed-service",
+                subtype=_SENSITIVE_PORTS[port].lower(), check_id="exposed-service",
+                method="TCP", param="", payload="",
+                evidence=f"Port {port} ({_SENSITIVE_PORTS[port]}/{service}) exposed to network",
+                status="observed", severity="medium", source="recon",
+                detected_at=now,
+            ))
+
+    hsts = recon_summary.get("hsts")
+    if hsts and hsts.get("issues"):
+        for issue in hsts["issues"]:
+            findings.append(Finding(
+                url=target, vuln_type="security-headers",
+                subtype="hsts", check_id="hsts-misconfiguration",
+                method="GET", param="", payload="", evidence=issue,
+                status="observed", severity="low", source="recon",
+                detected_at=now,
+            ))
+
+    for cookie in recon_summary.get("cookies", []):
+        issues = []
+        if not cookie.get("secure"):
+            issues.append("missing Secure flag")
+        if not cookie.get("httponly"):
+            issues.append("missing HttpOnly flag")
+        if issues:
+            findings.append(Finding(
+                url=target, vuln_type="insecure-cookie",
+                subtype="cookie-flags", check_id="insecure-cookie",
+                method="GET", param=cookie["name"], payload="",
+                evidence=f"Cookie '{cookie['name']}': {', '.join(issues)}",
+                status="observed", severity="low", source="recon",
+                detected_at=now,
+            ))
+
+    return findings
+
+
 class Engine:
     def __init__(
         self,
@@ -110,51 +204,53 @@ class Engine:
         )
         oob = None
         recon_summary: dict = {}
+        recon_seed_urls: list[str] = []
         try:
-            if self.zap_client is None:
-                try:
-                    self._progress("recon", "Trinh sát mục tiêu...")
-                    recon_result = run_recon(
-                        self.cfg.target, timeout=5.0, deep=mf["deep_recon"],
-                    )
-                    logger.info("Recon: %d IPs, %d open ports, %d web services",
-                                len(recon_result.ip_addresses), len(recon_result.ports),
-                                len(recon_result.web_services))
-                    self._progress("recon_done",
-                        f"Recon xong: {len(recon_result.ip_addresses)} IP, "
-                        f"{len(recon_result.ports)} port, "
-                        f"{len(recon_result.technologies)} công nghệ")
-                    recon_summary = {
-                        "ip_addresses": recon_result.ip_addresses,
-                        "open_ports": [
-                            {"port": p.port, "service": p.service}
-                            for p in recon_result.ports
-                        ],
-                        "web_services": [
-                            {"url": w.url, "server": w.server, "title": w.title}
-                            for w in recon_result.web_services
-                        ],
-                        "technologies": recon_result.technologies,
-                        "tls": {
-                            "subject": recon_result.tls.subject,
-                            "issuer": recon_result.tls.issuer,
-                            "protocol": recon_result.tls.protocol,
-                            "days_remaining": recon_result.tls.days_remaining,
-                            "issues": recon_result.tls.issues,
-                        } if recon_result.tls else None,
-                        "discovered_paths": len(recon_result.discovered_paths),
-                        "robots_paths": len(recon_result.robots_paths),
-                        "sitemap_urls": len(recon_result.sitemap_urls),
-                        "cookies": [
-                            {"name": c.name, "secure": c.secure, "httponly": c.httponly}
-                            for c in recon_result.cookies
-                        ],
-                        "performance": recon_result.performance.to_dict() if recon_result.performance else None,
-                        "hsts": recon_result.hsts,
-                    }
-                except Exception as exc:
-                    logger.warning("Recon failed; continuing with crawl: %s", exc)
-                    self._progress("recon_done", "Recon bỏ qua (lỗi kết nối)")
+            try:
+                self._progress("recon", "Trinh sát mục tiêu...")
+                recon_result = run_recon(
+                    self.cfg.target, timeout=5.0, deep=mf["deep_recon"],
+                    guard=guard,
+                )
+                logger.info("Recon: %d IPs, %d open ports, %d web services",
+                            len(recon_result.ip_addresses), len(recon_result.ports),
+                            len(recon_result.web_services))
+                self._progress("recon_done",
+                    f"Recon xong: {len(recon_result.ip_addresses)} IP, "
+                    f"{len(recon_result.ports)} port, "
+                    f"{len(recon_result.technologies)} công nghệ")
+                recon_summary = {
+                    "ip_addresses": recon_result.ip_addresses,
+                    "open_ports": [
+                        {"port": p.port, "service": p.service}
+                        for p in recon_result.ports
+                    ],
+                    "web_services": [
+                        {"url": w.url, "server": w.server, "title": w.title}
+                        for w in recon_result.web_services
+                    ],
+                    "technologies": recon_result.technologies,
+                    "tls": {
+                        "subject": recon_result.tls.subject,
+                        "issuer": recon_result.tls.issuer,
+                        "protocol": recon_result.tls.protocol,
+                        "days_remaining": recon_result.tls.days_remaining,
+                        "issues": recon_result.tls.issues,
+                    } if recon_result.tls else None,
+                    "discovered_paths": len(recon_result.discovered_paths),
+                    "robots_paths": len(recon_result.robots_paths),
+                    "sitemap_urls": len(recon_result.sitemap_urls),
+                    "cookies": [
+                        {"name": c.name, "secure": c.secure, "httponly": c.httponly}
+                        for c in recon_result.cookies
+                    ],
+                    "performance": recon_result.performance.to_dict() if recon_result.performance else None,
+                    "hsts": recon_result.hsts,
+                }
+                recon_seed_urls = _build_recon_seeds(self.cfg.target, recon_result)
+            except Exception as exc:
+                logger.warning("Recon failed; continuing with crawl: %s", exc)
+                self._progress("recon_done", "Recon bỏ qua (lỗi kết nối)")
             self._progress("auth", "Xác thực...")
             session = self._login(guard)
             self._progress("auth_done",
@@ -171,7 +267,8 @@ class Engine:
                                   auth_config=self.cfg.auth)
 
             self._progress("spider", "ZAP Spider đang quét...")
-            points = zap.crawl(self.cfg.target, session, progress_fn=self._progress)
+            points = zap.crawl(self.cfg.target, session, progress_fn=self._progress,
+                               recon_seed_urls=recon_seed_urls)
             self._progress("spider_done", f"Spider xong: {len(points)} injection points")
             # Re-login sau Spider vì ZAP có thể đã invalidate session
             if self.cfg.auth is not None:
@@ -199,7 +296,10 @@ class Engine:
                     else:
                         self._progress("auth_done", "Re-login: 0 cookies, giữ session cũ")
                 except Exception as e:
-                    logger.warning("Re-login thất bại: %s", e)
+                    logger.error("Re-login thất bại sau Spider: %s", e)
+                    self._progress("auth_error",
+                        f"⚠ Re-login thất bại: {e} — session có thể đã hết hạn, "
+                        "kết quả detect có thể thiếu. Kiểm tra cấu hình auth.")
 
             # Lọc bỏ injection point khớp exclude_url_patterns (endpoint chậm/nguy hiểm)
             patterns = [p.lower() for p in (self.cfg.exclude_url_patterns or [])]
@@ -232,6 +332,7 @@ class Engine:
                 use_evasion=mf["evasion"], use_fuzzer=mf["fuzzer"],
                 llm=llm_for_detector, passive_only=mf["passive_only"],
                 evasion_depth=mf["evasion_depth"], fuzzer_depth=mf["fuzzer_depth"],
+                recon_summary=recon_summary,
             )
             if mf["oob"]:
                 try:
@@ -302,6 +403,14 @@ class Engine:
                     self._progress("finding_new",
                         f"ZAP alert: {f.vuln_type}", finding=f)
                 findings.extend(surface)
+
+            if recon_summary:
+                recon_findings = _findings_from_recon(recon_summary, self.cfg.target)
+                for f in recon_findings:
+                    self._progress("finding_new",
+                        f"Recon: {f.vuln_type} — {f.evidence[:60]}", finding=f)
+                findings.extend(recon_findings)
+                logger.info("Recon findings: %d (TLS, ports, cookies, HSTS)", len(recon_findings))
 
             self._progress("report", "Tạo báo cáo...")
             finished_at = _timestamp()

@@ -81,7 +81,7 @@ class FakeLLMWithThreatAnalysis:
     def executive_summary(self, report):
         return ""
 
-    def analyze_patterns(self, findings):
+    def analyze_patterns(self, findings, recon_summary=None):
         return {"clusters": ["sqli_cluster"], "hotspots": ["/item"]}
 
     def suggest_exploit_chains(self, findings):

@@ -255,6 +255,7 @@ class ZapClient:
         poll_interval: int = 5,
         context_name: str = "webproof",
         progress_fn: Callable | None = None,
+        recon_seed_urls: list[str] | None = None,
     ) -> list[InjectionPoint]:
         """
         Chạy ZAP Spider + Client Spider, trả danh sách InjectionPoint.
@@ -265,19 +266,18 @@ class ZapClient:
             from webproof.http_client import OutOfScopeError
             raise OutOfScopeError(target)
 
-        # --- Seed site tree: truy cập target + các path DVWA phổ biến ---
-        # TODO: sau này bỏ DVWA-specific paths, dùng config hoặc Spider thuần
+        # --- Seed site tree: target + Recon paths (nếu có) ---
         seed_urls = [target]
-        for suffix in [
-            "/", "/index.php", "/vulnerabilities/", "/setup.php",
-            "/vulnerabilities/sqli/", "/vulnerabilities/xss_r/",
-            "/vulnerabilities/xss_s/", "/vulnerabilities/exec/",
-            "/vulnerabilities/fi/", "/vulnerabilities/brute/",
-            "/vulnerabilities/sqli_blind/",
-        ]:
-            candidate = target.rstrip("/") + suffix
-            if candidate not in seed_urls:
-                seed_urls.append(candidate)
+        base = target.rstrip("/")
+        if recon_seed_urls:
+            for url in recon_seed_urls:
+                if url not in seed_urls:
+                    seed_urls.append(url)
+            logger.info("Recon cung cấp %d seed URLs cho Spider", len(recon_seed_urls))
+        # Fallback: thêm root path nếu chưa có
+        root = base + "/"
+        if root not in seed_urls:
+            seed_urls.append(root)
         for seed in seed_urls:
             try:
                 self._zap.core.access_url(url=seed, followredirects="true")

@@ -30,7 +30,7 @@ class FakeZap:
         self.context = target
         self.auth_config = auth_config
 
-    def crawl(self, target, session, max_pages=None, progress_fn=None):
+    def crawl(self, target, session, max_pages=None, progress_fn=None, recon_seed_urls=None):
         return [InjectionPoint(target + "/search", "GET", "q", {"q": "x"}, "zap-spider")]
 
     def surface_alerts(self, target):
@@ -75,7 +75,8 @@ def test_engine_connects_pipeline_and_returns_scan_result():
         consent_fn=lambda cfg: True,
     ).run()
     assert result.injection_points == 1
-    assert result.findings[0].status == "unconfirmed"
+    detector_findings = [f for f in result.findings if f.source != "recon"]
+    assert detector_findings[0].status == "unconfirmed"
     guard.close()
 
 
@@ -89,7 +90,8 @@ def test_engine_exclude_url_patterns_filters_points():
         consent_fn=lambda cfg: True,
     ).run()
     assert result.injection_points == 0
-    assert result.findings == []
+    detector_findings = [f for f in result.findings if f.source != "recon"]
+    assert detector_findings == []
     guard.close()
 
 

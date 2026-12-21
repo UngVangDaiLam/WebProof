@@ -1,6 +1,6 @@
 # WebProof — Tài liệu Hệ thống Chi tiết
 
-> **Phiên bản:** 1.0 — Cập nhật 18/12/2026
+> **Phiên bản:** 1.2 — Cập nhật 21/12/2026
 > **Tác giả hệ thống:** Hồ Đắc Hiệp
 > **Stack:** Python 3.12 · httpx (HTTP/2) · OWASP ZAP · Selenium · Ollama LLM · Flask Dashboard · Docker
 
@@ -10,7 +10,7 @@
 
 1. [Tổng quan dự án](#1-tổng-quan-dự-án)
 2. [Kiến trúc hệ thống](#2-kiến-trúc-hệ-thống)
-3. [Pipeline quét chi tiết](#3-pipeline-quét-chi-tiết)
+3. [Pipeline quét chi tiết](#3-pipeline-quét-chi-tiết)GuardDogGuardDogGuardDogGuardDog
 4. [Cấu trúc thư mục](#4-cấu-trúc-thư-mục)
 5. [Data Model](#5-data-model)
 6. [Config & Khởi chạy](#6-config--khởi-chạy)
@@ -19,7 +19,7 @@
 9. [Module 3: Recon — Trinh sát](#9-module-3-recon)
 10. [Module 4: Crawler (ZAP)](#10-module-4-crawler-zap)
 11. [Module 5: Detector — 22 bộ dò](#11-module-5-detector)
-12. [Module 6: Verifier — 22 oracle xác minh](#12-module-6-verifier)
+12. [Module 6: Verifier — 19 oracle xác minh](#12-module-6-verifier)
 13. [Module 7: Payload System](#13-module-7-payload-system)
 14. [Module 8: OOB Listener](#14-module-8-oob-listener)
 15. [Module 9: LLM Interface](#15-module-9-llm-interface)
@@ -43,11 +43,11 @@
 | Đặc điểm | WebProof | Scanner thông thường |
 |-----------|----------|---------------------|
 | **Phương pháp** | Detector → Verifier (2 bước) | Quét 1 bước, dựa vào signature |
-| **Kết quả** | 5 trạng thái: verified / suspected / observed / unconfirmed / refuted | Chỉ có "found" hoặc không |
-| **False Positive** | Lọc bằng oracle, ghi lại bằng chứng refuted | Thường bỏ qua hoặc dồn tất cả |
-| **Payload** | 2.390 payload từ file, lọc qua Safety Filter | Hardcoded, không kiểm soát |
+| **Kết quả** | 5 trạng thái khai báo: verified / suspected / observed / unconfirmed / refuted (refuted chưa được sử dụng trong code hiện tại) | Chỉ có "found" hoặc không |
+| **False Positive** | Lọc bằng oracle xác minh | Thường bỏ qua hoặc dồn tất cả |
+| **Payload** | 2.390 payload từ file, lọc qua Safety Filter → 2.325 sau lọc | Hardcoded, không kiểm soát |
 | **LLM** | AI viết báo cáo, đề xuất payload (không quyết định vuln) | Không có |
-| **Scope** | Cứng — ScopeGuard chặn 100% request ngoài scope | Thường là soft warning |
+| **Scope** | ScopeGuard chặn request ngoài scope — tất cả module (Detector, Verifier, Auth, Recon) đều đi qua | Thường là soft warning |
 
 ### Mục tiêu
 
@@ -74,12 +74,12 @@ Quét → Phát hiện → Xác minh → Chấm điểm (CVSS 3.1) → Báo cáo
 │       │              │ InjectionPoint[]                             │
 │       │              ▼                                              │
 │       │    ┌──────────────────┐    ┌──────────────────┐            │
-│       │    │   22 Detectors   │───→│   22 Verifiers   │            │
+│       │    │   22 Detectors   │───→│   19 Verifiers   │            │
 │       │    │   (suspected)    │    │   (oracle-based)  │            │
 │       │    └────────┬─────────┘    └────────┬─────────┘            │
 │       │             │                        │                      │
 │       │     ┌───────┴────────────────────────┘                     │
-│       │     │ Finding[] (verified/suspected/observed/refuted)       │
+│       │     │ Finding[] (verified/suspected/observed/unconfirmed)    │
 │       │     ▼                                                       │
 │  ┌────┴─────────────────────────────────────────────┐              │
 │  │                    Engine                         │              │
@@ -95,7 +95,7 @@ Quét → Phát hiện → Xác minh → Chấm điểm (CVSS 3.1) → Báo cáo
 │  └──────────────┘ └──────────┘ └───────────────┘                  │
 │                                                                     │
 │  ════════════════════════════════════════════════════════════════   │
-│  ║  SCOPE GUARD — Mọi HTTP request đều đi qua đây, không ngoại lệ ║
+│  ║  SCOPE GUARD — MỌI HTTP request đều đi qua đây                  ║
 │  ║  Rate limit · Redirect check · Emergency stop · Request log     ║
 │  ════════════════════════════════════════════════════════════════   │
 │                                                                     │
@@ -124,17 +124,22 @@ ConfigLoader ──→ ScanConfig (data model)
 Engine.run()
     │
     ├─→ confirm_scan()     ← Bắt buộc: người dùng gõ "yes"
+    ├─→ recon()            ← DNS, port scan, tech fingerprint (luôn chạy)
+    │     ├─→ seed URLs → zap.crawl()
+    │     ├─→ technologies → detector (LLM suggest_payloads)
+    │     ├─→ TLS/ports/cookies/HSTS → Finding trực tiếp
+    │     └─→ toàn bộ → LLM report context
     ├─→ login()            ← Nếu có auth config
-    ├─→ recon()            ← DNS, port scan, tech fingerprint
-    ├─→ zap.crawl()        ← Spider + Client Spider → InjectionPoint[]
+    ├─→ zap.crawl()        ← Spider + Recon seed URLs → InjectionPoint[]
     │
     ├─→ for each InjectionPoint:
     │       │
     │       ├─→ detector.find_candidates(point)  → Finding[status=suspected]
     │       │
-    │       └─→ verifier.verify(finding, point)  → verified | unconfirmed | refuted
+    │       └─→ verifier.verify(finding, point)  → verified | unconfirmed
     │
     ├─→ zap.surface_alerts()   ← Alert bề mặt từ ZAP
+    ├─→ _findings_from_recon() ← Finding từ Recon (TLS, ports, cookies)
     │
     └─→ ScanResult
             │
@@ -174,20 +179,26 @@ Engine.run()
 - robots.txt + sitemap.xml parser
 
 ### Bước 5: Crawler — ZAP Spider (`zap_client.py`)
-- ZAP Traditional Spider (crawl HTML links)
-- ZAP Client Spider (cần Selenium — crawl SPA)
+- ZAP Browser-based Authentication (lái browser thật đăng nhập)
+- Cookie-based Session Management + Forced User mode
+- ZAP Traditional Spider (crawl HTML links, chạy trong context đã xác thực)
 - Trích xuất `InjectionPoint[]` từ ZAP site tree
 - Mỗi InjectionPoint = (url, method, param, params, source)
+
+### Bước 5b: Lọc URL (`engine.py`)
+- `exclude_url_patterns`: loại bỏ InjectionPoint match regex (vd: login, logout, setup)
+- Tránh quét trang làm mất session hoặc trang không phải mục tiêu
 
 ### Bước 6: Detector — 22 bộ dò (`scanner.py`)
 - Với mỗi InjectionPoint, chạy từng detector được bật
 - Gửi probe → so sánh với baseline → tạo Finding(status="suspected")
 - **Detector KHÔNG kết luận** — chỉ tạo ứng viên
 
-### Bước 7: Verifier — 22 oracle (`verifier.py`)
+### Bước 7: Verifier — 19 oracle (`verifier.py`)
 - Nhận Finding suspected → chạy oracle tương ứng
+- **19/22 check** có oracle xác minh; 3 check (csrf, session-fixation, security-headers) chỉ có detector, không qua verifier
 - Mỗi oracle dùng kỹ thuật riêng để xác minh
-- Trả về: `verified` | `unconfirmed` | `refuted`
+- Trả về: `verified` | `unconfirmed` (code hiện tại chưa trả về `refuted`)
 - Ghi lại bằng chứng xác minh vào `finding.verification`
 
 ### Bước 8: Chấm điểm & Báo cáo (`reporter.py`)
@@ -211,7 +222,7 @@ WebProof/
 │   ├── recon.py                 # Reconnaissance module
 │   ├── zap_client.py            # OWASP ZAP integration
 │   ├── scanner.py               # 22 Detectors
-│   ├── verifier.py              # 22 Verification oracles
+│   ├── verifier.py              # 19 Verification oracles (3 check chỉ có detector)
 │   ├── scan_helpers.py          # Shared: body(), request_kwargs()
 │   ├── payloads.py              # Payload loader + Safety Filter
 │   ├── oob_listener.py          # Out-of-Band callback server
@@ -253,7 +264,7 @@ WebProof/
 │   │   └── about.html           # Kiến trúc + capabilities
 │   └── static/css/style.css     # Dark theme, responsive
 │
-├── tests/                       # 214 test cases
+├── tests/                       # 336 test cases
 │   ├── test_module1.py          # Config, scope guard, payloads
 │   ├── test_scope_guard.py      # ScopeGuard edge cases
 │   ├── test_auth.py             # Authentication
@@ -336,7 +347,8 @@ WebProof/
 │  payload: str      evidence: str               │
 │  source: str       detected_at: str            │
 │  status: suspected|verified|observed|           │
-│          unconfirmed|refuted                    │
+│          unconfirmed  (refuted: khai báo nhưng  │
+│          chưa được sử dụng trong code hiện tại) │
 │  severity: str (from CVSS)                     │
 │  verification: dict? (oracle evidence)         │
 └───────────────────────┬───────────────────────┘
@@ -365,11 +377,12 @@ WebProof/
                          │
               ┌──────────┼──────────┐
               ▼          ▼          ▼
-        ┌──────────┐ ┌───────────┐ ┌──────────┐
-        │ verified │ │unconfirmed│ │ refuted  │
-        │ (oracle  │ │ (oracle   │ │ (oracle  │
-        │  passed) │ │  unclear) │ │  denied) │
-        └──────────┘ └───────────┘ └──────────┘
+        ┌──────────┐ ┌───────────┐
+        │ verified │ │unconfirmed│
+        │ (oracle  │ │ (oracle   │
+        │  passed) │ │  unclear) │
+        └──────────┘ └───────────┘
+        (refuted: khai báo trong model nhưng verifier chưa trả về)
 
         ┌──────────┐
         │ observed │   ← Detector trực tiếp (security-headers, websocket)
@@ -436,12 +449,12 @@ python -m flask --app dashboard.app run --port 5001
 
 **File:** `webproof/http_client.py` — **ScopeGuard class**
 
-Đây là **module quan trọng nhất** của hệ thống. Mọi HTTP request gửi ra ngoài đều phải đi qua ScopeGuard. Không có cách bypass.
+Đây là **module quan trọng nhất** của hệ thống. **Tất cả** module gửi HTTP request (Detector, Verifier, Auth, Recon) đều đi qua ScopeGuard.
 
 ### Sơ đồ hoạt động
 
 ```
-Bất kỳ module nào (Detector, Verifier, Auth, Recon)
+Detector, Verifier, Auth, Recon
          │
          │  guard.request("GET", url, ...)
          ▼
@@ -531,6 +544,14 @@ Session được dùng chung cho: Crawler, Detector, Verifier — đảm bảo q
 
 **File:** `webproof/recon.py`
 
+Recon **luôn chạy đầu tiên** trong pipeline, bất kể có ZAP hay không. HTTP request đi qua hàm `_guarded_get()` → `guard.request()` với kiểm tra scope, rate limit và audit log. Các thao tác socket thuần (DNS resolve, port scan, TLS handshake) không qua ScopeGuard vì chúng không phải HTTP request.
+
+Kết quả Recon được tận dụng bởi toàn bộ pipeline:
+- **ZAP Spider**: `discovered_paths` + `sitemap_urls` + `robots_paths` → seed URL, giúp spider tìm thêm trang
+- **Detector**: `technologies` truyền vào LLM `suggest_payloads` → payload thông minh hơn theo stack (PHP/MySQL, Java/Oracle...)
+- **LLM Report**: `executive_summary` và `analyze_patterns` nhận Recon context (technologies, TLS, ports, cookies, HSTS, performance)
+- **Finding trực tiếp**: TLS issues, exposed sensitive ports, insecure cookies, HSTS missing → tạo Finding `source="recon"` không cần Detector/Verifier
+
 ### 7 bước trinh sát
 
 ```
@@ -565,8 +586,10 @@ ZapClient.crawl(target, session)
     │
     ├─→ setup_context()
     │     ├─→ Tạo ZAP context với scope regex chặt
-    │     ├─→ Nạp session cookies (HTTP Sessions API)
-    │     └─→ Nạp auth headers (Replacer API)
+    │     ├─→ Browser-based Authentication (lái browser thật đăng nhập)
+    │     ├─→ Cookie-based Session Management
+    │     ├─→ Forced User mode (scan_as_user)
+    │     └─→ Logged-in indicator regex
     │
     ├─→ Traditional Spider    → Crawl HTML links
     │     └─→ poll mỗi 5s, timeout 300s
@@ -674,13 +697,13 @@ WebProof tự làm sâu SQLi + XSS → tắt 10 rule ZAP tương ứng để kh�
 
 ---
 
-## 12. Module 6: Verifier — 22 oracle xác minh
+## 12. Module 6: Verifier — 19 oracle xác minh
 
 **File:** `webproof/verifier.py` — **Verifier class**
 
 ### Nguyên tắc
 
-> **Verifier dùng oracle riêng** để xác minh finding. Oracle là kỹ thuật chứng minh tuyệt đối (hoặc phủ nhận) rằng lỗ hổng tồn tại.
+> **Verifier dùng oracle riêng** để xác minh finding. Oracle là kỹ thuật chứng minh tuyệt đối rằng lỗ hổng tồn tại. 19/22 check có oracle; 3 check (csrf, session-fixation, security-headers) chỉ có detector, không qua verifier. Code hiện tại trả `verified` hoặc `unconfirmed`, chưa trả `refuted`.
 
 ### Oracle cho từng loại
 
@@ -765,7 +788,7 @@ WebProof tự làm sâu SQLi + XSS → tắt 10 rule ZAP tương ứng để kh�
 ### Kiến trúc
 
 ```
-payloads/*.txt (22 files, 2.390 payload)
+payloads/*.txt (22 files, 2.390 payload gốc → 2.325 sau Safety Filter)
        │
        ▼
 payloads.load(check_id)
@@ -810,7 +833,7 @@ payloads.load(check_id)
 | rfi.txt | 25 | Remote URL inclusion variants |
 | http-smuggling.txt | 23 | CL.TE, TE.CL, TE.TE obfuscation, H2 downgrade |
 | security-headers.txt | 22 | Required header names |
-| **Tổng** | **2.390** | |
+| **Tổng gốc** | **2.390** | Sau Safety Filter: **2.325** (loại payload ghi/xóa) |
 
 ---
 
@@ -922,7 +945,7 @@ result_to_dict(scan_result, llm)
     │
     ├─→ output/results.json
     │     ├─→ findings[] (with CVSS, impact, remediation, refs)
-    │     ├─→ refuted[] (false positives filtered)
+    │     ├─→ refuted[] (khai báo nhưng hiện luôn rỗng — verifier chưa trả refuted)
     │     ├─→ summary (totals, by_status, by_severity, by_type)
     │     └─→ executive_summary (from LLM)
     │
@@ -1000,7 +1023,7 @@ result_to_dict(scan_result, llm)
 │  /about (about.html) ─── Kiến trúc hệ thống            │
 │  │  ├─→ Pipeline 5 bước (Scope → Crawler → Detect →    │
 │  │  │   Verify → Report)                                │
-│  │  ├─→ Capabilities: 23 detectors, 23 oracles, CVSS   │
+│  │  ├─→ Capabilities: 22 detectors, 19 oracles, CVSS   │
 │  │  └─→ 22 check coverage list                          │
 │  │                                                       │
 │  /output/<file> ─── Serve generated reports              │
@@ -1104,6 +1127,8 @@ docker-compose up -d
 │     Chỉ quét target trong scope_hosts.                          │
 │     Ngoài scope → chặn cứng, không gửi request.                │
 │     Mỗi redirect cũng kiểm tra lại scope.                      │
+│     Tất cả module (Detector, Verifier, Auth, Recon) đều         │
+│     gửi HTTP request qua ScopeGuard.                            │
 │                                                                  │
 │  2. PAYLOAD CHỈ ĐỌC                                            │
 │     Non-destructive. Cấm: DROP, DELETE, UPDATE, INSERT,         │
@@ -1178,11 +1203,11 @@ Không có cách tiếp tục sau emergency stop.
 ├──────────────────────────────────────────────┤
 │  Python modules      : 14 (.py files)        │
 │  Test files           : 22                    │
-│  Test cases           : 214 (100% pass)       │
+│  Test cases           : 336 (100% pass)       │
 │  Payload files        : 22                    │
-│  Total payloads       : 2.390                 │
+│  Total payloads       : 2.390 (2.325 sau lọc) │
 │  Detector checks      : 22                    │
-│  Verifier oracles     : 22                    │
+│  Verifier oracles     : 19 (3 detector-only)  │
 │  CVSS templates       : 23 (incl. xss-stored)│
 │  Impact templates     : 22                    │
 │  Auth methods         : 4                     │
@@ -1222,7 +1247,7 @@ Không có cách tiếp tục sau emergency stop.
      → Trích CSRF token: "abc123"
    POST http://127.0.0.1:8080/login.php
      data={username: admin, password: password, user_token: abc123}
-     → Session(cookies={PHPSESSID: xyz, security: low})
+     → Session(cookies={PHPSESSID: xyz, security: medium})
 
 5. Recon:
    DNS: 127.0.0.1 → [127.0.0.1]
