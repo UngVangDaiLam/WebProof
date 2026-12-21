@@ -121,6 +121,7 @@ class OllamaLLM:
             "system": system,
             "prompt": prompt,
             "stream": False,
+            "keep_alive": "30m",  # giữ model trong VRAM suốt scan, tránh reload lạnh
             "options": {"temperature": 0.3, "top_p": 0.9},
         }
         if json_mode:

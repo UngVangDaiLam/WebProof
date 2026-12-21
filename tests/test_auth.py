@@ -91,6 +91,24 @@ def test_login_form():
     assert call_count["n"] == 3
 
 
+def test_login_form_extra_cookies_override():
+    def handler(request: httpx.Request):
+        if request.method == "GET":
+            return httpx.Response(200, html='<form></form>',
+                                  headers={"set-cookie": "security=impossible; Path=/"})
+        return httpx.Response(302, headers={"location": "/index.php"})
+
+    cfg = AuthConfig(
+        login_url="http://127.0.0.1:8080/login.php",
+        method="form", username="admin", password="password",
+        logged_in_indicator="Logout",
+        extra_cookies={"security": "medium"},
+    )
+    session = login(cfg, _guard(handler))
+    # extra_cookies ép security=medium, override cookie server trả về (impossible)
+    assert session.cookies["security"] == "medium"
+
+
 # ---- login json (Juice Shop-style) ------------------------------------------
 
 def test_login_json():

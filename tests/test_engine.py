@@ -26,8 +26,9 @@ class FakeZap:
     def disable_rules(self):
         self.disabled = True
 
-    def setup_context(self, target, session):
+    def setup_context(self, target, session, auth_config=None, context_name="webproof"):
         self.context = target
+        self.auth_config = auth_config
 
     def crawl(self, target, session, max_pages=None, progress_fn=None):
         return [InjectionPoint(target + "/search", "GET", "q", {"q": "x"}, "zap-spider")]
@@ -75,6 +76,20 @@ def test_engine_connects_pipeline_and_returns_scan_result():
     ).run()
     assert result.injection_points == 1
     assert result.findings[0].status == "unconfirmed"
+    guard.close()
+
+
+def test_engine_exclude_url_patterns_filters_points():
+    guard = _guard()
+    cfg = _cfg()
+    cfg.exclude_url_patterns = ["/search"]  # FakeZap trả point ở .../search
+    result = Engine(
+        cfg, guard=guard, zap_client=FakeZap(),
+        detector_factory=FakeDetector, verifier_factory=FakeVerifier,
+        consent_fn=lambda cfg: True,
+    ).run()
+    assert result.injection_points == 0
+    assert result.findings == []
     guard.close()
 
 

@@ -13,6 +13,9 @@ class AuthConfig:
     username_field: str = "username"
     password_field: str = "password"
     extra_login_params: dict = field(default_factory=dict)
+    extra_cookies: dict = field(default_factory=dict)  # cookie ép vào session, vd DVWA security=medium
+    post_login_url: str = ""                            # form POST sau login để set trạng thái app
+    post_login_params: dict = field(default_factory=dict)  # vd DVWA security.php: {security: medium}
     csrf_field: str = ""
     token_json_path: str = ""          # vd "authentication.token"
     token_header: str = "Authorization"
@@ -48,6 +51,9 @@ class ScanConfig:
     scan_mode: str                # "passive" | "safe" | "moderate" | "full" | "aggressive"
     max_pages: int = 0            # 0 = không giới hạn (ZAP Spider tự quyết)
     simulate_traffic: bool = False
+    # Bỏ qua injection point có URL khớp 1 trong các pattern (substring, case-insensitive).
+    # Vd ["brute", "login.php", "setup.php"] để tránh endpoint chậm/nguy hiểm.
+    exclude_url_patterns: list[str] = field(default_factory=list)
     zap: dict = field(default_factory=dict)
     auth: Optional[AuthConfig] = None
     llm_model: str = "gemma2:9b"

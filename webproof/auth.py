@@ -42,18 +42,52 @@ def login(cfg: AuthConfig, guard: ScopeGuard) -> Session:
     method = cfg.method.lower()
     if method == "none":
         logger.info("Auth method=none, bỏ qua đăng nhập")
-        return Session()
-    if method == "basic":
-        return _login_basic(cfg)
-    if method == "json":
-        return _login_json(cfg, guard)
-    if method == "form":
-        return _login_form(cfg, guard)
-    if method == "oauth2":
-        return _login_oauth2(cfg, guard)
-    if method == "sso":
-        return _login_sso(cfg, guard)
-    raise ValueError(f"Auth method không hỗ trợ: {cfg.method!r}")
+        session = Session()
+    elif method == "basic":
+        session = _login_basic(cfg)
+    elif method == "json":
+        session = _login_json(cfg, guard)
+    elif method == "form":
+        session = _login_form(cfg, guard)
+    elif method == "oauth2":
+        session = _login_oauth2(cfg, guard)
+    elif method == "sso":
+        session = _login_sso(cfg, guard)
+    else:
+        raise ValueError(f"Auth method không hỗ trợ: {cfg.method!r}")
+    # Form POST sau login để set trạng thái app (vd DVWA security=medium).
+    if cfg.post_login_url and session.cookies:
+        try:
+            _post_login_form(cfg, guard, session)
+        except Exception as e:
+            logger.warning("post-login setup (%s) lỗi: %s", cfg.post_login_url, e)
+    # Ép cookie tùy chỉnh (override cookie server trả về), vd DVWA security=medium.
+    if cfg.extra_cookies:
+        session.cookies.update(cfg.extra_cookies)
+        logger.info("Áp %d extra_cookie(s): %s", len(cfg.extra_cookies), list(cfg.extra_cookies.keys()))
+    return session
+
+
+def _post_login_form(cfg: AuthConfig, guard: ScopeGuard, session: Session) -> None:
+    """Sau login, GET post_login_url lấy CSRF+hidden rồi POST post_login_params.
+
+    Dùng cho app cần thiết lập trạng thái sau đăng nhập (vd DVWA security.php
+    đặt security=medium vào $_SESSION, điều mà cookie đơn thuần không làm được).
+    """
+    resp = guard.request("GET", cfg.post_login_url,
+                         cookies=session.cookies, headers=session.headers)
+    hidden = _extract_form_inputs(resp.text)
+    token = _extract_csrf(resp.text, cfg.csrf_field) if cfg.csrf_field else None
+    form = {**hidden, **cfg.post_login_params}
+    if token and cfg.csrf_field:
+        form[cfg.csrf_field] = token
+    post_resp = guard.request("POST", cfg.post_login_url, data=form,
+                              cookies=session.cookies, headers=session.headers)
+    session.cookies.update(dict(post_resp.cookies))
+    for h in (post_resp.history or []):
+        session.cookies.update(dict(h.cookies))
+    logger.info("post-login POST %s fields=%s → %d",
+                cfg.post_login_url, list(form.keys()), post_resp.status_code)
 
 
 def _login_basic(cfg: AuthConfig) -> Session:

@@ -7,6 +7,7 @@ services:
       zap.sh -daemon -host 0.0.0.0 -port 8090
       -config api.addrs.addr.name=.* -config api.addrs.addr.regex=true
       -config api.disablekey=false -config api.key=${WEBPROOF_ZAP_KEY:-webproof-dev-key}
+      -config insights.exitAuto=false
     ports: ["8090:8090"]
     networks: [webproof-net]
 

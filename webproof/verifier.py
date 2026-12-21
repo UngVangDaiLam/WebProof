@@ -144,7 +144,11 @@ class Verifier:
         )
         for payload in templates:
             response = self._request(ip, payload)
-            if nonce in _body(response):
+            body = _body(response)
+            # Marker phải là OUTPUT của lệnh, KHÔNG phải input phản chiếu.
+            # Nếu "echo {nonce}" (hoặc cả payload) còn trong response → đó là
+            # reflection (vd trang XSS), không phải command execution → bỏ qua.
+            if nonce in body and f"echo {nonce}" not in body and payload not in body:
                 finding.verification = {
                     "method": "echo-marker", "oracle": "unique-marker-in-response",
                     "nonce": nonce, "payload_template": payload,
@@ -324,9 +328,12 @@ class Verifier:
         for payload in (f"https://{marker_domain}/", f"//{marker_domain}/", f"https://{marker_domain}/%2f.."):
             response = self._request(ip, payload)
             location = response.headers.get("location", "")
-            if marker_domain in location or marker_domain in _body(response):
+            # Open redirect THẬT: status 3xx + Location trỏ domain ngoài.
+            # Marker xuất hiện trong body chỉ là input phản chiếu (vd trang XSS),
+            # KHÔNG phải redirect → không tính.
+            if response.status_code in (301, 302, 303, 307, 308) and marker_domain in location:
                 finding.verification = {"method": "redirect-check", "oracle": "location-header-contains-marker", "marker_domain": marker_domain, "status_code": response.status_code}
-                finding.evidence = f"Open redirect: server redirect đến external domain {marker_domain}"
+                finding.evidence = f"Open redirect: server redirect (HTTP {response.status_code}) đến external domain {marker_domain}"
                 return "verified"
         finding.verification = {"method": "redirect-check", "oracle": "marker-domain-not-found", "marker_domain": marker_domain}
         return "unconfirmed"
@@ -343,7 +350,11 @@ class Verifier:
             first = self._request(ip, probe)
             body = _body(first)
             lowered = body.lower()
-            if first.status_code != 200 or body == baseline or any(word in lowered for word in ("error", "not found", "denied")):
+            if first.status_code != 200 or any(word in lowered for word in ("error", "not found", "denied")):
+                continue
+            # Phải KHÁC baseline đáng kể. Nếu gần giống (chỉ khác do input phản
+            # chiếu, vd trang XSS) → không phải object khác → bỏ qua, tránh FP.
+            if _similarity(body, baseline) >= 0.95:
                 continue
             second = self._request(ip, probe)
             if second.status_code == 200 and _similarity(body, _body(second)) >= 0.90:

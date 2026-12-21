@@ -75,13 +75,22 @@ class TestCreateAdapter:
         assert isinstance(adapter, NullLLM)
 
     def test_use_llm_true_returns_ollama(self):
-        adapter = create_adapter({"use_llm": True})
+        with patch("webproof.llm_interface.httpx.get") as mock_get:
+            mock_get.return_value = MagicMock(raise_for_status=lambda: None)
+            adapter = create_adapter({"use_llm": True})
         assert isinstance(adapter, OllamaLLM)
 
     def test_custom_model(self):
-        adapter = create_adapter({"use_llm": True, "llm_model": "mistral"})
+        with patch("webproof.llm_interface.httpx.get") as mock_get:
+            mock_get.return_value = MagicMock(raise_for_status=lambda: None)
+            adapter = create_adapter({"use_llm": True, "llm_model": "mistral"})
         assert isinstance(adapter, OllamaLLM)
         assert adapter.model == "mistral"
+
+    def test_ollama_unreachable_returns_null(self):
+        with patch("webproof.llm_interface.httpx.get", side_effect=Exception("conn refused")):
+            adapter = create_adapter({"use_llm": True})
+        assert isinstance(adapter, NullLLM)
 
 
 class TestNullLLMThreatAnalysis:

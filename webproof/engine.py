@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import json
 import time
+
+import httpx
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -165,7 +167,8 @@ class Engine:
                 else:
                     zap.disable_rules(disable_rules)
             if hasattr(zap, "setup_context"):
-                zap.setup_context(self.cfg.target, session)
+                zap.setup_context(self.cfg.target, session,
+                                  auth_config=self.cfg.auth)
 
             self._progress("spider", "ZAP Spider đang quét...")
             points = zap.crawl(self.cfg.target, session, progress_fn=self._progress)
@@ -197,6 +200,19 @@ class Engine:
                         self._progress("auth_done", "Re-login: 0 cookies, giữ session cũ")
                 except Exception as e:
                     logger.warning("Re-login thất bại: %s", e)
+
+            # Lọc bỏ injection point khớp exclude_url_patterns (endpoint chậm/nguy hiểm)
+            patterns = [p.lower() for p in (self.cfg.exclude_url_patterns or [])]
+            if patterns:
+                before = len(points)
+                points = [pt for pt in points
+                          if not any(pat in pt.url.lower() for pat in patterns)]
+                skipped = before - len(points)
+                if skipped:
+                    logger.info("Loại %d injection point khớp exclude_url_patterns=%s",
+                                skipped, self.cfg.exclude_url_patterns)
+                    self._progress("spider", f"Bỏ qua {skipped} điểm theo exclude list")
+
             logger.info("=== INJECTION POINTS: %d ===", len(points))
             for i, pt in enumerate(points[:10]):
                 logger.info("  [%d] %s %s param=%s source=%s", i, pt.method, pt.url[:80], pt.param, pt.source)
@@ -248,11 +264,24 @@ class Engine:
                 self._progress("detect_progress",
                     f"Điểm {index+1}/{total_points}: {point.url[:60]}",
                     completed=index+1, total=total_points)
-                candidates = detector.find_candidates(point)
+                try:
+                    candidates = detector.find_candidates(point)
+                except httpx.HTTPError as e:
+                    logger.warning("  Point %d/%d: %s param=%s → bỏ qua (lỗi HTTP: %s)",
+                                   index+1, total_points, point.url[:60], point.param,
+                                   type(e).__name__)
+                    self._write_checkpoint(index + 1, total_points, guard.requests_sent)
+                    continue
                 logger.info("  Point %d/%d: %s param=%s → %d candidates",
                             index+1, total_points, point.url[:60], point.param, len(candidates))
                 for candidate in candidates:
-                    verdict = verifier.verify(candidate, point)
+                    try:
+                        verdict = verifier.verify(candidate, point)
+                    except httpx.HTTPError as e:
+                        logger.warning("    Verify bỏ qua %s tại %s param=%s (lỗi HTTP: %s)",
+                                       candidate.vuln_type, candidate.url[:50],
+                                       candidate.param, type(e).__name__)
+                        continue
                     if verdict == "refuted":
                         refuted.append({
                             "vuln_type": candidate.vuln_type,

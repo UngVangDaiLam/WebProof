@@ -57,6 +57,9 @@ def load_config(path: str) -> ScanConfig:
             username=a["username"],
             password=_resolve_env(str(a["password"]), "auth.password"),
             logged_in_indicator=a["logged_in_indicator"],
+            extra_cookies=a.get("extra_cookies", {}) or {},
+            post_login_url=a.get("post_login_url", "") or "",
+            post_login_params=a.get("post_login_params", {}) or {},
         )
 
     zap_raw = raw.get("zap", {})

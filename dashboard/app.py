@@ -182,6 +182,7 @@ def api_scan_start():
         "rate_limit": data.get("rate_limit", 10),
         "scan_mode": data.get("scan_mode", "safe"),
         "auth": data.get("auth"),
+        "exclude_url_patterns": data.get("exclude_url_patterns", []),
     }
 
     _scan_state["running"] = True
@@ -293,6 +294,9 @@ def _run_scan(scan_config: dict) -> None:
                 username_field=_auth_val("username_field", "username"),
                 password_field=_auth_val("password_field", "password"),
                 csrf_field=_auth_val("csrf_field"),
+                extra_cookies=(auth_raw.get("extra_cookies") or disk_auth.get("extra_cookies") or {}),
+                post_login_url=_auth_val("post_login_url"),
+                post_login_params=(auth_raw.get("post_login_params") or disk_auth.get("post_login_params") or {}),
             )
 
         cfg = ScanConfig(
@@ -302,6 +306,7 @@ def _run_scan(scan_config: dict) -> None:
             use_llm=scan_config["use_llm"],
             rate_limit=scan_config["rate_limit"],
             scan_mode=scan_config["scan_mode"],
+            exclude_url_patterns=scan_config.get("exclude_url_patterns", []),
             zap=zap_cfg,
             auth=auth_cfg,
             llm_url=os.environ.get("WEBPROOF_LLM_URL") or disk.get("llm_url") or "http://localhost:11434",

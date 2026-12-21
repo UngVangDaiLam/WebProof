@@ -96,6 +96,69 @@ def test_setup_context_with_headers():
     assert "Authorization" in str(call_kwargs)
 
 
+def test_setup_context_forced_user_auth():
+    """auth form → ZAP form-auth + user + forced-user; KHÔNG dán cookie."""
+    from webproof.models import AuthConfig
+    zap = _mock_zap()
+    zap.users.new_user.return_value = "7"
+    client = ZapClient("http://127.0.0.1:8090", "testkey", zap_instance=zap)
+    session = Session(cookies={"PHPSESSID": "abc123"})
+    auth = AuthConfig(
+        login_url="http://127.0.0.1:8080/login.php",
+        method="form",
+        username="admin",
+        password="password",
+        logged_in_indicator="logout",
+        username_field="username",
+        password_field="password",
+        csrf_field="user_token",
+    )
+    client.setup_context("http://127.0.0.1:8080", session, auth_config=auth)
+
+    # 1. browser-based auth method
+    m = zap.authentication.set_authentication_method
+    m.assert_called_once()
+    args = m.call_args[0]
+    assert args[1] == "browserBasedAuthentication"
+    assert "loginPageUrl" in args[2] and "browserId" in args[2]
+    # 2. logged-in indicator
+    zap.authentication.set_logged_in_indicator.assert_called_once()
+    # 3. user + credentials
+    zap.users.new_user.assert_called_once()
+    zap.users.set_authentication_credentials.assert_called_once()
+    # 4. forced-user bật
+    zap.forcedUser.set_forced_user.assert_called_once_with("1", "7")
+    zap.forcedUser.set_forced_user_mode_enabled.assert_called_once_with("true")
+    assert client._forced_user_id == "7"
+    assert client._context_id == "1"
+    # KHÔNG có replacer cookie rule (bị gate vì đã có forced-user)
+    for c in zap.replacer.add_rule.call_args_list:
+        assert "webproof-auth-cookies" not in str(c)
+    zap.httpsessions.add_session_token.assert_not_called()
+
+
+def test_crawl_uses_scan_as_user_when_forced_user():
+    """Khi forced-user đã cấu hình, crawl dùng spider.scan_as_user."""
+    from webproof.models import AuthConfig
+    zap = _mock_zap()
+    zap.users.new_user.return_value = "7"
+    zap.spider.scan_as_user.return_value = "0"
+    client = ZapClient("http://127.0.0.1:8090", "testkey", zap_instance=zap)
+    auth = AuthConfig(
+        login_url="http://127.0.0.1:8080/login.php", method="form",
+        username="admin", password="password", logged_in_indicator="logout",
+        csrf_field="user_token",
+    )
+    session = Session(cookies={"PHPSESSID": "abc"})
+    client.setup_context("http://127.0.0.1:8080", session, auth_config=auth)
+    client.crawl("http://127.0.0.1:8080", session, max_duration=1, poll_interval=0.1)
+
+    zap.spider.scan_as_user.assert_called_once_with(
+        contextid="1", userid="7", url="http://127.0.0.1:8080"
+    )
+    zap.spider.scan.assert_not_called()
+
+
 # ---- crawl -------------------------------------------------------------------
 
 def test_crawl_returns_injection_points():

@@ -10,7 +10,7 @@ import logging
 import time
 from datetime import datetime, timezone
 from typing import Callable
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, urlencode
 
 from webproof.models import Finding, InjectionPoint, Session
 
@@ -58,6 +58,10 @@ class ZapClient:
         self._scope_guard = scope_guard
         self._scope_hosts = scope_hosts or []
         self._last_spider_urls: list[str] = []
+        # Set khi ZAP form-auth + forced-user cấu hình thành công →
+        # Spider crawl có xác thực (scan_as_user) thay vì dán cookie.
+        self._context_id: str | None = None
+        self._forced_user_id: str | None = None
 
     # ---- tắt rule trùng -------------------------------------------------------
 
@@ -118,7 +122,23 @@ class ZapClient:
             except Exception as e:
                 logger.warning("Exclude '%s' khỏi context lỗi: %s", regex, e)
 
-        if session.cookies:
+        # --- ZAP form-auth + forced-user: để Spider TỰ crawl có xác thực ---
+        # (thay cho mẹo dán cookie — mới crawl được trang con trên app thật).
+        self._context_id = str(ctx_id)
+        self._forced_user_id = None
+        if (auth_config is not None
+                and getattr(auth_config, "method", "") == "form"
+                and getattr(auth_config, "login_url", "")):
+            try:
+                self._forced_user_id = self._setup_zap_auth(
+                    context_name, str(ctx_id), auth_config)
+            except Exception as e:
+                logger.warning("Cấu hình ZAP forced-user auth lỗi: %s — fallback cookie", e)
+                self._forced_user_id = None
+
+        # Chỉ dán cookie (fallback) khi KHÔNG có forced-user; nếu không replacer
+        # sẽ ĐÈ session đã xác thực của forced-user → hỏng crawl.
+        if self._forced_user_id is None and session.cookies:
             logger.info("Truyền %d cookie(s) vào ZAP context", len(session.cookies))
             # Cách 1: httpsessions API
             for name, value in session.cookies.items():
@@ -167,6 +187,62 @@ class ZapClient:
 
         logger.info("ZAP context '%s' (id=%s) đã tạo cho %s", context_name, ctx_id, target)
         return ctx_id
+
+    def _setup_zap_auth(self, context_name: str, context_id: str,
+                        auth_config) -> str | None:
+        """Cấu hình BROWSER-BASED authentication + user + forced-user trong ZAP.
+
+        ZAP lái Firefox headless đi qua form login thật → tự xử lý anti-CSRF
+        token và JavaScript, auto-detect field username/password. Tổng quát cho
+        app bất kỳ, không cần biết trước cấu trúc form. Spider sau đó crawl với
+        session đã đăng nhập (scan_as_user / forced-user). Trả user_id, raise nếu lỗi."""
+        browser_id = "firefox-headless"
+        # Giây chờ sau khi submit form để login hoàn tất. 5s quá ngắn → ZAP verify
+        # trước khi browser login xong → báo auth failure sai. 8s ổn định với DVWA.
+        login_wait = 8
+
+        # 1. Phương thức browser-based authentication
+        config_params = urlencode({
+            "loginPageUrl": auth_config.login_url,
+            "browserId": browser_id,
+            "loginPageWait": str(login_wait),
+        })
+        self._zap.authentication.set_authentication_method(
+            context_id, "browserBasedAuthentication", config_params)
+        logger.info("ZAP browser-based auth: loginPageUrl=%s browser=%s wait=%ss",
+                    auth_config.login_url, browser_id, login_wait)
+
+        # Session management = COOKIE-based: DVWA và đa số web app PHP/Java dùng
+        # cookie (PHPSESSID) cho session. Mặc định browser-auth của ZAP nhận diện
+        # session qua bearer token (header/JSON) → KHÔNG khớp cookie → báo auth
+        # failure. Ép cookie-based để ZAP mang session đã đăng nhập đi crawl.
+        try:
+            self._zap.sessionManagement.set_session_management_method(
+                context_id, "cookieBasedSessionManagement")
+            logger.info("ZAP session management: cookieBasedSessionManagement")
+        except Exception as e:
+            logger.warning("set cookie session management lỗi: %s", e)
+
+        # 2. Logged-in indicator → ZAP biết còn session, tự re-login khi mất
+        if auth_config.logged_in_indicator:
+            self._zap.authentication.set_logged_in_indicator(
+                context_id, f"(?i){auth_config.logged_in_indicator}")
+
+        # 3. Tạo user + credentials (browser-auth tự điền vào field login)
+        user_id = self._zap.users.new_user(context_id, "webproof-user")
+        cred = urlencode({
+            "username": auth_config.username,
+            "password": auth_config.password,
+        })
+        self._zap.users.set_authentication_credentials(context_id, user_id, cred)
+        self._zap.users.set_user_enabled(context_id, user_id, "true")
+
+        # 4. Forced-user mode: mọi request ZAP (gồm Spider) đi với tư cách user này
+        self._zap.forcedUser.set_forced_user(context_id, user_id)
+        self._zap.forcedUser.set_forced_user_mode_enabled("true")
+        logger.info("ZAP forced-user BẬT (browser-auth): context=%s user=%s",
+                    context_id, user_id)
+        return str(user_id)
 
     # ---- crawl ----------------------------------------------------------------
 
@@ -217,10 +293,26 @@ class ZapClient:
                 logger.warning("Spider exclude '%s' lỗi: %s", regex, e)
         logger.info("Spider exclude: %d regex (logout/logoff/signout)", len(SPIDER_EXCLUDE_REGEXES))
 
-        # --- Spider thường ---
+        # --- Spider thường (ưu tiên crawl CÓ xác thực qua forced-user) ---
         _progress("spider", "ZAP Traditional Spider bắt đầu...")
-        logger.info("ZAP Spider bắt đầu: %s", target)
-        scan_id = self._zap.spider.scan(url=target, contextname=context_name)
+        logger.info("ZAP Spider bắt đầu: %s (forced_user=%s)",
+                    target, self._forced_user_id)
+        scan_id = None
+        if self._forced_user_id is not None and self._context_id is not None:
+            try:
+                scan_id = self._zap.spider.scan_as_user(
+                    contextid=self._context_id, userid=self._forced_user_id,
+                    url=target)
+                if str(scan_id).isdigit():
+                    logger.info("Spider scan_as_user bắt đầu (id=%s)", scan_id)
+                else:
+                    logger.warning("scan_as_user trả: %s — fallback scan thường", scan_id)
+                    scan_id = None
+            except Exception as e:
+                logger.warning("scan_as_user lỗi: %s — fallback scan thường", e)
+                scan_id = None
+        if scan_id is None:
+            scan_id = self._zap.spider.scan(url=target, contextname=context_name)
         if not str(scan_id).isdigit():
             logger.warning("Spider.scan trả lỗi context: %s, thử không context", scan_id)
             _progress("spider", "Thử quét không context...")
@@ -628,11 +720,6 @@ class ZapClient:
                         continue
                     method_m = re.search(r'method\s*=\s*["\'](\w+)["\']', form_attrs, re.I)
                     method = method_m.group(1).upper() if method_m else "GET"
-                    inputs = re.findall(
-                        r'<input\b[^>]*\bname\s*=\s*["\']([^"\']+)["\']'
-                        r'(?:[^>]*\bvalue\s*=\s*["\']([^"\']*)["\'])?',
-                        form_body, re.I,
-                    )
                     selects = re.findall(
                         r'<select\b[^>]*\bname\s*=\s*["\']([^"\']+)["\']',
                         form_body, re.I,
@@ -641,25 +728,48 @@ class ZapClient:
                         r'<textarea\b[^>]*\bname\s*=\s*["\']([^"\']+)["\']',
                         form_body, re.I,
                     )
-                    all_params: dict[str, str] = {}
-                    for name, value in inputs:
-                        if name.lower() in skip_names:
+                    # send_params = mọi field GỬI kèm mỗi request (gồm nút submit +
+                    # hidden/token) để qua isset($_POST['Submit']); fuzz_names = tập
+                    # field THỰC SỰ fuzz (bỏ nút bấm và token).
+                    send_params: dict[str, str] = {}
+                    fuzz_names: list[str] = []
+                    submit_button = None
+                    for tag in re.findall(r'<input\b[^>]*>', form_body, re.I):
+                        nm = re.search(r'\bname\s*=\s*["\']([^"\']+)["\']', tag, re.I)
+                        if not nm:
                             continue
-                        all_params[name] = value or ""
+                        name = nm.group(1)
+                        vm = re.search(r'\bvalue\s*=\s*["\']([^"\']*)["\']', tag, re.I)
+                        value = vm.group(1) if vm else ""
+                        tm = re.search(r'\btype\s*=\s*["\']([^"\']+)["\']', tag, re.I)
+                        itype = (tm.group(1) if tm else "text").lower()
+                        if itype in ("submit", "image", "button", "reset"):
+                            # Nút bấm: CẦN gửi (nút đầu tiên) nhưng KHÔNG fuzz.
+                            if itype == "submit" and submit_button is None:
+                                submit_button = (name, value or name)
+                            continue
+                        send_params[name] = value or ""
+                        if name.lower() not in skip_names:
+                            fuzz_names.append(name)
                     for name in selects:
-                        all_params[name] = ""
+                        send_params[name] = ""
+                        fuzz_names.append(name)
                     for name in textareas:
-                        all_params[name] = ""
-                    for param_name in all_params:
+                        send_params[name] = ""
+                        fuzz_names.append(name)
+                    if submit_button:
+                        send_params[submit_button[0]] = submit_button[1]
+                    for param_name in fuzz_names:
                         key = (action, method, param_name)
                         if key in seen:
                             continue
                         seen.add(key)
                         points.append(InjectionPoint(
                             url=action, method=method, param=param_name,
-                            params=dict(all_params), source="direct-scrape",
+                            params=dict(send_params), source="direct-scrape",
                         ))
-                        logger.info("  Direct: %s %s param=%s", method, action, param_name)
+                        logger.info("  Direct: %s %s param=%s (gửi kèm %d field)",
+                                    method, action, param_name, len(send_params))
             except Exception as e:
                 logger.debug("Direct scrape lỗi %s: %s", url[:60], e)
                 continue
@@ -718,9 +828,16 @@ def _scope_host_regex(entry: str) -> str:
         host = entry
         port = None
     escaped_host = _escape_regex(host)
+    # Port mặc định (80 http / 443 https) thường bị chuẩn hoá MẤT trong URL ZAP
+    # thu được (http://dvwa thay vì http://dvwa:80) → regex đòi :80 sẽ trượt mọi
+    # URL → spider coi out-of-scope → chỉ ra 1 URL. Cho port mặc định là optional.
+    # Dùng (/.*)? (không phải .*) để tránh rò sang host khác (dvwa vs dvwadmin)
+    # hay port khác (dvwa:80 vs dvwa:8080) do full-match của ZAP context regex.
+    if port in ("80", "443"):
+        return f"https?://{escaped_host}(:{port})?(/.*)?"
     if port:
-        return f"https?://{escaped_host}:{port}.*"
-    return f"https?://{escaped_host}(:\\d+)?.*"
+        return f"https?://{escaped_host}:{port}(/.*)?"
+    return f"https?://{escaped_host}(:\\d+)?(/.*)?"
 
 
 def _map_risk(risk: str) -> str:

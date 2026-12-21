@@ -5,7 +5,7 @@ scan_mode: "full"
 use_llm: true
 llm_url: "http://ollama:11434"
 llm_model: "gemma2:9b"
-llm_timeout: 120
+llm_timeout: 240
 enabled_checks:
   - "sqli"
   - "xss"
@@ -38,6 +38,12 @@ auth:
   password_field: "password"
   csrf_field: "user_token"
   logged_in_indicator: "logout"
+  extra_cookies:
+    security: "medium"
+  post_login_url: "http://dvwa:80/security.php"
+  post_login_params:
+    security: "medium"
+    seclev_submit: "Submit"
 zap:
   api_url: "http://zap:8090"
   api_key: "${WEBPROOF_ZAP_KEY}"
