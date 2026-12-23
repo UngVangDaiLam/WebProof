@@ -30,7 +30,7 @@ Làm đúng thứ tự này, mỗi bước xong mới sang bước sau:
 | 2 | Bật WSL2, khởi động lại máy | [1.2](#12-bật-wsl2) | ~10 phút |
 | 3 | Cài driver NVIDIA, khai báo Git, mở Docker Desktop lần đầu | [1.3](#13-thiết-lập-sau-khi-cài) | ~15 phút |
 | 4 | Tạo `.wslconfig`, `wsl --shutdown` | [2](#2-cấu-hình-ramcpu-cho-máy-ảo-wsl2) | ~5 phút |
-| 5 | `git clone`, `pip install`, dựng stack, khởi tạo bWAPP | [3](#3-lấy-code-về-và-dựng-stack) | **30–60 phút** (tải 5,4 GB model) |
+| 5 | `git clone`, `pip install`, dựng stack, khởi tạo bWAPP | [3](#3-lấy-code-về-và-dựng-stack) | **20–40 phút** (tải 1,9 GB model) |
 | 6 | Chọn model LLM cho card 6 GB | [4](#4-gpu-6-gb-và-chọn-model) | tuỳ |
 | 7 | Cài Tailscale, bật Remote Desktop | [7](#7-remote-desktop) | ~15 phút |
 | 8 | Chạy checklist nghiệm thu | [8](#8-checklist-nghiệm-thu) | ~5 phút |

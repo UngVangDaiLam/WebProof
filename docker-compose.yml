@@ -103,9 +103,11 @@ services:
       WEBPROOF_OOB_HOST: webproof
     volumes: ["./output:/app/output"]
     networks: [webproof-net]
-    # 16 nhân: quét là đa luồng, nhưng GIL của Python chặn phần tính toán
+    # 8 nhân: quét là đa luồng, nhưng GIL của Python chặn phần tính toán
     # thuần ở khoảng 1-2 nhân. Phần vượt lên là I/O mạng và thư viện C
     # (regex, parse, nén) vốn nhả GIL. Để rộng cho chúng dùng.
+    # Ba biến dưới đây là lý do chạy trong Docker KHÔNG cần set biến môi
+    # trường thủ công; chạy run_scan.py ngoài Docker thì phải tự export.
     deploy:
       resources:
         limits:
