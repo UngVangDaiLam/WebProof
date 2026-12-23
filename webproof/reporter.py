@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from webproof import evidence as _evidence
 from webproof.models import Finding, ScanResult
 
 
@@ -461,6 +462,9 @@ def write_html_report(result: ScanResult, path: str | Path, llm=None, report: di
     """Xuất báo cáo HTML tĩnh self-contained."""
     if report is None:
         report = result_to_dict(result, llm=llm)
+    # Evidence hiện theo đúng ngôn ngữ của lần quét, khớp với phần LLM đã viết.
+    # Evidence do ZAP sinh là trích nguyên văn từ response nên giữ nguyên.
+    lang = (result.scan_metadata or {}).get("llm_lang") or _evidence.DEFAULT_LANG
     findings = report["findings"]
     summary = report["summary"]
 
@@ -498,7 +502,7 @@ def write_html_report(result: ScanResult, path: str | Path, llm=None, report: di
     <span class="badge" style="background:{sevc}">{score} {_h(sev)}</span>
   </summary>
   <p><strong>URL:</strong> <span class="mono">{_h(f["url"])}</span> | <strong>Method:</strong> {_h(f["method"])} | <strong>Param:</strong> {_h(f["param"])}</p>
-  <p><strong>Evidence:</strong> {_h(f["evidence"])}</p>
+  <p><strong>Evidence:</strong> {_h(_evidence.render(f["evidence"], lang))}</p>
   {f'<div><strong>Verification:</strong>{verification_html}</div>' if verification_html else ''}
   <div><strong>PoC:</strong><pre>{_h(f["method"])} {_h(f["poc"]["url"])}</pre></div>
   <p><strong>Impact:</strong> {_h(f["impact"])}</p>

@@ -124,10 +124,43 @@ _COVERAGE_MIN_URLS = 5
 _COVERAGE_MIN_POINTS = 5
 
 
+def _zap_info(zap) -> dict:
+    """Thông tin về ZAP để báo cáo nói rõ công cụ nào đã tham gia.
+
+    Mọi truy vấn bọc try: ZAP có thể không có (chế độ test dùng mock) hoặc API
+    đổi giữa các phiên bản — thiếu thông tin thì để trống, không làm hỏng quét.
+    """
+    info: dict = {"used": zap is not None, "version": ""}
+    inner = getattr(zap, "_zap", None)
+    if inner is None:
+        return info
+    try:
+        version = inner.core.version
+        info["version"] = version if isinstance(version, str) else str(version)
+    except Exception:
+        pass
+    return info
+
+
+def _recon_path_count(recon_summary: dict | None) -> int:
+    """Số đường dẫn recon tìm được.
+
+    recon_summary["discovered_paths"] nay là DANH SÁCH để báo cáo in ra được
+    từng đường dẫn, nhưng báo cáo cũ lưu số nguyên. Chịu được cả hai dạng.
+    """
+    value = (recon_summary or {}).get("discovered_paths", 0)
+    if isinstance(value, int):
+        return value
+    try:
+        return len(value)
+    except TypeError:
+        return 0
+
+
 def _coverage_warning(urls_crawled: int, injection_points: int,
                       recon_summary: dict | None, blocked: bool) -> str | None:
     """Cảnh báo khi độ phủ crawl thấp bất thường → tránh im lặng kết luận 'sạch' sai."""
-    recon_paths = (recon_summary or {}).get("discovered_paths", 0)
+    recon_paths = _recon_path_count(recon_summary)
     if injection_points == 0:
         return ("Không tìm thấy điểm tiêm (injection point) nào — crawler có thể chưa "
                 "truy cập được chức năng ứng dụng (ẩn sau form/menu/JS hoặc cần quyền). "
@@ -278,9 +311,17 @@ class Engine:
                         "days_remaining": recon_result.tls.days_remaining,
                         "issues": recon_result.tls.issues,
                     } if recon_result.tls else None,
-                    "discovered_paths": len(recon_result.discovered_paths),
-                    "robots_paths": len(recon_result.robots_paths),
-                    "sitemap_urls": len(recon_result.sitemap_urls),
+                    # Lưu danh sách đầy đủ, không phải con số: báo cáo phải nói
+                    # RÕ đã tìm thấy đường dẫn nào, chứ "8 đường dẫn" thì người
+                    # đọc không kiểm chứng lại được. Báo cáo cũ lưu số nguyên nên
+                    # template vẫn phải chịu được cả hai dạng.
+                    "discovered_paths": [
+                        {"path": p.path, "status": p.status,
+                         "content_length": p.content_length, "redirect": p.redirect}
+                        for p in recon_result.discovered_paths
+                    ],
+                    "robots_paths": list(recon_result.robots_paths),
+                    "sitemap_urls": list(recon_result.sitemap_urls),
                     "cookies": [
                         {"name": c.name, "secure": c.secure, "httponly": c.httponly}
                         for c in recon_result.cookies
@@ -316,6 +357,7 @@ class Engine:
                 logger.warning("Auth crawl discovery lỗi: %s", e)
 
             zap = self._zap(guard)
+            zap_info = _zap_info(zap)
             if hasattr(zap, "disable_rules"):
                 disable_rules = self.cfg.zap.get("disable_rules")
                 if disable_rules is None:
@@ -404,6 +446,7 @@ class Engine:
                     "llm_model": self.cfg.llm_model,
                     "llm_url": self.cfg.llm_url,
                     "llm_timeout": self.cfg.llm_timeout,
+                    "llm_lang": self.cfg.llm_lang,
                 })
             detector = self.detector_factory(
                 guard, self.cfg.enabled_checks, session=session,
@@ -528,7 +571,22 @@ class Engine:
                     f"Cảnh báo: {guard.blocked_reason}")
                 logger.warning("Target nghi bị chặn: %s", guard.blocked_reason)
 
-            urls_crawled = len({point.url for point in points})
+            crawled_urls = sorted({point.url for point in points})
+            urls_crawled = len(crawled_urls)
+            try:
+                spider_urls = sorted(set(getattr(zap, "_last_spider_urls", None) or []))
+            except TypeError:
+                spider_urls = []
+            zap_info["spider_urls_found"] = len(spider_urls)
+            zap_info["alerts_surfaced"] = sum(
+                1 for f in findings if f.source == "zap-alert")
+            # Điểm chèn đến từ đâu: "zap-spider"/"zap-client" là công của ZAP,
+            # "script" là của crawler nội bộ. Người đọc báo cáo cần biết công cụ
+            # nào đóng góp phần nào, nếu không "145 điểm chèn" là con số mù.
+            by_source: dict[str, int] = {}
+            for pt in points:
+                by_source[pt.source] = by_source.get(pt.source, 0) + 1
+            zap_info["points_by_source"] = by_source
             coverage_warning = _coverage_warning(
                 urls_crawled, len(points), recon_summary, bool(guard.blocked))
             if coverage_warning:
@@ -549,6 +607,9 @@ class Engine:
                 refuted=refuted,
                 scan_metadata={
                     "scan_mode": self.cfg.scan_mode,
+                    # Ngôn ngữ của lần quét: reporter dùng để dịch evidence cho
+                    # khớp với phần LLM đã viết, không phải đổi chữ ký hàm.
+                    "llm_lang": self.cfg.llm_lang,
                     "enabled_checks": list(self.cfg.enabled_checks),
                     "total_checks_available": 22,
                     "features": {
@@ -572,6 +633,20 @@ class Engine:
                     "stopped_by_block": guard.halt_blocked,
                     "block_notification": block_notification,
                     "coverage_warning": coverage_warning,
+                    # Độ phủ dạng DANH SÁCH, không chỉ con số: báo cáo phải nói rõ
+                    # đã chạm tới URL nào và tiêm vào tham số nào, nếu không người
+                    # đọc không kiểm chứng được phạm vi quét.
+                    "coverage": {
+                        "crawled_urls": crawled_urls,
+                        "spider_urls": spider_urls,
+                        "injection_points": [
+                            {"url": pt.url, "method": pt.method.upper(),
+                             "param": pt.param, "source": pt.source}
+                            for pt in points
+                        ],
+                        "points_by_source": by_source,
+                    },
+                    "zap": zap_info,
                 },
                 recon_summary=recon_summary,
             )
@@ -616,6 +691,7 @@ class Engine:
                         "llm_model": self.cfg.llm_model,
                         "llm_url": self.cfg.llm_url,
                         "llm_timeout": self.cfg.llm_timeout,
+                        "llm_lang": self.cfg.llm_lang,
                     })
                 from webproof.llm_interface import explain_block
                 note["llm_explanation"] = explain_block(adapter, facts)

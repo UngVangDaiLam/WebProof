@@ -1,134 +1,190 @@
 {% extends "base.html" %}
-{% block title %}Compare Scans · WebProof{% endblock %}
+{% block title %}{{ t('compare.title') }}{% endblock %}
 {% block content %}
 <header class="hero">
   <div>
-    <h1>Compare scans</h1>
-    <p class="lead">Select two scan results to compare findings, coverage, and configuration.</p>
+    <h1>{{ t('compare.heading') }}</h1>
+    <p class="lead">{{ t('compare.lead') }}</p>
   </div>
 </header>
 
+{% if mismatch %}
+<div class="compare-warning">
+  <strong>{{ t('compare.mismatch_title') }}</strong>
+  {{ t('compare.mismatch_body') }}
+</div>
+{% endif %}
+
+{% if not targets %}
+<section class="panel empty-state">
+  <p>{{ t('compare.empty') }}</p>
+  <p class="muted">{{ t('compare.empty_hint') }}</p>
+  <a href="/scan" class="btn btn-primary">{{ t('common.launch_scan') }}</a>
+</section>
+{% else %}
+
 <form class="select-form" method="get" action="/compare">
   <div>
-    <label for="sel-a">Scan A</label>
+    <label for="sel-target">{{ t('compare.site') }}</label>
+    <select name="target" id="sel-target">
+      {% for t in targets %}
+      <option value="{{ t }}" {% if t == target %}selected{% endif %}>{{ t }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="sel-a">{{ t('compare.before') }}</label>
     <select name="a" id="sel-a">
-      <option value="">— Select —</option>
-      {% for h in history %}
-      <option value="{{ h.file }}" {% if sel_a == h.file %}selected{% endif %}>
-        {{ h.started_at[:19] }} · {{ h.scan_mode }} · {{ h.total_findings }} findings · {{ "%.0f"|format(h.duration_sec) }}s
+      {% for s in scans %}
+      <option value="{{ s.file }}" {% if sel_a == s.file %}selected{% endif %}>
+        {{ td(s.started_at) }} — {{ s.scan_mode }} — {{ s.verified }} {{ t('compare.verified_of', total=s.total_findings) }}
       </option>
       {% endfor %}
     </select>
   </div>
   <div>
-    <label for="sel-b">Scan B</label>
+    <label for="sel-b">{{ t('compare.after') }}</label>
     <select name="b" id="sel-b">
-      <option value="">— Select —</option>
-      {% for h in history %}
-      <option value="{{ h.file }}" {% if sel_b == h.file %}selected{% endif %}>
-        {{ h.started_at[:19] }} · {{ h.scan_mode }} · {{ h.total_findings }} findings · {{ "%.0f"|format(h.duration_sec) }}s
+      {% for s in scans %}
+      <option value="{{ s.file }}" {% if sel_b == s.file %}selected{% endif %}>
+        {{ td(s.started_at) }} — {{ s.scan_mode }} — {{ s.verified }} {{ t('compare.verified_of', total=s.total_findings) }}
       </option>
       {% endfor %}
     </select>
   </div>
-  <button type="submit" class="btn btn-primary">Compare</button>
+  <button type="submit" class="btn btn-primary">{{ t('compare.submit') }}</button>
 </form>
 
-{% if report_a and report_b %}
+{% if diff %}
 {% set sa = report_a.get('summary', {}) %}
 {% set sb = report_b.get('summary', {}) %}
 {% set ma = report_a.get('scan_metadata', {}) %}
 {% set mb = report_b.get('scan_metadata', {}) %}
 
-<div class="compare-grid">
-  <div class="compare-col">
-    <h3>Scan A — {{ (ma.get('scan_mode','?'))|upper }}</h3>
-    <div class="stat"><span class="stat-label">Started</span><span class="stat-value">{{ report_a.started_at[:19] }}</span></div>
-    <div class="stat"><span class="stat-label">Duration</span><span class="stat-value">{{ "%.1f"|format(report_a.duration_sec) }}s</span></div>
-    <div class="stat"><span class="stat-label">Total findings</span><span class="stat-value">{{ sa.get('total', 0) }}</span></div>
-    <div class="stat"><span class="stat-label">Verified</span><span class="stat-value">{{ sa.get('verified', 0) }}</span></div>
-    <div class="stat"><span class="stat-label">Suspected</span><span class="stat-value">{{ sa.get('suspected', 0) }}</span></div>
-    <div class="stat"><span class="stat-label">FP filtered</span><span class="stat-value">{{ sa.get('false_positives_filtered', 0) }}</span></div>
-    <div class="stat"><span class="stat-label">Requests</span><span class="stat-value">{{ report_a.requests_sent }}</span></div>
-    <div class="stat"><span class="stat-label">URLs crawled</span><span class="stat-value">{{ report_a.urls_crawled }}</span></div>
-    <div class="stat"><span class="stat-label">Checks enabled</span><span class="stat-value">{{ ma.get('enabled_checks', [])|length }} / {{ ma.get('total_checks_available', 22) }}</span></div>
-    {% if ma.get('features') %}
-    <div style="margin-top:.5rem">
-      {% for k, v in ma.features.items() %}
-      <span class="badge" style="background:{% if v %}var(--accent-dim);color:var(--accent){% else %}var(--surface-2);color:var(--text-3){% endif %};margin:2px;font-size:.75rem">{{ k }}</span>
-      {% endfor %}
-    </div>
-    {% endif %}
-  </div>
+{% macro delta(before, after, lower_is_better=true) %}
+  {% set d = after - before %}
+  {% if d == 0 %}<span class="diff-same">{{ t('compare.no_change') }}</span>
+  {% elif (d < 0) == lower_is_better %}<span class="diff-better">{{ '+' if d > 0 }}{{ d }}</span>
+  {% else %}<span class="diff-worse">{{ '+' if d > 0 }}{{ d }}</span>
+  {% endif %}
+{% endmacro %}
 
-  <div class="compare-col">
-    <h3>Scan B — {{ (mb.get('scan_mode','?'))|upper }}</h3>
-    <div class="stat"><span class="stat-label">Started</span><span class="stat-value">{{ report_b.started_at[:19] }}</span></div>
-    <div class="stat"><span class="stat-label">Duration</span><span class="stat-value">{{ "%.1f"|format(report_b.duration_sec) }}s</span></div>
-    <div class="stat"><span class="stat-label">Total findings</span><span class="stat-value">{{ sb.get('total', 0) }}</span></div>
-    <div class="stat"><span class="stat-label">Verified</span><span class="stat-value">{{ sb.get('verified', 0) }}</span></div>
-    <div class="stat"><span class="stat-label">Suspected</span><span class="stat-value">{{ sb.get('suspected', 0) }}</span></div>
-    <div class="stat"><span class="stat-label">FP filtered</span><span class="stat-value">{{ sb.get('false_positives_filtered', 0) }}</span></div>
-    <div class="stat"><span class="stat-label">Requests</span><span class="stat-value">{{ report_b.requests_sent }}</span></div>
-    <div class="stat"><span class="stat-label">URLs crawled</span><span class="stat-value">{{ report_b.urls_crawled }}</span></div>
-    <div class="stat"><span class="stat-label">Checks enabled</span><span class="stat-value">{{ mb.get('enabled_checks', [])|length }} / {{ mb.get('total_checks_available', 22) }}</span></div>
-    {% if mb.get('features') %}
-    <div style="margin-top:.5rem">
-      {% for k, v in mb.features.items() %}
-      <span class="badge" style="background:{% if v %}var(--accent-dim);color:var(--accent){% else %}var(--surface-2);color:var(--text-3){% endif %};margin:2px;font-size:.75rem">{{ k }}</span>
-      {% endfor %}
-    </div>
-    {% endif %}
-  </div>
-</div>
-
-<section class="panel" style="margin-top:1.5rem">
-  <div class="panel-heading"><h2>Finding Diff</h2><span class="panel-caption">vulnerabilities found in A vs B</span></div>
+{% macro rows(items, kind) %}
+<div class="table-shell{% if kind == 'same' %} table-scroll{% endif %}">
   <table class="diff-table">
-    <thead><tr><th>Type</th><th>URL</th><th>Param</th><th>Status</th><th>In A</th><th>In B</th></tr></thead>
-    <tbody id="diff-body"></tbody>
+    <thead>
+      <tr>
+        <th>{{ t('common.severity') }}</th><th>{{ t('common.type') }}</th><th>{{ t('common.location') }}</th><th>{{ t('common.param') }}</th>
+        <th>{% if kind == 'same' %}{{ t('compare.status_both') }}{% else %}{{ t('common.status') }}{% endif %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in items %}
+      <tr>
+        <td><span class="badge sev-{{ r.severity }}">{{ t('sev.' ~ r.severity) }}</span></td>
+        <td>{{ r.vuln_type }}</td>
+        <td class="mono url-cell" title="{{ r.url }}">{{ r.url|truncate(70) }}</td>
+        <td class="mono">{{ r.param }}</td>
+        <td>
+          {% if kind == 'fixed' %}<span class="badge status-{{ r.status_a }}">{{ t('common.' ~ r.status_a) }}</span>
+          {% elif kind == 'new' %}<span class="badge status-{{ r.status_b }}">{{ t('common.' ~ r.status_b) }}</span>
+          {% else %}
+            <span class="badge status-{{ r.status_a }}">{{ t('common.' ~ r.status_a) }}</span>
+            {% if r.status_a != r.status_b %}<span class="status-arrow">→</span><span class="badge status-{{ r.status_b }}">{{ t('common.' ~ r.status_b) }}</span>{% endif %}
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
   </table>
+</div>
+{% endmacro %}
+
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{{ t('compare.what_changed') }}</h2>
+    <span class="panel-caption">{{ target }}</span>
+  </div>
+  <div class="diff-tally">
+    {# Colour carries meaning only when there is something to report: a zero
+       in either column is neutral news, not a good or a bad result. #}
+    <div class="diff-stat">
+      <span class="n{% if diff.fixed %} diff-better{% endif %}">{{ diff.fixed|length }}</span>
+      <span class="k">{{ t('compare.gone') }}</span>
+    </div>
+    <div class="diff-stat">
+      <span class="n{% if diff.new %} diff-worse{% endif %}">{{ diff.new|length }}</span>
+      <span class="k">{{ t('compare.new') }}</span>
+    </div>
+    <div class="diff-stat">
+      <span class="n">{{ diff.same|length }}</span>
+      <span class="k">{{ t('compare.still') }}</span>
+    </div>
+  </div>
+  <p class="hint diff-note">{{ t('compare.match_note') }}</p>
 </section>
 
-<script>
-(function(){
-  var fA = {{ report_a.get('findings',[])|tojson }};
-  var fB = {{ report_b.get('findings',[])|tojson }};
-  function key(f){ return f.check_id + '|' + f.url + '|' + f.param + '|' + f.payload; }
-  var keysA = new Set(fA.map(key));
-  var keysB = new Set(fB.map(key));
-  var allMap = {};
-  fA.forEach(function(f){ var k=key(f); allMap[k] = allMap[k]||{f:f,inA:false,inB:false}; allMap[k].inA=true; });
-  fB.forEach(function(f){ var k=key(f); allMap[k] = allMap[k]||{f:f,inA:false,inB:false}; allMap[k].inB=true; });
-  var tbody = document.getElementById('diff-body');
-  var entries = Object.values(allMap);
-  entries.sort(function(a,b){ return (a.inA===a.inB?1:0) - (b.inA===b.inB?1:0); });
-  entries.forEach(function(e){
-    var cls = '';
-    if(e.inB && !e.inA) cls = 'vuln-new';
-    if(e.inA && !e.inB) cls = 'vuln-gone';
-    var tr = document.createElement('tr');
-    tr.className = cls;
-    tr.innerHTML = '<td>'+(e.f.vuln_type||e.f.check_id)+'</td><td class="mono" style="max-width:300px;overflow:hidden;text-overflow:ellipsis">'+e.f.url+'</td><td>'+e.f.param+'</td><td>'+e.f.status+'</td>'
-      +'<td style="text-align:center;color:'+(e.inA?'var(--accent)':'var(--text-3)')+'">'+(e.inA?'✓':'—')+'</td>'
-      +'<td style="text-align:center;color:'+(e.inB?'var(--accent)':'var(--text-3)')+'">'+(e.inB?'✓':'—')+'</td>';
-    tbody.appendChild(tr);
-  });
-  if(!entries.length){ tbody.innerHTML='<tr><td colspan="6" style="text-align:center;color:#64748b;padding:2rem">No findings to compare</td></tr>'; }
-})();
-</script>
+<div class="compare-grid">
+  <div class="compare-col">
+    <h3>{{ t('compare.before') }} — {{ ma.get('scan_mode','?') }}</h3>
+    <div class="stat"><span class="stat-label">{{ t('history.started') }}</span><span class="stat-value mono">{{ td(report_a.started_at) }}</span></div>
+    <div class="stat"><span class="stat-label">{{ t('common.verified')|capitalize }}</span><span class="stat-value">{{ sa.get('verified', 0) }}</span></div>
+    <div class="stat"><span class="stat-label">{{ t('compare.total_findings') }}</span><span class="stat-value">{{ sa.get('total', 0) }}</span></div>
+    <div class="stat"><span class="stat-label">{{ t('index.urls_crawled') }}</span><span class="stat-value">{{ report_a.urls_crawled }}</span></div>
+    <div class="stat"><span class="stat-label">{{ t('history.requests') }}</span><span class="stat-value">{{ report_a.requests_sent }}</span></div>
+    <div class="stat"><span class="stat-label">{{ t('history.duration') }}</span><span class="stat-value">{{ dur(report_a.duration_sec) }}</span></div>
+    <div class="stat"><span class="stat-label">{{ t('compare.checks_enabled') }}</span><span class="stat-value">{{ ma.get('enabled_checks', [])|length }} / {{ ma.get('total_checks_available', 22) }}</span></div>
+  </div>
+  <div class="compare-col">
+    <h3>{{ t('compare.after') }} — {{ mb.get('scan_mode','?') }}</h3>
+    <div class="stat"><span class="stat-label">{{ t('history.started') }}</span><span class="stat-value mono">{{ td(report_b.started_at) }}</span></div>
+    <div class="stat"><span class="stat-label">{{ t('common.verified')|capitalize }}</span><span class="stat-value">{{ sb.get('verified', 0) }} {{ delta(sa.get('verified', 0), sb.get('verified', 0)) }}</span></div>
+    <div class="stat"><span class="stat-label">{{ t('compare.total_findings') }}</span><span class="stat-value">{{ sb.get('total', 0) }} {{ delta(sa.get('total', 0), sb.get('total', 0)) }}</span></div>
+    <div class="stat"><span class="stat-label">{{ t('index.urls_crawled') }}</span><span class="stat-value">{{ report_b.urls_crawled }} {{ delta(report_a.urls_crawled, report_b.urls_crawled, false) }}</span></div>
+    <div class="stat"><span class="stat-label">{{ t('history.requests') }}</span><span class="stat-value">{{ report_b.requests_sent }}</span></div>
+    <div class="stat"><span class="stat-label">{{ t('history.duration') }}</span><span class="stat-value">{{ dur(report_b.duration_sec) }}</span></div>
+    <div class="stat"><span class="stat-label">{{ t('compare.checks_enabled') }}</span><span class="stat-value">{{ mb.get('enabled_checks', [])|length }} / {{ mb.get('total_checks_available', 22) }}</span></div>
+  </div>
+</div>
 
-{% elif sel_a or sel_b %}
-<div class="panel" style="text-align:center;padding:3rem;color:#64748b">
-  Select two scans to compare. Run multiple scans with different modes to see the difference.
+{% if ma.get('enabled_checks') and mb.get('enabled_checks')
+      and ma.get('enabled_checks')|length != mb.get('enabled_checks')|length %}
+<div class="compare-warning subtle">
+  {{ t('compare.coverage_warning') }}
 </div>
-{% else %}
-<div class="panel" style="text-align:center;padding:3rem;color:#64748b">
-  {% if history %}
-    Select two scans above to start comparing.
-  {% else %}
-    No scan history yet. Run a scan first — each scan is saved with a timestamp for comparison.
-  {% endif %}
-</div>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{{ t('compare.gone_heading') }} <span class="count-pill">{{ diff.fixed|length }}</span></h2>
+    <span class="panel-caption">{{ t('compare.gone_caption') }}</span>
+  </div>
+  {% if diff.fixed %}{{ rows(diff.fixed, 'fixed') }}
+  {% else %}<p class="muted">{{ t('compare.gone_empty') }}</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{{ t('compare.new_heading') }} <span class="count-pill">{{ diff.new|length }}</span></h2>
+    <span class="panel-caption">{{ t('compare.new_caption') }}</span>
+  </div>
+  {% if diff.new %}{{ rows(diff.new, 'new') }}
+  {% else %}<p class="muted">{{ t('compare.new_empty') }}</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{{ t('compare.still_heading') }} <span class="count-pill">{{ diff.same|length }}</span></h2>
+    <span class="panel-caption">{% if diff.changed %}{{ t('compare.still_changed', n=diff.changed|length) }}{% else %}{{ t('compare.still_caption') }}{% endif %}</span>
+  </div>
+  {% if diff.same %}{{ rows(diff.same, 'same') }}
+  {% else %}<p class="muted">{{ t('compare.still_empty') }}</p>{% endif %}
+</section>
+
+{% elif not mismatch %}
+<section class="panel empty-state">
+  <p>{{ t('compare.pick') }}</p>
+</section>
+{% endif %}
 {% endif %}
 {% endblock %}

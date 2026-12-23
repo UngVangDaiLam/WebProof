@@ -31,26 +31,74 @@
     rows.forEach(function(r){r.style.display='none'});
     list.slice((page-1)*pageSize,page*pageSize).forEach(function(r){r.style.display=''});
     if(count) count.textContent=list.length;
-    if(pagination){
-      pagination.innerHTML='';
-      for(var i=1;i<=pages;i++){
-        var b=document.createElement('button');
-        b.className='page-btn'+(i===page?' active':'');
-        b.textContent=i;
-        b.onclick=function(){page=Number(this.textContent);render()};
-        pagination.appendChild(b);
-      }
+    if(pagination) renderPagination(pages,list.length);
+  }
+
+  /* Condensed pagination: first, prev, a window around the current page, next, last.
+     A flat list of every page overflowed the row once a scan produced 20+ pages. */
+  function pageNumbers(pages,cur){
+    if(pages<=7){var all=[];for(var i=1;i<=pages;i++)all.push(i);return all;}
+    var out=[1], from=Math.max(2,cur-1), to=Math.min(pages-1,cur+1);
+    if(cur<=3){from=2;to=4;}
+    if(cur>=pages-2){from=pages-3;to=pages-1;}
+    if(from>2) out.push('gap');
+    for(var p=from;p<=to;p++) out.push(p);
+    if(to<pages-1) out.push('gap');
+    out.push(pages);
+    return out;
+  }
+
+  function renderPagination(pages,totalRows){
+    pagination.innerHTML='';
+    function go(n){return function(){page=n;render();window.scrollTo({top:document.getElementById('findings-table').offsetTop-80,behavior:'smooth'})}}
+    function stepBtn(text,target,disabled){
+      var b=document.createElement('button');
+      b.className='page-btn page-step';
+      b.textContent=text;
+      b.disabled=disabled;
+      if(!disabled) b.onclick=go(target);
+      return b;
     }
+    if(pages>1){
+      pagination.appendChild(stepBtn('Prev',page-1,page<=1));
+      pageNumbers(pages,page).forEach(function(n){
+        if(n==='gap'){
+          var s=document.createElement('span');
+          s.className='page-gap'; s.textContent='…';
+          pagination.appendChild(s);
+          return;
+        }
+        var b=document.createElement('button');
+        b.className='page-btn'+(n===page?' active':'');
+        b.textContent=n;
+        b.onclick=go(n);
+        pagination.appendChild(b);
+      });
+      pagination.appendChild(stepBtn('Next',page+1,page>=pages));
+    }
+    var info=document.createElement('span');
+    info.className='page-info';
+    var from=totalRows?((page-1)*pageSize+1):0, to=Math.min(page*pageSize,totalRows);
+    info.textContent=from+'–'+to+' of '+totalRows;
+    pagination.appendChild(info);
   }
 
   [search,status,severity,type].forEach(function(el){if(el)el.addEventListener('input',function(){page=1;render()})});
   var clear=document.getElementById('clear-filters');
   if(clear) clear.onclick=function(){search.value='';status.value='';severity.value='';type.value='';page=1;render()};
 
-  table.querySelectorAll('th[data-sort]').forEach(function(th){
-    th.onclick=function(){
-      var key=th.dataset.sort, dir=th.dataset.dir==='1'?-1:1;
-      th.dataset.dir=dir;
+  /* Sort controls are <button>s inside the <th>, so Enter/Space work for free
+     and no keydown handler is needed. aria-sort on the header tells a screen
+     reader which column is sorted and which way. */
+  table.querySelectorAll('button.th-sort').forEach(function(btn){
+    btn.onclick=function(){
+      var th=btn.closest('th');
+      var key=btn.dataset.sort, dir=btn.dataset.dir==='1'?-1:1;
+      btn.dataset.dir=dir;
+      table.querySelectorAll('th[aria-sort]').forEach(function(o){
+        if(o!==th) o.removeAttribute('aria-sort');
+      });
+      th.setAttribute('aria-sort', dir===1?'ascending':'descending');
       rows.sort(function(a,b){
         var av=key==='cvss'?+a.dataset.cvss:key==='severity'?({Critical:4,High:3,Medium:2,Low:1,Unrated:0}[a.dataset.severity]||0):a.dataset[key==='type'?'type':'status'];
         var bv=key==='cvss'?+b.dataset.cvss:key==='severity'?({Critical:4,High:3,Medium:2,Low:1,Unrated:0}[b.dataset.severity]||0):b.dataset[key==='type'?'type':'status'];
@@ -72,35 +120,91 @@
   });
   render();
 
-  /* Charts — palette matched to design system */
+  /* Charts.
+     Colours are looked up BY KEY, never by position: the old positional arrays
+     painted `verified` grey and `observed` proof-green, and swapped Low/Medium. */
   var data=window.WEBPROOF_REPORT||{}, sum=data.summary||{};
   if(window.Chart){
-    var gridColor = '#1e2633';
-    var tickColor = '#5f6b7e';
-    var common={
-      plugins:{legend:{labels:{color:tickColor,font:{family:'Inter'}}}},
-      scales:{
-        x:{ticks:{color:tickColor},grid:{color:gridColor}},
-        y:{ticks:{color:tickColor},grid:{color:gridColor}}
-      }
-    };
-    function chart(id,type,labels,values,colors,label){
-      var el=document.getElementById(id);
-      if(!el) return;
-      new Chart(el,{
-        type:type,
-        data:{labels:labels,datasets:[{label:label||'',data:values,backgroundColor:colors,borderWidth:0}]},
-        options:{responsive:true,maintainAspectRatio:false,
-          plugins:{legend:{display:type==='doughnut',labels:common.plugins.legend.labels}},
-          scales:type==='doughnut'?{}:common.scales}
+    var gridColor='#1e2633', tickColor='#98a2b3';
+    var STATUS_COLORS={verified:'#30d59b',suspected:'#e9a73c',observed:'#4f9bf0',unconfirmed:'#6b7686',refuted:'#f2555a'};
+    var SEVERITY_COLORS={Critical:'#f2555a',High:'#f5913f',Medium:'#e9b949',Low:'#6fae98',Unrated:'#5f6b7e'};
+    var STATUS_ORDER=['verified','suspected','observed','unconfirmed','refuted'];
+    var SEVERITY_ORDER=['Critical','High','Medium','Low','Unrated'];
+
+    function ordered(obj,order){
+      var keys=Object.keys(obj||{});
+      keys.sort(function(a,b){
+        var ia=order.indexOf(a), ib=order.indexOf(b);
+        if(ia<0) ia=order.length; if(ib<0) ib=order.length;
+        return ia-ib;
+      });
+      return keys;
+    }
+    function paint(keys,map,fallback){
+      return keys.map(function(k){ return map[k]||fallback; });
+    }
+
+    var bs=sum.by_status||{}, bv=sum.by_severity||{}, bt=sum.by_type||{};
+
+    // Status — doughnut, legend below so the ring is not squeezed to one side.
+    var CI={};
+    try{
+      var ciEl=document.getElementById('chart-i18n');
+      if(ciEl) CI=JSON.parse(ciEl.textContent);
+    }catch(e){}
+    function label(k){ return CI[k]||k; }
+    function wrapLabel(k){ var v=label(k); return v.indexOf(' ')>0?v.split(' '):v; }
+
+    var sKeys=ordered(bs,STATUS_ORDER);
+    var statusEl=document.getElementById('status-chart');
+    if(statusEl && sKeys.length) new Chart(statusEl,{
+      type:'doughnut',
+      data:{labels:sKeys.map(label),datasets:[{data:sKeys.map(function(k){return bs[k]}),
+        backgroundColor:paint(sKeys,STATUS_COLORS,'#6b7686'),borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,cutout:'58%',
+        layout:{padding:4},
+        plugins:{legend:{position:'bottom',labels:{color:tickColor,boxWidth:10,boxHeight:10,
+          padding:12,font:{family:'Inter',size:11},usePointStyle:true,pointStyle:'rectRounded'}}}}
+    });
+
+    // Severity — Unrated is excluded: it dwarfed the bars that matter
+    // (365 of 427 on a typical scan), leaving Critical/High invisible.
+    // Its count is reported as a note under the chart instead.
+    var vKeys=ordered(bv,SEVERITY_ORDER).filter(function(k){return k!=='Unrated'});
+    var noteEl=document.getElementById('severity-note');
+    if(noteEl){
+      var unrated=bv.Unrated||0;
+      var tpl=unrated===1?CI.note_one:CI.note_many;
+      noteEl.textContent=unrated&&tpl?tpl.replace('{n}',unrated):'';
+    }
+    var sevEl=document.getElementById('severity-chart');
+    if(sevEl && vKeys.length) new Chart(sevEl,{
+      type:'bar',
+      data:{labels:vKeys.map(wrapLabel),datasets:[{data:vKeys.map(function(k){return bv[k]}),
+        backgroundColor:paint(vKeys,SEVERITY_COLORS,'#5f6b7e'),borderWidth:0,borderRadius:3,maxBarThickness:46}]},
+      options:{responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{displayColors:false}},
+        scales:{x:{ticks:{color:tickColor,font:{family:'Inter',size:11},maxRotation:0,minRotation:0,autoSkip:false},grid:{display:false}},
+                y:{beginAtZero:true,ticks:{color:tickColor,precision:0,font:{family:'Inter',size:11}},grid:{color:gridColor}}}}
+    });
+
+    // Vulnerability types — horizontal bars. Vertical ones overlapped their
+    // labels into an unreadable diagonal smear once names got long.
+    var tKeys=Object.keys(bt).sort(function(a,b){return bt[b]-bt[a]}).slice(0,12);
+    var typeEl=document.getElementById('type-chart');
+    if(typeEl && tKeys.length){
+      typeEl.parentElement.style.height=Math.max(230,tKeys.length*26+40)+'px';
+      new Chart(typeEl,{
+        type:'bar',
+        data:{labels:tKeys,datasets:[{data:tKeys.map(function(k){return bt[k]}),
+          backgroundColor:'#8b93f8',borderWidth:0,borderRadius:3,maxBarThickness:16}]},
+        options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+          plugins:{legend:{display:false},tooltip:{displayColors:false}},
+          scales:{x:{beginAtZero:true,ticks:{color:tickColor,precision:0,font:{family:'Inter',size:11}},grid:{color:gridColor}},
+                  y:{ticks:{color:tickColor,font:{family:'Inter',size:11},autoSkip:false,
+                      callback:function(v){var s=this.getLabelForValue(v);return s.length>26?s.slice(0,25)+'…':s}},
+                     grid:{display:false}}}}
       });
     }
-    var bs=sum.by_status||{}, bv=sum.by_severity||{}, bt=sum.by_type||{};
-    chart('status-chart','doughnut',Object.keys(bs),Object.values(bs),
-      ['#30d59b','#e9a73c','#4f9bf0','#6b7686','#f2555a']);
-    chart('severity-chart','bar',Object.keys(bv),Object.values(bv),
-      ['#f2555a','#f5913f','#e9b949','#6fae98','#5f6b7e'],'Số lượng');
-    chart('type-chart','bar',Object.keys(bt),Object.values(bt),
-      ['#8b93f8'],'Số lượng');
   }
 })();

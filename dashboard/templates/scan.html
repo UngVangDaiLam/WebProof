@@ -1,25 +1,25 @@
 {% extends "base.html" %}
-{% block title %}New Scan · WebProof{% endblock %}
+{% block title %}{{ t('scan.title') }}{% endblock %}
 {% block content %}
 <header class="hero">
   <div>
-    <h1>Launch a scan</h1>
-    <p class="lead">Configure target, authentication, checks, and scan intensity.</p>
+    <h1>{{ t('common.launch_scan') }}</h1>
+    <p class="lead">{{ t('scan.lead') }}</p>
   </div>
 </header>
 
 <div id="scan-banner" class="panel scan-banner {% if scan_state.running %}active{% endif %}" style="{% if not scan_state.running %}display:none{% endif %}">
   <div class="scan-progress">
     <span class="live-dot"></span>
-    <strong>Scan running...</strong>
-    <span id="scan-progress-text">Initializing</span>
+    <strong>{{ t('scan.running') }}</strong>
+    <span id="scan-progress-text">{{ t('scan.initializing') }}</span>
   </div>
-  <button class="btn btn-danger" id="stop-btn" type="button">Stop</button>
+  <button class="btn btn-danger" id="stop-btn" type="button">{{ t('scan.stop') }}</button>
 </div>
 
 {% if scan_state.error %}
 <div class="scan-error">
-  <strong>Last scan error:</strong> {{ scan_state.error }}
+  <strong>{{ t('scan.last_error') }}</strong> {{ scan_state.error }}
 </div>
 {% endif %}
 
@@ -27,15 +27,15 @@
 
   <!-- Target -->
   <section class="panel">
-    <h2>Target</h2>
+    <h2>{{ t('scan.target') }}</h2>
     <div class="form-group">
-      <label for="target">Target URL</label>
+      <label for="target">{{ t('scan.target_url') }}</label>
       <input type="url" id="target" name="target" required
              value="{{ config.get('target', '') }}"
              placeholder="http://target:port" class="input-mono">
     </div>
     <div class="form-group">
-      <label for="scope_hosts">Scope hosts <small style="color:var(--text-3)">(comma separated, auto-derived if empty)</small></label>
+      <label for="scope_hosts">{{ t('scan.scope_hosts') }} <small style="color:var(--text-3)">{{ t('scan.scope_hint') }}</small></label>
       <input type="text" id="scope_hosts" name="scope_hosts"
              value="{{ config.get('scope_hosts', [])|join(', ') }}"
              placeholder="host:port" class="input-mono">
@@ -45,28 +45,28 @@
   <!-- Authentication -->
   <section class="panel" id="auth-section">
     <div class="auth-toggle">
-      <h2 style="margin:0">Authentication</h2>
+      <h2 style="margin:0">{{ t('scan.auth') }}</h2>
       <label class="checkbox-label">
         <input type="checkbox" id="auth_enabled" name="auth_enabled"
                {% if config.get('auth') %}checked{% endif %}
                onchange="document.getElementById('auth-fields').style.display=this.checked?'':'none'">
-        Requires login
+        {{ t('scan.requires_login') }}
       </label>
     </div>
     <div id="auth-fields" style="{% if not config.get('auth') %}display:none{% endif %}">
       <div class="form-row" style="grid-template-columns:1fr 2fr">
         <div class="form-group">
-          <label for="auth_method">Method</label>
+          <label for="auth_method">{{ t('scan.method') }}</label>
           <select id="auth_method" name="auth_method">
             {% set am = config.get('auth', {}).get('method', 'form') %}
-            <option value="form" {% if am == 'form' %}selected{% endif %}>Form-based</option>
-            <option value="json" {% if am == 'json' %}selected{% endif %}>JSON / API</option>
-            <option value="basic" {% if am == 'basic' %}selected{% endif %}>HTTP Basic</option>
-            <option value="oauth2" {% if am == 'oauth2' %}selected{% endif %}>OAuth2</option>
+            <option value="form" {% if am == 'form' %}selected{% endif %}>{{ t('scan.m_form') }}</option>
+            <option value="json" {% if am == 'json' %}selected{% endif %}>{{ t('scan.m_json') }}</option>
+            <option value="basic" {% if am == 'basic' %}selected{% endif %}>{{ t('scan.m_basic') }}</option>
+            <option value="oauth2" {% if am == 'oauth2' %}selected{% endif %}>{{ t('scan.m_oauth') }}</option>
           </select>
         </div>
         <div class="form-group">
-          <label for="auth_login_url">Login URL</label>
+          <label for="auth_login_url">{{ t('scan.login_url') }}</label>
           <input type="url" id="auth_login_url" name="auth_login_url"
                  value="{{ config.get('auth', {}).get('login_url', '') }}"
                  placeholder="http://target/login.php" class="input-mono">
@@ -74,19 +74,19 @@
       </div>
       <div class="form-row" style="grid-template-columns:1fr 1fr 2fr">
         <div class="form-group">
-          <label for="auth_username">Username</label>
+          <label for="auth_username">{{ t('scan.username') }}</label>
           <input type="text" id="auth_username" name="auth_username"
                  value="{{ config.get('auth', {}).get('username', '') }}"
                  placeholder="admin" autocomplete="off">
         </div>
         <div class="form-group">
-          <label for="auth_password">Password</label>
+          <label for="auth_password">{{ t('scan.password') }}</label>
           <input type="text" id="auth_password" name="auth_password"
                  value="{{ config.get('auth', {}).get('password', '') }}"
                  placeholder="password" autocomplete="off" class="input-mono">
         </div>
         <div class="form-group">
-          <label for="auth_indicator">Logged-in indicator <small style="color:var(--text-3)">(text visible after login)</small></label>
+          <label for="auth_indicator">{{ t('scan.indicator') }} <small style="color:var(--text-3)">{{ t('scan.indicator_hint') }}</small></label>
           <input type="text" id="auth_indicator" name="auth_indicator"
                  value="{{ config.get('auth', {}).get('logged_in_indicator', '') }}"
                  placeholder="Logout">
@@ -94,52 +94,52 @@
       </div>
       <div class="form-row" style="grid-template-columns:1fr 1fr 1fr">
         <div class="form-group">
-          <label for="auth_username_field">Username field name</label>
+          <label for="auth_username_field">{{ t('scan.username_field') }}</label>
           <input type="text" id="auth_username_field" name="auth_username_field"
                  value="{{ config.get('auth', {}).get('username_field', 'username') }}"
                  placeholder="username" class="input-mono">
         </div>
         <div class="form-group">
-          <label for="auth_password_field">Password field name</label>
+          <label for="auth_password_field">{{ t('scan.password_field') }}</label>
           <input type="text" id="auth_password_field" name="auth_password_field"
                  value="{{ config.get('auth', {}).get('password_field', 'password') }}"
                  placeholder="password" class="input-mono">
         </div>
         <div class="form-group">
-          <label for="auth_csrf_field">CSRF field name <small style="color:var(--text-3)">(để trống nếu không có)</small></label>
+          <label for="auth_csrf_field">{{ t('scan.csrf_field') }} <small style="color:var(--text-3)">{{ t('scan.csrf_hint') }}</small></label>
           <input type="text" id="auth_csrf_field" name="auth_csrf_field"
                  value="{{ config.get('auth', {}).get('csrf_field', '') }}"
                  placeholder="user_token" class="input-mono">
         </div>
       </div>
       <div class="form-group">
-        <label for="auth_extra_params">Extra login params
-          <small style="color:var(--text-3)">(trường ẩn / nút submit / tham số gửi kèm — dạng <code>key=value</code>, cách nhau bằng dấu phẩy)</small>
+        <label for="auth_extra_params">{{ t('scan.extra_params') }}
+          <small style="color:var(--text-3)">{{ t('scan.extra_hint')|safe }}</small>
         </label>
         <input type="text" id="auth_extra_params" name="auth_extra_params"
                value="{% for k, v in config.get('auth', {}).get('extra_login_params', {}).items() %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}"
                placeholder="security_level=0, form=submit" class="input-mono">
-        <small class="form-hint">VD bWAPP: <code>security_level=0, form=submit</code> — nhiều app cần gửi kèm giá trị nút submit hoặc trường ẩn thì login mới thành công.</small>
+        <small class="form-hint">{{ t('scan.extra_example')|safe }}</small>
       </div>
     </div>
   </section>
 
   <!-- Scan settings -->
   <section class="panel">
-    <h2>Scan intensity</h2>
+    <h2>{{ t('scan.intensity') }}</h2>
     <div class="form-group">
       <div class="mode-selector">
-        <label class="mode-btn" data-mode="passive"><input type="radio" name="scan_mode" value="passive" {% if config.get('scan_mode') == 'passive' %}checked{% endif %}> Passive</label>
-        <label class="mode-btn" data-mode="safe"><input type="radio" name="scan_mode" value="safe" {% if config.get('scan_mode', 'safe') == 'safe' %}checked{% endif %}> Safe</label>
-        <label class="mode-btn" data-mode="moderate"><input type="radio" name="scan_mode" value="moderate" {% if config.get('scan_mode') == 'moderate' %}checked{% endif %}> Moderate</label>
-        <label class="mode-btn" data-mode="full"><input type="radio" name="scan_mode" value="full" {% if config.get('scan_mode') == 'full' %}checked{% endif %}> Full</label>
-        <label class="mode-btn" data-mode="aggressive"><input type="radio" name="scan_mode" value="aggressive" {% if config.get('scan_mode') == 'aggressive' %}checked{% endif %}> Aggressive</label>
+        <label class="mode-btn" data-mode="passive"><input type="radio" name="scan_mode" value="passive" {% if config.get('scan_mode') == 'passive' %}checked{% endif %}> {{ t('mode.passive') }}</label>
+        <label class="mode-btn" data-mode="safe"><input type="radio" name="scan_mode" value="safe" {% if config.get('scan_mode', 'safe') == 'safe' %}checked{% endif %}> {{ t('mode.safe') }}</label>
+        <label class="mode-btn" data-mode="moderate"><input type="radio" name="scan_mode" value="moderate" {% if config.get('scan_mode') == 'moderate' %}checked{% endif %}> {{ t('mode.moderate') }}</label>
+        <label class="mode-btn" data-mode="full"><input type="radio" name="scan_mode" value="full" {% if config.get('scan_mode') == 'full' %}checked{% endif %}> {{ t('mode.full') }}</label>
+        <label class="mode-btn" data-mode="aggressive"><input type="radio" name="scan_mode" value="aggressive" {% if config.get('scan_mode') == 'aggressive' %}checked{% endif %}> {{ t('mode.aggressive') }}</label>
       </div>
       <div id="mode-tooltip" class="mode-tooltip"></div>
     </div>
     <div class="form-row" style="grid-template-columns:1fr 1fr;margin-top:10px">
       <div class="form-group">
-        <label for="rate_limit">Rate limit (req/s)</label>
+        <label for="rate_limit">{{ t('scan.rate_limit') }}</label>
         <input type="number" id="rate_limit" name="rate_limit" min="1" max="100"
                value="{{ config.get('rate_limit', 10) }}">
       </div>
@@ -147,27 +147,27 @@
         <label class="checkbox-label">
           <input type="checkbox" id="use_llm" name="use_llm"
                  {% if config.get('use_llm') %}checked{% endif %}>
-          LLM enrichment
+          {{ t('scan.llm_enrich') }}
         </label>
       </div>
     </div>
-    <small class="form-hint">LLM uses Ollama locally (gemma2:9b). No scan data leaves your machine.</small>
+    <small class="form-hint">{{ t('scan.llm_hint') }}</small>
   </section>
 
   <!-- Checks grouped by category -->
   <section class="panel">
     <div class="auth-toggle">
-      <h2 style="margin:0">Checks to run</h2>
+      <h2 style="margin:0">{{ t('scan.checks') }}</h2>
       <div class="form-actions-inline">
-        <button type="button" class="btn btn-ghost btn-sm" id="select-all-checks">Select all</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="deselect-all-checks">Deselect all</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="select-all-checks">{{ t('scan.select_all') }}</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="deselect-all-checks">{{ t('scan.deselect_all') }}</button>
       </div>
     </div>
 
     {% set enabled = config.get('enabled_checks', ['sqli','xss','cmdi','ssti','xxe','nosqli','path-traversal','lfi','rfi','ssrf','http-smuggling','deserialization','csrf','open-redirect','cors','crlf','session-fixation','security-headers','host-header','jwt','websocket','idor']) %}
 
     <div class="check-group">
-      <h3 class="check-group-title">Injection</h3>
+      <h3 class="check-group-title">{{ t('scan.g_injection') }}</h3>
       <div class="checks-grid">
         {% for check in ['sqli', 'xss', 'cmdi', 'ssti', 'xxe', 'nosqli'] %}
         <label class="checkbox-label check-item">
@@ -179,7 +179,7 @@
     </div>
 
     <div class="check-group">
-      <h3 class="check-group-title">File & Path</h3>
+      <h3 class="check-group-title">{{ t('scan.g_file') }}</h3>
       <div class="checks-grid">
         {% for check in ['path-traversal', 'lfi', 'rfi'] %}
         <label class="checkbox-label check-item">
@@ -191,7 +191,7 @@
     </div>
 
     <div class="check-group">
-      <h3 class="check-group-title">Server-side</h3>
+      <h3 class="check-group-title">{{ t('scan.g_server') }}</h3>
       <div class="checks-grid">
         {% for check in ['ssrf', 'http-smuggling', 'deserialization'] %}
         <label class="checkbox-label check-item">
@@ -203,7 +203,7 @@
     </div>
 
     <div class="check-group">
-      <h3 class="check-group-title">Client-side & Session</h3>
+      <h3 class="check-group-title">{{ t('scan.g_client') }}</h3>
       <div class="checks-grid">
         {% for check in ['csrf', 'open-redirect', 'cors', 'crlf', 'session-fixation'] %}
         <label class="checkbox-label check-item">
@@ -215,7 +215,7 @@
     </div>
 
     <div class="check-group">
-      <h3 class="check-group-title">Configuration & Auth</h3>
+      <h3 class="check-group-title">{{ t('scan.g_config') }}</h3>
       <div class="checks-grid">
         {% for check in ['security-headers', 'host-header', 'jwt', 'websocket', 'idor'] %}
         <label class="checkbox-label check-item">
@@ -230,46 +230,46 @@
   <div class="form-actions">
     <button type="submit" class="btn btn-primary btn-lg" id="launch-btn"
             {% if scan_state.running %}disabled{% endif %}>
-      Launch scan
+      {{ t('scan.submit') }}
     </button>
   </div>
 </form>
 
 <!-- Scan progress detail -->
 <div id="scan-detail" class="panel" style="display:none">
-  <h2>Scan progress</h2>
+  <h2>{{ t('scan.progress') }}</h2>
 
   <!-- Phase Pipeline -->
   <div class="phase-pipeline" id="phase-pipeline">
     <div class="phase-step" id="phase-recon" data-phase="recon">
       <span class="phase-icon"></span>
-      <span class="phase-label">Recon</span>
+      <span class="phase-label">{{ t('scan.p_recon') }}</span>
     </div>
     <div class="phase-arrow"></div>
     <div class="phase-step" id="phase-auth" data-phase="auth">
       <span class="phase-icon"></span>
-      <span class="phase-label">Auth</span>
+      <span class="phase-label">{{ t('scan.p_auth') }}</span>
     </div>
     <div class="phase-arrow"></div>
     <div class="phase-step" id="phase-spider" data-phase="spider">
       <span class="phase-icon"></span>
-      <span class="phase-label">Spider</span>
+      <span class="phase-label">{{ t('scan.p_spider') }}</span>
     </div>
     <div class="phase-arrow"></div>
     <div class="phase-step" id="phase-detect" data-phase="detect">
       <span class="phase-icon"></span>
-      <span class="phase-label">Detect</span>
+      <span class="phase-label">{{ t('scan.p_detect') }}</span>
     </div>
     <div class="phase-arrow"></div>
     <div class="phase-step" id="phase-report" data-phase="report">
       <span class="phase-icon"></span>
-      <span class="phase-label">Report</span>
+      <span class="phase-label">{{ t('scan.p_report') }}</span>
     </div>
   </div>
 
   <!-- Current status -->
   <div class="scan-status-row" id="scan-status-detail">
-    <span id="prog-detail" class="scan-status-text">Đang chuẩn bị...</span>
+    <span id="prog-detail" class="scan-status-text">{{ t('scan.preparing') }}</span>
   </div>
 
   <!-- Progress bar -->
@@ -279,10 +279,10 @@
 
   <!-- Stats grid -->
   <div class="progress-stats">
-    <div><strong>Injection points:</strong> <span id="prog-points">-</span></div>
-    <div><strong>Requests:</strong> <span id="prog-requests">-</span></div>
-    <div><strong>Findings:</strong> <span id="prog-findings">0</span></div>
-    <div><strong>Duration:</strong> <span id="prog-duration">-</span></div>
+    <div><strong>{{ t('scan.stat_points') }}</strong> <span id="prog-points">-</span></div>
+    <div><strong>{{ t('scan.stat_requests') }}</strong> <span id="prog-requests">-</span></div>
+    <div><strong>{{ t('scan.stat_findings') }}</strong> <span id="prog-findings">0</span></div>
+    <div><strong>{{ t('scan.stat_duration') }}</strong> <span id="prog-duration">-</span></div>
   </div>
 </div>
 
@@ -290,22 +290,38 @@
 <div id="scan-complete" class="panel scan-complete" style="display:none">
   <div class="scan-complete-header">
     <span class="scan-complete-icon">✓</span>
-    <h2>Scan complete</h2>
+    <h2>{{ t('scan.complete') }}</h2>
   </div>
   <div class="progress-stats" id="complete-stats"></div>
   <div class="form-actions" style="margin-top:16px">
-    <a href="/" class="btn btn-primary">View dashboard</a>
-    <button type="button" class="btn btn-ghost" onclick="document.getElementById('scan-complete').style.display='none'">Dismiss</button>
+    <a href="/" class="btn btn-primary">{{ t('scan.view_dashboard') }}</a>
+    <button type="button" class="btn btn-ghost" onclick="document.getElementById('scan-complete').style.display='none'">{{ t('scan.dismiss') }}</button>
   </div>
 </div>
 
 <!-- Live event feed -->
 <div id="event-feed" class="panel" style="display:none">
-  <h2>Live feed <span class="live-dot" id="sse-dot" style="display:none"></span></h2>
-  <div id="event-list" style="max-height:300px;overflow-y:auto;font-size:.85rem;font-family:var(--font-mono)"></div>
+  <h2>{{ t('scan.live_feed') }} <span class="live-dot" id="sse-dot" style="display:none"></span></h2>
+  <div id="event-list" class="event-list" role="log" aria-live="polite" aria-relevant="additions"></div>
 </div>
 
 <script>
+// Chuỗi cho phần JS: render từ cùng bảng dịch với HTML, nên đổi ngôn ngữ là
+// cả thông báo động (confirm, tiến trình, lỗi) cũng đổi theo.
+var T = {
+  confirm: {{ t('scan.confirm', target='__TARGET__')|tojson }},
+  done: {{ t('scan.done_msg')|tojson }},
+  errorPrefix: {{ t('scan.error_prefix')|tojson }},
+  failed: {{ t('scan.failed')|tojson }},
+  feature: {{ t('scan.feature')|tojson }},
+  on: {{ t('scan.on')|tojson }},
+  off: {{ t('scan.off')|tojson }},
+  status: {{ t('common.status')|tojson }},
+  findings: {{ t('history.findings')|tojson }},
+  duration: {{ t('history.duration')|tojson }},
+  requests: {{ t('history.requests')|tojson }},
+  findingsIn: {{ t('scan.findings_in')|tojson }}
+};
 (function(){
   var CHECK_DESCRIPTIONS = {
     'sqli':'SQL Injection — error-based, boolean, time-based',
@@ -336,29 +352,37 @@
     if(text) input.parentElement.title = text;
   });
 
+  // Khớp với format_duration() trong dashboard/app.py: 1h16' / 40' / 45s.
+  function fmtDur(sec){
+    var t = Math.round(sec || 0);
+    if(t < 60) return t + 's';
+    var h = Math.floor(t/3600), m = Math.floor((t%3600)/60);
+    return h ? h + 'h' + (m<10?'0':'') + m + "'" : m + "'";
+  }
+
   var MODE_INFO = {
     passive: {
-      title: 'Passive', desc: 'Observe only — no attack payloads sent. Safe for production.',
+      title: {{ t('mode.passive')|tojson }}, desc: {{ t('mode.passive_desc')|tojson }},
       features: {heuristic:1,probes:0,evasion:0,fuzzer:0,deep_recon:0,llm:0,oob:0,traffic_sim:0,time_based:0}
     },
     safe: {
-      title: 'Safe', desc: 'Basic payloads, minimal footprint. Suitable for staging environments.',
+      title: {{ t('mode.safe')|tojson }}, desc: {{ t('mode.safe_desc')|tojson }},
       features: {heuristic:1,probes:1,evasion:0,fuzzer:0,deep_recon:0,llm:0,oob:0,traffic_sim:0,time_based:0}
     },
     moderate: {
-      title: 'Moderate', desc: 'Adds WAF bypass evasion. Good balance of depth and safety.',
+      title: {{ t('mode.moderate')|tojson }}, desc: {{ t('mode.moderate_desc')|tojson }},
       features: {heuristic:1,probes:1,evasion:1,fuzzer:0,deep_recon:0,llm:0,oob:0,traffic_sim:0,time_based:0}
     },
     full: {
-      title: 'Full', desc: 'All features enabled — evasion, fuzzer, deep recon, LLM, OOB, time-based.',
+      title: {{ t('mode.full')|tojson }}, desc: {{ t('mode.full_desc')|tojson }},
       features: {heuristic:1,probes:1,evasion:1,fuzzer:1,deep_recon:1,llm:1,oob:1,traffic_sim:1,time_based:1}
     },
     aggressive: {
-      title: 'Aggressive', desc: 'Full + extended depth — more variants, longer delays, more repetitions.',
+      title: {{ t('mode.aggressive')|tojson }}, desc: {{ t('mode.aggressive_desc')|tojson }},
       features: {heuristic:1,probes:1,evasion:1,fuzzer:1,deep_recon:1,llm:1,oob:1,traffic_sim:1,time_based:1}
     }
   };
-  var FEAT_LABELS = {heuristic:'Heuristic scan',probes:'Active probes',evasion:'WAF evasion',fuzzer:'Mutation fuzzer',deep_recon:'Deep recon',llm:'LLM detector',oob:'OOB listener',traffic_sim:'Traffic simulation',time_based:'Time-based blind'};
+  var FEAT_LABELS = {heuristic:{{ t('feat.heuristic')|tojson }},probes:{{ t('feat.probes')|tojson }},evasion:{{ t('feat.evasion')|tojson }},fuzzer:{{ t('feat.fuzzer')|tojson }},deep_recon:{{ t('feat.deep_recon')|tojson }},llm:{{ t('feat.llm')|tojson }},oob:{{ t('feat.oob')|tojson }},traffic_sim:{{ t('feat.traffic_sim')|tojson }},time_based:{{ t('feat.time_based')|tojson }}};
   var tooltipEl = document.getElementById('mode-tooltip');
 
   function renderTooltip(mode){
@@ -366,10 +390,10 @@
     if(!info){ tooltipEl.classList.remove('active'); return; }
     var html = '<div class="mt-title">' + info.title + '</div>';
     html += '<div class="mt-desc">' + info.desc + '</div>';
-    html += '<table><tr><th>Feature</th><th>Status</th></tr>';
+    html += '<table><tr><th>' + T.feature + '</th><th>' + T.status + '</th></tr>';
     for(var k in FEAT_LABELS){
       var on = info.features[k];
-      html += '<tr><td>' + FEAT_LABELS[k] + '</td><td class="' + (on?'on':'off') + '">' + (on?'✓ On':'— Off') + '</td></tr>';
+      html += '<tr><td>' + FEAT_LABELS[k] + '</td><td class="' + (on?'on':'off') + '">' + (on ? '✓ ' + T.on : '— ' + T.off) + '</td></tr>';
     }
     if(mode === 'aggressive')
       html += '<tr><td colspan="2" style="color:var(--amber);padding-top:6px">Evasion depth ×2 · Fuzzer depth ×2 · Time delay 3s · 3 reps</td></tr>';
@@ -401,7 +425,7 @@
   form.addEventListener('submit', function(e){
     e.preventDefault();
     var targetValue = document.getElementById('target').value;
-    if(!window.confirm('Confirm authorized scan of ' + targetValue + '?')) return;
+    if(!window.confirm(T.confirm.replace('__TARGET__', targetValue))) return;
     var checks = [];
     document.querySelectorAll('input[name=checks]:checked').forEach(function(cb){ checks.push(cb.value); });
     var scope = document.getElementById('scope_hosts').value.trim();
@@ -523,7 +547,7 @@
         launchBtn.disabled = false;
         document.getElementById('prog-bar').classList.remove('active');
         if(data.error){
-          alert('Scan failed: ' + data.error);
+          alert(T.failed + ' ' + data.error);
         }
       }
     });
@@ -557,7 +581,7 @@
       else if(evt.phase) text += ' — ' + evt.phase;
       if(evt.check_id) text += ' — ' + evt.check_id + ' @ ' + (evt.url||'').substring(0,60) + ' (' + evt.status + ')';
       if(evt.error) text += ' — ' + evt.error;
-      if(evt.total_findings !== undefined) text += ' — ' + evt.total_findings + ' findings in ' + (evt.duration_sec||0).toFixed(1) + 's';
+      if(evt.total_findings !== undefined) text += ' — ' + evt.total_findings + ' ' + T.findingsIn + ' ' + fmtDur(evt.duration_sec);
       line.innerHTML = text;
       listEl.appendChild(line);
       listEl.scrollTop = listEl.scrollHeight;
@@ -587,18 +611,18 @@
       // Scan complete — show summary instead of redirecting
       if(evt.type === 'scan_completed'){
         document.querySelectorAll('.phase-step').forEach(function(el){ el.classList.add('done'); el.classList.remove('active'); });
-        document.getElementById('prog-detail').textContent = 'Quét hoàn tất!';
+        document.getElementById('prog-detail').textContent = T.done;
         document.getElementById('prog-bar').style.width = '100%';
-        var dur = evt.duration_sec ? evt.duration_sec.toFixed(1) + 's' : '-';
+        var dur = evt.duration_sec ? fmtDur(evt.duration_sec) : '-';
         document.getElementById('complete-stats').innerHTML =
-          '<div><strong>Findings:</strong> ' + (evt.total_findings||0) + '</div>' +
-          '<div><strong>Duration:</strong> ' + dur + '</div>' +
-          '<div><strong>Requests:</strong> ' + (document.getElementById('prog-requests').textContent || '-') + '</div>';
+          '<div><strong>' + T.findings + ':</strong> ' + (evt.total_findings||0) + '</div>' +
+          '<div><strong>' + T.duration + ':</strong> ' + dur + '</div>' +
+          '<div><strong>' + T.requests + ':</strong> ' + (document.getElementById('prog-requests').textContent || '-') + '</div>';
         document.getElementById('scan-complete').style.display = '';
         stopSSE();
       }
       if(evt.type === 'scan_error'){
-        document.getElementById('prog-detail').textContent = 'Lỗi: ' + (evt.error || 'unknown');
+        document.getElementById('prog-detail').textContent = T.errorPrefix + ' ' + (evt.error || 'unknown');
         stopSSE();
       }
     };

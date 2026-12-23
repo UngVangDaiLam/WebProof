@@ -13,6 +13,11 @@ services:
       -config api.addrs.addr.name=.* -config api.addrs.addr.regex=true
       -config api.disablekey=false -config api.key=${WEBPROOF_ZAP_KEY:-webproof-dev-key}
       -config insights.exitAuto=false
+    # Healthcheck dựng sẵn trong image gọi http://localhost:$ZAP_PORT/ và
+    # ZAP_PORT mặc định là 8080, trong khi ta chạy ZAP ở 8090 → container luôn
+    # bị gắn cờ unhealthy dù API vẫn trả lời bình thường. Trỏ đúng cổng.
+    environment:
+      ZAP_PORT: "8090"
     ports: ["8090:8090"]
     networks: [webproof-net]
 

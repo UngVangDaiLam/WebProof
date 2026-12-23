@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0a0d13">
 <title>{% block title %}WebProof Dashboard{% endblock %}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"><script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
 </head>
-<body><nav class="navbar"><a href="/" class="brand"><span class="brand-mark">◆</span> WebProof <span class="brand-sub">evidence-based web pentest</span></a><div class="nav-links"><a href="/">Dashboard</a><a href="/scan">New scan</a><a href="/compare">Compare</a><a href="/about">Architecture</a></div></nav>
-<main class="container">{% block content %}{% endblock %}</main><footer class="footer"><span>WebProof</span><span class="footer-rule"></span><span>detect, then verify — every finding carries its proof</span></footer><div id="toast" class="toast" role="status" aria-live="polite"></div><script src="{{ url_for('static', filename='js/main.js') }}"></script></body></html>
+<body><a class="skip-link" href="#main">{{ t('nav.skip') }}</a><nav class="navbar"><a href="/" class="brand"><span class="brand-mark">◆</span> WebProof <span class="brand-sub">{{ t('nav.tagline') }}</span></a><div class="nav-right"><div class="nav-links"><a href="/">{{ t('nav.dashboard') }}</a><a href="/scan">{{ t('nav.new_scan') }}</a><a href="/history">{{ t('nav.history') }}</a><a href="/compare">{{ t('nav.compare') }}</a><a href="/about">{{ t('nav.about') }}</a></div><div class="lang-switch" role="group" aria-label="Language">{% for code in languages %}<a class="lang-opt{% if code == lang %} active{% endif %}" href="/lang/{{ code }}?next={{ request.full_path|urlencode }}"{% if code == lang %} aria-current="true"{% endif %}>{{ code|upper }}</a>{% endfor %}</div></div></nav>
+<main class="container" id="main" tabindex="-1">{% block content %}{% endblock %}</main><footer class="footer"><span>WebProof</span><span class="footer-rule"></span><span>{{ t('footer.motto') }}</span></footer><div id="toast" class="toast" role="status" aria-live="polite"></div><script src="{{ url_for('static', filename='js/main.js') }}"></script></body></html>

@@ -90,6 +90,15 @@ def _post_login_form(cfg: AuthConfig, guard: ScopeGuard, session: Session) -> No
                 cfg.post_login_url, list(form.keys()), post_resp.status_code)
 
 
+class AuthFailed(RuntimeError):
+    """Đăng nhập không thành công.
+
+    Ném ra thay vì chỉ ghi cảnh báo: nếu để chạy tiếp, scanner quét bằng phiên
+    ẩn danh và trả về kết quả trông như bình thường nhưng sót gần hết trang
+    phía trong — người dùng mất hàng giờ mới phát hiện.
+    """
+
+
 def _login_basic(cfg: AuthConfig) -> Session:
     cred = b64encode(f"{cfg.username}:{cfg.password}".encode()).decode()
     logger.info("Auth basic cho user=%s", cfg.username)
@@ -153,15 +162,23 @@ def _login_form(cfg: AuthConfig, guard: ScopeGuard) -> Session:
         cfg.logged_in_indicator and cfg.logged_in_indicator in login_resp.text
     )
     if not login_ok:
-        logger.warning("Auth form: login có thể thất bại (không redirect, không thấy indicator '%s')",
-                        cfg.logged_in_indicator)
+        sent = sorted(form_data.keys())
+        raise AuthFailed(
+            f"Đăng nhập thất bại tại {cfg.login_url}: server không redirect và "
+            f"response không chứa dấu hiệu '{cfg.logged_in_indicator}'.\n"
+            f"Đã gửi các trường: {', '.join(sent)}\n"
+            f"Thường do sai tên trường hoặc thiếu tham số bắt buộc. Mỗi app đặt tên "
+            f"khác nhau — bWAPP dùng username_field='login' (không phải 'username') "
+            f"và bắt buộc có 'form=submit' trong tham số đăng nhập thêm. "
+            f"Hiện đang dùng username_field='{cfg.username_field}', "
+            f"password_field='{cfg.password_field}'."
+        )
 
     session = Session(
         cookies=all_cookies,
         csrf_token=csrf_value,
     )
-    logger.info("Auth form %s, %d cookie(s)",
-                "thành công" if login_ok else "NGHI NGỜ THẤT BẠI", len(all_cookies))
+    logger.info("Auth form thành công, %d cookie(s)", len(all_cookies))
     return session
 
 

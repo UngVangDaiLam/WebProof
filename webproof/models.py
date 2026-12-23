@@ -59,11 +59,16 @@ class ScanConfig:
     llm_model: str = "gemma2:9b"
     llm_url: str = "http://localhost:11434"
     llm_timeout: float = 60.0
+    llm_lang: str = "vi"          # ngôn ngữ LLM viết báo cáo: "vi" | "en"
 
     def __post_init__(self):
         if self.scan_mode not in SCAN_MODES:
             raise ValueError(
                 f"scan_mode phải là một trong {SCAN_MODES}, nhận: {self.scan_mode!r}"
+            )
+        if self.llm_lang not in ("vi", "en"):
+            raise ValueError(
+                f"llm_lang phải là 'vi' hoặc 'en', nhận: {self.llm_lang!r}"
             )
 
 

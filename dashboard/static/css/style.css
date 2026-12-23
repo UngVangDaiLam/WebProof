@@ -13,7 +13,7 @@
   --border-active: #2d3647;
   --text: #e7eaf0;
   --text-2: #98a2b3;
-  --text-3: #5f6b7e;
+  --text-3: #7b8aa3;
 
   /* Signal green: proof / primary action only */
   --accent: #30d59b;
@@ -60,6 +60,11 @@ body {
   font: 400 14px/1.6 var(--font-body);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* Sticky footer: short pages (Compare, Architecture, empty state) used to
+     leave the footer floating in the middle of the viewport. */
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 body::-webkit-scrollbar { width: 9px; height: 9px; }
 body::-webkit-scrollbar-thumb { background: var(--border-active); border-radius: 8px; }
@@ -70,8 +75,96 @@ h2 { font: 600 1.02rem/1.3 var(--font-display); margin: 0 0 14px; letter-spacing
 h3 { font: 600 0.9rem/1.3 var(--font-display); margin: 0 0 12px; letter-spacing: -0.01em; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 
+/* Skip link — visible only once focused. */
+.skip-link {
+  position: absolute; left: 12px; top: -48px; z-index: 100;
+  background: var(--surface-2); color: var(--accent);
+  border: 1px solid var(--accent); border-radius: var(--r);
+  padding: 9px 15px; font-size: 0.84rem; text-decoration: none;
+  transition: top 0.14s;
+}
+.skip-link:focus { top: 12px; }
+
+/* ===== Panel trinh sát (bản chi tiết) ===== */
+.recon-facts {
+  display: grid; gap: 22px 32px; margin-top: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+.recon-block { min-width: 0; }
+.recon-block.wide { margin-top: 22px; }
+.recon-block h4 {
+  margin: 0 0 9px; color: var(--text-2);
+  font: 600 0.78rem var(--font-body); letter-spacing: 0.01em;
+  display: flex; align-items: center; gap: 7px;
+}
+.count-tag {
+  background: var(--surface-3); color: var(--text-3);
+  border-radius: 3px; padding: 1px 6px;
+  font: 500 0.7rem var(--font-mono);
+}
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: baseline; gap: 5px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 5px; padding: 3px 9px;
+  font-size: 0.78rem; color: var(--text); word-break: break-all;
+}
+.chip small { color: var(--text-3); font-size: 0.72rem; }
+.chip-accent { background: var(--accent-dim); border-color: rgba(48, 213, 155, 0.25); }
+.chip-warn { background: rgba(233, 167, 60, 0.12); border-color: rgba(233, 167, 60, 0.3); color: var(--suspected); }
+
+/* Bảng dữ liệu thuần: không sort, không sticky như bảng findings. */
+.plain-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.plain-table th {
+  position: static; box-shadow: none; background: transparent;
+  text-align: left; padding: 7px 12px 7px 0;
+  color: var(--text-3); font: 600 0.72rem var(--font-body);
+  border-bottom: 1px solid var(--border);
+}
+.plain-table td {
+  padding: 7px 12px 7px 0; color: var(--text-2);
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.plain-table tr:last-child td { border-bottom: 0; }
+.plain-table td.dim { color: var(--text-3); }
+/* URL dài hơn cột: cho phép ngắt giữa chuỗi, nếu không bảng đẩy ngang cả trang. */
+.plain-table td code {
+  font-family: var(--font-mono); font-size: 0.78rem;
+  overflow-wrap: anywhere; word-break: break-word;
+}
+/* Danh sách URL/điểm chèn dài hàng trăm dòng: giữ tiêu đề cột khi cuộn,
+   nếu không cuộn tới dòng 80 là quên cột nào là tham số, cột nào là nguồn.
+   Chỉ bật trong vùng cuộn — ngoài vùng đó sticky không có tác dụng gì. */
+.table-scroll .plain-table th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--surface); padding-top: 10px; padding-bottom: 8px;
+}
+
+/* Mã trạng thái HTTP: màu theo lớp 2xx/3xx/4xx/5xx. */
+.status-code {
+  font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600;
+  border-radius: 3px; padding: 1px 6px;
+}
+.status-code.s2 { color: var(--accent); background: var(--accent-dim); }
+.status-code.s3 { color: var(--observed); background: rgba(79, 155, 240, 0.12); }
+.status-code.s4 { color: var(--suspected); background: rgba(233, 167, 60, 0.12); }
+.status-code.s5 { color: var(--refuted); background: rgba(242, 85, 90, 0.12); }
+.status-code.s0 { color: var(--text-3); background: var(--surface-2); }
+
+.flag-on { color: var(--accent); }
+.flag-off { color: var(--suspected); }
+.note-line { color: var(--text-3); font-size: 0.8rem; margin: 4px 0 0; }
+
+/* Live scan feed. Was inline on the element; a role="log" region needs a
+   bounded height so new lines stay in view without pushing the page down. */
+.event-list {
+  max-height: 300px; overflow-y: auto;
+  font-size: 0.85rem; font-family: var(--font-mono);
+}
+
 /* ===== Layout ===== */
-.container { max-width: var(--maxw); margin: 0 auto; padding: 36px 4vw 72px; }
+.container { max-width: var(--maxw); width: 100%; margin: 0 auto; padding: 36px 4vw 72px; flex: 1 0 auto; }
 
 /* ===== Navigation ===== */
 .navbar {
@@ -92,7 +185,18 @@ h3 { font: 600 0.9rem/1.3 var(--font-display); margin: 0 0 12px; letter-spacing:
   color: var(--text-3); font: 400 0.76rem var(--font-body);
   letter-spacing: 0;
 }
+.nav-right { display: flex; align-items: center; gap: 18px; }
 .nav-links { display: flex; gap: 4px; }
+.lang-switch {
+  display: flex; border: 1px solid var(--border);
+  border-radius: 6px; overflow: hidden;
+}
+.lang-opt {
+  padding: 4px 9px; font: 600 0.72rem var(--font-mono);
+  color: var(--text-3); text-decoration: none; transition: color 0.15s, background 0.15s;
+}
+.lang-opt:hover { color: var(--text); background: var(--surface-2); }
+.lang-opt.active { color: var(--accent); background: var(--accent-dim); }
 .nav-links a {
   color: var(--text-2); font-size: 0.85rem; font-weight: 500;
   padding: 6px 11px; border-radius: 6px;
@@ -300,13 +404,15 @@ h3 { font: 600 0.9rem/1.3 var(--font-display); margin: 0 0 12px; letter-spacing:
   margin: 0 0 10px; padding-bottom: 7px; border-bottom: 1px solid var(--border);
 }
 .checks-grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr));
   gap: 6px; margin-bottom: 10px;
 }
 .check-item {
   background: var(--bg); border: 1px solid var(--border);
   border-radius: var(--r); padding: 8px 11px; transition: 0.15s;
   font-size: 0.84rem; font-family: var(--font-mono); letter-spacing: -0.01em;
+  /* names like session-fixation used to break at the hyphen onto a second line */
+  white-space: nowrap; min-height: 38px;
 }
 .check-item:hover { border-color: var(--border-active); }
 .check-item:has(input:checked) { border-color: var(--accent); background: var(--accent-dim); }
@@ -318,20 +424,42 @@ h3 { font: 600 0.9rem/1.3 var(--font-display); margin: 0 0 12px; letter-spacing:
 /* ===== Tables ===== */
 table { width: 100%; border-collapse: separate; border-spacing: 0; }
 th, td { text-align: left; padding: 11px 13px; border-bottom: 1px solid var(--border); }
+/* Sticky to the scroll container (.table-shell), not the viewport.
+   top:58px here pushed the header 58px down INSIDE the shell and covered row 1. */
 th {
-  position: sticky; top: 58px; background: var(--surface);
+  position: sticky; top: 0; background: var(--surface);
   color: var(--text-3); font: 600 0.72rem var(--font-body);
-  letter-spacing: 0.01em; cursor: pointer; z-index: 1; white-space: nowrap;
+  letter-spacing: 0.01em; z-index: 2; white-space: nowrap;
+  box-shadow: 0 1px 0 var(--border);
 }
-th[data-sort]::after { content: ''; display: inline-block; width: 0; }
+
+/* Sort control. A <th> with a click handler is unreachable by keyboard, so the
+   control is a real button and the header carries aria-sort for screen readers. */
+.th-sort {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: none; border: 0; padding: 0; cursor: pointer;
+  color: inherit; font: inherit; letter-spacing: inherit;
+}
+.th-sort:hover { color: var(--text-2); }
+.th-sort .sort-mark {
+  width: 7px; height: 7px; flex: none; opacity: 0;
+  background: currentColor; transition: opacity 0.12s;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+th[aria-sort] .th-sort { color: var(--text-2); }
+th[aria-sort] .sort-mark { opacity: 1; }
+th[aria-sort="descending"] .sort-mark { transform: rotate(180deg); }
 tbody tr { transition: background 0.1s; }
 tbody tr:hover { background: var(--surface-2); }
 
 /* ===== Badges ===== */
 .badge {
   display: inline-block; border-radius: 4px; padding: 2px 9px;
-  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.01em; text-transform: capitalize;
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.01em;
 }
+/* Chỉ hoa chữ cái đầu. `capitalize` hoa mọi từ, biến "đã xác minh"
+   thành "Đã Xác Minh" — sai chính tả tiếng Việt. */
+.badge::first-letter { text-transform: uppercase; }
 .status-verified { background: rgba(48, 213, 155, 0.13); color: var(--verified); }
 .status-suspected { background: rgba(233, 167, 60, 0.14); color: var(--suspected); }
 .status-observed { background: rgba(79, 155, 240, 0.13); color: var(--observed); }
@@ -344,9 +472,10 @@ tbody tr:hover { background: var(--surface-2); }
 .sev-Unrated { background: rgba(95, 107, 126, 0.13); color: var(--text-3); }
 
 /* ===== Charts ===== */
-.charts-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin: 20px 0; }
-.chart-wrap { height: 190px; }
-.donut-wrap { max-width: 230px; margin: auto; }
+.charts-grid { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 14px; margin: 20px 0; align-items: stretch; }
+.charts-grid .panel { display: flex; flex-direction: column; }
+.chart-wrap { height: 230px; position: relative; flex: 1; min-width: 0; }
+.donut-wrap { max-width: 100%; margin: 0; }
 
 /* ===== Findings Table (Evidence Ledger) ===== */
 .findings-panel { padding: 24px; }
@@ -360,6 +489,8 @@ tbody tr:hover { background: var(--surface-2); }
 .filters select {
   background: var(--bg); border: 1px solid var(--border);
   border-radius: var(--r); color: var(--text); padding: 8px 12px; font-size: 0.84rem;
+  /* cap the width: a long option label (vuln type names) used to stretch the row */
+  max-width: 190px; text-overflow: ellipsis;
 }
 .search-box {
   display: flex; align-items: center; gap: 8px;
@@ -386,13 +517,19 @@ tbody tr:hover { background: var(--surface-2); }
 .table-shell { overflow-x: auto; }
 
 /* ===== Pagination ===== */
-.pagination { display: flex; justify-content: center; gap: 4px; margin-top: 18px; }
+.pagination { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 18px; flex-wrap: wrap; }
 .page-btn {
   background: var(--surface-2); color: var(--text-2);
-  border: 1px solid var(--border); padding: 5px 11px;
+  border: 1px solid var(--border); padding: 5px 11px; min-width: 34px;
   border-radius: 6px; cursor: pointer; font: 500 0.82rem var(--font-mono);
 }
-.page-btn.active, .page-btn:hover { color: var(--accent); border-color: var(--accent); }
+.page-btn:hover { color: var(--accent); border-color: var(--accent); }
+.page-btn.active { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+.page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.page-btn:disabled:hover { color: var(--text-2); border-color: var(--border); }
+.page-btn.page-step { font-family: var(--font-body); }
+.page-gap { color: var(--text-3); padding: 0 2px; font-family: var(--font-mono); font-size: 0.82rem; }
+.page-info { color: var(--text-3); font-size: 0.78rem; margin-left: 10px; }
 kbd {
   background: var(--surface-2); border: 1px solid var(--border);
   border-radius: 4px; padding: 1px 6px; color: var(--accent);
@@ -482,11 +619,80 @@ pre {
 }
 .remediation-list { margin: 0; padding-left: 20px; color: var(--text-2); }
 .remediation-list li { margin: 6px 0; }
+
+/* Văn bản Markdown do LLM sinh (tác động, cách khắc phục). */
+.md-body { color: var(--text-2); font-size: 0.9rem; line-height: 1.65; }
+.md-body > :first-child { margin-top: 0; }
+.md-body > :last-child { margin-bottom: 0; }
+.md-body p { margin: 0 0 10px; }
+.md-h {
+  margin: 16px 0 8px; color: var(--text);
+  font: 600 0.95rem var(--font-display); letter-spacing: -0.01em;
+}
+.md-list { margin: 0 0 10px; padding-left: 20px; }
+.md-list li { margin: 6px 0; }
+.md-body strong { color: var(--text); font-weight: 600; }
+.md-body code {
+  background: var(--surface-3); border-radius: 3px; padding: 1px 5px;
+  font-family: var(--font-mono); font-size: 0.82em; color: var(--text);
+}
+.md-code {
+  margin: 10px 0; padding: 12px 14px; overflow-x: auto;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--r);
+}
+/* Chữ trong <pre> đã có nền riêng, bỏ viên nền của inline code. */
+.md-code code { background: none; padding: 0; font-size: 0.8rem; color: var(--accent); }
 .ref-tag, .capability-list span {
   display: inline-block; background: var(--surface-2); color: var(--text-2);
   border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; margin: 2px; font-size: 0.76rem;
 }
 .copy-btn { font-size: 0.74rem; }
+
+/* ===== Chart note ===== */
+.chart-note {
+  color: var(--text-3); font-size: 0.76rem; margin: 10px 0 0; text-align: center;
+}
+.chart-note:empty { display: none; }
+
+/* ===== Archived-scan bar ===== */
+.archive-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  flex-wrap: wrap;
+  background: rgba(139, 147, 248, 0.08);
+  border: 1px solid rgba(139, 147, 248, 0.32);
+  border-radius: var(--r); padding: 11px 16px; margin-bottom: 16px;
+  font-size: 0.86rem; color: var(--text);
+}
+.archive-bar-link { color: var(--indigo); font-weight: 500; }
+.archive-bar-link:hover { color: var(--text); }
+
+/* ===== Scan History ===== */
+.history-group { padding-bottom: 14px; }
+.history-group-head { margin-bottom: 14px; }
+.history-target {
+  font: 500 0.95rem var(--font-mono); letter-spacing: -0.01em;
+  margin: 0; color: var(--text); word-break: break-all;
+}
+.history-table th { position: static; box-shadow: none; cursor: default; }
+.history-table td { font-size: 0.85rem; }
+.history-table tbody tr:last-child td { border-bottom: 0; }
+.num-cell { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-2); }
+.num-cell.has-proof { color: var(--accent); font-weight: 600; }
+.mode-tag {
+  display: inline-block; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 4px; padding: 2px 9px; font: 500 0.74rem var(--font-mono); color: var(--text-2);
+}
+.history-actions { margin-top: 14px; }
+.latest-tag {
+  display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 4px;
+  background: var(--accent-dim); color: var(--accent);
+  font: 600 0.68rem var(--font-mono);
+}
+
+/* ===== Empty state ===== */
+.empty-state { text-align: center; padding: 48px 24px; }
+.empty-state p { margin: 0 0 8px; }
+.empty-state .btn { margin-top: 14px; }
 
 /* ===== Compare Page ===== */
 .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 14px; }
@@ -499,13 +705,46 @@ pre {
 .diff-worse { color: var(--red); }
 .diff-same { color: var(--text-3); }
 .select-form { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; margin: 14px 0; }
-.select-form select { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r); padding: 9px 12px; color: var(--text); font-size: 0.84rem; min-width: 280px; }
+.select-form > div { min-width: 0; max-width: 100%; }
+.select-form select { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r); padding: 9px 12px; color: var(--text); font-size: 0.84rem; min-width: 280px; max-width: 100%; text-overflow: ellipsis; }
 .select-form label { color: var(--text-2); font-size: 0.8rem; display: block; margin-bottom: 5px; }
 .diff-table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.84rem; }
 .diff-table th { text-align: left; color: var(--text-3); font-size: 0.74rem; font-weight: 600; padding: 7px 8px; border-bottom: 1px solid var(--border); }
 .diff-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); color: var(--text-2); }
 .vuln-new { background: rgba(48, 213, 155, 0.06); }
 .vuln-gone { background: rgba(242, 85, 90, 0.06); }
+.diff-table th { position: static; box-shadow: none; cursor: default; background: transparent; }
+.diff-table tbody tr:last-child td { border-bottom: 0; }
+.status-arrow { color: var(--text-3); font-size: 0.74rem; margin: 0 6px; }
+
+.diff-tally { display: flex; gap: 38px; flex-wrap: wrap; margin-bottom: 4px; }
+.diff-stat { display: flex; flex-direction: column; gap: 2px; }
+.diff-stat .n {
+  font: 600 1.85rem var(--font-display); letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums; color: var(--text);
+}
+/* .diff-stat .n outranks a bare .diff-better, so restate the colours here */
+.diff-stat .n.diff-better { color: var(--green); }
+.diff-stat .n.diff-worse { color: var(--red); }
+.diff-stat .k { color: var(--text-2); font-size: 0.82rem; }
+
+/* "Still present" can run to hundreds of rows; keep the page navigable. */
+.table-scroll { max-height: 560px; overflow-y: auto; }
+.table-scroll .diff-table th {
+  position: sticky; top: 0; z-index: 1; background: var(--surface);
+  box-shadow: 0 1px 0 var(--border);
+}
+.diff-note { font-size: 0.78rem; margin: 14px 0 0; }
+
+.compare-warning {
+  background: rgba(233, 167, 60, 0.08);
+  border: 1px solid rgba(233, 167, 60, 0.35);
+  border-radius: var(--r); padding: 14px 16px; margin-bottom: 16px;
+  color: var(--text); font-size: 0.88rem; line-height: 1.6;
+}
+.compare-warning strong { color: var(--amber); display: block; margin-bottom: 3px; }
+.compare-warning.subtle { font-size: 0.84rem; color: var(--text-2); }
+.select-form select#sel-target { min-width: 220px; }
 
 /* ===== About Page ===== */
 .about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -588,8 +827,22 @@ pre {
 }
 @media (max-width: 520px) {
   .container { padding: 24px 16px 48px; }
-  .navbar { padding: 0 16px; }
-  .nav-links a { padding: 6px 7px; font-size: 0.8rem; }
+  /* Navbar at 375px: brand, five links and the language switch do not fit on
+     one 58px row. Stack into two rows and let the links scroll sideways on
+     their own, so the VI|EN switch is never pushed off the screen. */
+  .navbar {
+    height: auto; padding: 10px 16px;
+    flex-direction: column; align-items: stretch; gap: 8px;
+  }
+  .brand-sub { display: none; }
+  .nav-right { justify-content: space-between; gap: 10px; min-width: 0; }
+  .nav-links {
+    overflow-x: auto; flex: 1; min-width: 0;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav-links a { padding: 8px 9px; font-size: 0.82rem; white-space: nowrap; }
+  .lang-switch { flex: none; }
   .summary-cards, .summary-cards.compact { grid-template-columns: 1fr 1fr; }
   .hero { display: block; }
   .hero-actions { margin-top: 14px; }
@@ -599,6 +852,14 @@ pre {
   .export-actions { display: flex; margin: 8px 0 0; }
   .checks-grid { grid-template-columns: 1fr 1fr; }
   .tally-legend { gap: 14px; }
+  /* 44x44 minimum on touch: page-btn was ~28px tall, lang-opt smaller still. */
+  .page-btn { min-width: 44px; min-height: 44px; padding: 5px 12px; }
+  .page-step { min-width: 44px; }
+  .lang-opt { min-height: 44px; display: flex; align-items: center; padding: 0 14px; }
+  .btn-sm { min-height: 40px; padding: 8px 13px; }
+  .select-form { gap: 10px; }
+  .select-form > div { flex: 1 1 100%; }
+  .select-form select { min-width: 0; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }

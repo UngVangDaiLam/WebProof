@@ -113,6 +113,9 @@ def load_config(path: str) -> ScanConfig:
         llm_timeout = float(raw.get("llm_timeout", 30.0))
     except (TypeError, ValueError) as exc:
         raise ValueError("llm_timeout phải là số") from exc
+    llm_lang = raw.get("llm_lang", "vi")
+    if llm_lang not in ("vi", "en"):
+        raise ValueError("llm_lang phải là 'vi' hoặc 'en'")
 
     return ScanConfig(
         target=raw["target"],
@@ -127,4 +130,5 @@ def load_config(path: str) -> ScanConfig:
         llm_model=llm_model,
         llm_url=llm_url,
         llm_timeout=llm_timeout,
+        llm_lang=llm_lang,
     )

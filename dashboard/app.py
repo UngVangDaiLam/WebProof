@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+import html as _html
 import json
 import logging
 import queue
+import re
 import threading
 import time
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 from flask import Flask, render_template, abort, request, jsonify, redirect, url_for, send_from_directory, Response
+from markupsafe import Markup
+
+from dashboard import i18n
+from webproof import evidence as evidence_i18n
 
 logging.basicConfig(
     level=logging.INFO,
@@ -22,9 +29,30 @@ logging.basicConfig(
 app = Flask(__name__)
 logger = logging.getLogger("webproof.dashboard")
 
-REPORT_PATH = Path("output/results.json")
-CHECKPOINT_PATH = Path("output/checkpoint.json")
+OUTPUT_DIR = Path("output")
+REPORT_PATH = OUTPUT_DIR / "results.json"
+CHECKPOINT_PATH = OUTPUT_DIR / "checkpoint.json"
 CONFIG_PATH = Path("config.yaml")
+
+# Archived scans are written as results_YYYYMMDD_HHMMSS.json next to results.json.
+# The pattern is strict so a ?scan= value can never walk out of output/.
+_ARCHIVE_RE = re.compile(r"^results_\d{8}_\d{6}\.json$")
+
+
+def _resolve_archive(name: str | None) -> Path | None:
+    """Map a ?scan= value to an archived report, or None if it is not one.
+
+    Rejects anything that is not an exact archive filename, then confirms the
+    resolved path really sits inside output/ before it is read."""
+    if not name or not _ARCHIVE_RE.match(name):
+        return None
+    path = OUTPUT_DIR / name
+    try:
+        if path.resolve().parent != OUTPUT_DIR.resolve():
+            return None
+    except OSError:
+        return None
+    return path if path.is_file() else None
 
 # --- SSE Event Bus ---
 
@@ -107,22 +135,237 @@ def load_checkpoint() -> dict | None:
     return None
 
 
+# --- Language ---
+
+LANG_COOKIE = "webproof_lang"
+LANG_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
+
+
+def current_lang() -> str:
+    return i18n.normalize(request.cookies.get(LANG_COOKIE))
+
+
+# ===== Markdown tối giản cho văn bản LLM sinh ra =====
+# LLM trả về Markdown (## tiêu đề, - gạch đầu dòng, **đậm**, khối ```code```).
+# Trước đây template chỉ tách dòng và cắt dấu "-", nên "##" và "**" hiện
+# nguyên xi trên trang. Đây là bộ render nhỏ, tự chứa, không thêm phụ thuộc.
+#
+# AN TOÀN: escape HTML TRƯỚC rồi mới chèn thẻ. Văn bản này do model sinh ra
+# từ dữ liệu của mục tiêu quét, nên phải coi là không tin cậy — nếu chèn thẳng
+# thì chính dashboard của ta dính XSS.
+_MD_BOLD = re.compile(r"\*\*(.+?)\*\*", re.S)
+_MD_INLINE_CODE = re.compile(r"`([^`]+)`")
+_MD_BULLET = re.compile(r"^[-*+]\s+(.*)")
+_MD_ORDERED = re.compile(r"^\d+[.)]\s+(.*)")
+
+
+def _md_inline(text: str) -> str:
+    out = _html.escape(text, quote=False)
+    out = _MD_BOLD.sub(r"<strong>\1</strong>", out)
+    out = _MD_INLINE_CODE.sub(r"<code>\1</code>", out)
+    return out
+
+
+def render_markdown(text) -> Markup:
+    """Chuyển Markdown cơ bản thành HTML đã escape."""
+    if not text:
+        return Markup("")
+
+    parts: list[str] = []
+    code: list[str] = []
+    items: list[str] = []
+    para: list[str] = []
+    in_code = False
+    list_tag = "ul"
+
+    def flush_para() -> None:
+        if para:
+            parts.append("<p>" + _md_inline(" ".join(para)) + "</p>")
+            para.clear()
+
+    def flush_list() -> None:
+        if items:
+            parts.append("<%s class=\"md-list\">%s</%s>"
+                         % (list_tag, "".join("<li>%s</li>" % i for i in items), list_tag))
+            items.clear()
+
+    def flush_code() -> None:
+        if code:
+            # Bỏ phần thụt lề chung: LLM thường thụt cả khối code vào trong
+            # gạch đầu dòng, khiến mọi dòng thừa vài dấu cách bên trái.
+            widths = [len(ln) - len(ln.lstrip()) for ln in code if ln.strip()]
+            cut = min(widths) if widths else 0
+            body = "\n".join(ln[cut:] if ln.strip() else "" for ln in code)
+            parts.append("<pre class=\"md-code\"><code>"
+                         + _html.escape(body.strip("\n"), quote=False)
+                         + "</code></pre>")
+            code.clear()
+
+    for raw in str(text).split("\n"):
+        stripped = raw.strip()
+
+        if stripped.startswith("```"):
+            if in_code:
+                flush_code()
+                in_code = False
+            else:
+                flush_para()
+                flush_list()
+                in_code = True
+            continue
+        if in_code:
+            code.append(raw)
+            continue
+
+        if not stripped:
+            flush_para()
+            flush_list()
+            continue
+
+        if stripped.startswith("#"):
+            flush_para()
+            flush_list()
+            heading = stripped.lstrip("#").strip()
+            if heading:
+                parts.append("<h4 class=\"md-h\">" + _md_inline(heading) + "</h4>")
+            continue
+
+        bullet = _MD_BULLET.match(stripped)
+        ordered = _MD_ORDERED.match(stripped)
+        if bullet or ordered:
+            flush_para()
+            tag = "ul" if bullet else "ol"
+            if items and tag != list_tag:
+                flush_list()
+            list_tag = tag
+            items.append(_md_inline((bullet or ordered).group(1)))
+            continue
+
+        if items:
+            # Dòng thụt vào tiếp nối gạch đầu dòng ngay trước nó.
+            items[-1] += " " + _md_inline(stripped)
+            continue
+
+        para.append(stripped)
+
+    if in_code:
+        flush_code()
+    flush_para()
+    flush_list()
+    return Markup("".join(parts))
+
+
+app.jinja_env.filters["markdown"] = render_markdown
+
+
+@app.context_processor
+def inject_i18n():
+    lang = current_lang()
+    return {
+        "lang": lang,
+        "languages": i18n.LANGUAGES,
+        "t": lambda key, **kw: i18n.translate(key, lang, **kw),
+        # Nhãn cho khóa máy sinh trong dict `verification`; khóa lạ giữ nguyên.
+        "tv": lambda key: i18n.verif_label(key, lang),
+        # Chuỗi evidence do engine sinh. Evidence của ZAP là trích nguyên văn
+        # từ response nên không nằm trong catalog và được trả lại y nguyên.
+        "te": lambda text: evidence_i18n.render(text, lang),
+        # Thời gian hiển thị theo giờ Việt Nam, tới phút; tooltip giữ mốc gốc UTC.
+        "td": lambda value: format_time(value, lang),
+        "td_full": format_time_full,
+        "dur": format_duration,
+    }
+
+
+def _safe_next(raw: str | None) -> str:
+    """Only ever redirect back to a path on this dashboard.
+
+    A bare 'startswith("/")' check is not enough: '//evil.com' and
+    '/\\evil.com' are both read as protocol-relative URLs by browsers."""
+    if not raw or not raw.startswith("/"):
+        return "/"
+    if raw.startswith("//") or raw.startswith("/\\"):
+        return "/"
+    return raw
+
+
+@app.route("/lang/<code>")
+def set_language(code: str):
+    target = _safe_next(request.args.get("next"))
+    resp = redirect(target)
+    resp.set_cookie(
+        LANG_COOKIE, i18n.normalize(code),
+        max_age=LANG_COOKIE_MAX_AGE, samesite="Lax",
+    )
+    return resp
+
+
 # --- View routes ---
+
+def _requested_report() -> tuple[dict, str]:
+    """Report to show: an archived scan when ?scan= names one, else the latest.
+
+    Returns the report and the archive filename ('' for the latest scan)."""
+    archive = _resolve_archive(request.args.get("scan"))
+    if archive is None:
+        return load_report(), ""
+    return load_report(archive), archive.name
+
 
 @app.route("/")
 def index():
-    report = load_report()
-    return render_template("index.html", report=report, scan_state=_scan_state)
+    report, archived = _requested_report()
+    return render_template("index.html", report=report, scan_state=_scan_state,
+                           archived=archived)
 
 
 @app.route("/finding/<int:idx>")
 def finding_detail(idx: int):
-    report = load_report()
+    report, archived = _requested_report()
     findings = report.get("findings", [])
     if idx < 0 or idx >= len(findings):
         abort(404)
     total = len(findings)
-    return render_template("finding.html", finding=findings[idx], idx=idx, total=total)
+    return render_template("finding.html", finding=findings[idx], idx=idx, total=total,
+                           archived=archived)
+
+
+@app.route("/history")
+def history_page():
+    scans = _list_scan_history()
+    # The latest scan lives in results.json. A scan launched from the dashboard
+    # also leaves a timestamped archive, but one run from the CLI does not, so
+    # add it here when no archive already covers it — otherwise the scan the
+    # dashboard is currently showing would be missing from its own history.
+    if REPORT_PATH.exists():
+        latest = load_report()
+        started = latest.get("started_at", "")
+        if started and not any(s["started_at"] == started for s in scans):
+            meta = latest.get("scan_metadata") or {}
+            summary = latest.get("summary") or {}
+            scans.insert(0, {
+                "file": "",  # empty = the live results.json, opened at "/"
+                "target": latest.get("target", "?"),
+                "started_at": started,
+                "scan_mode": meta.get("scan_mode", "?"),
+                "total_findings": summary.get("total", 0),
+                "verified": summary.get("verified", 0),
+                "duration_sec": latest.get("duration_sec", 0),
+                "requests_sent": latest.get("requests_sent", 0),
+                "urls_crawled": latest.get("urls_crawled", 0),
+            })
+            scans.sort(key=lambda s: s["started_at"], reverse=True)
+    # Group by target so it is obvious which scans are comparable at all:
+    # two scans of different sites have nothing meaningful to diff.
+    groups: dict[str, list[dict]] = {}
+    for s in scans:
+        groups.setdefault(s["target"], []).append(s)
+    ordered = sorted(
+        groups.items(),
+        key=lambda kv: kv[1][0]["started_at"],
+        reverse=True,
+    )
+    return render_template("history.html", groups=ordered, total_scans=len(scans))
 
 
 @app.route("/about")
@@ -183,6 +426,10 @@ def api_scan_start():
         "scan_mode": data.get("scan_mode", "safe"),
         "auth": data.get("auth"),
         "exclude_url_patterns": data.get("exclude_url_patterns", []),
+        # LLM viết báo cáo bằng đúng ngôn ngữ giao diện đang chọn. Chốt ngay
+        # lúc bấm Quét: scan chạy nền, người dùng có đổi ngôn ngữ giữa chừng
+        # thì báo cáo vẫn nhất quán với lúc họ khởi chạy.
+        "llm_lang": current_lang(),
     }
 
     _scan_state["running"] = True
@@ -200,47 +447,244 @@ def api_scan_start():
 @app.route("/compare")
 def compare_page():
     history = _list_scan_history()
+
+    # Only a target with at least two archived scans can be compared at all.
+    by_target: dict[str, list[dict]] = {}
+    for s in history:
+        by_target.setdefault(s["target"], []).append(s)
+    targets = sorted((t for t, scans in by_target.items() if len(scans) >= 2))
+
     sel_a = request.args.get("a", "")
     sel_b = request.args.get("b", "")
-    report_a = None
-    report_b = None
-    if sel_a:
-        report_a = _load_history_report(sel_a)
-    if sel_b:
-        report_b = _load_history_report(sel_b)
-    return render_template("compare.html", history=history, sel_a=sel_a, sel_b=sel_b, report_a=report_a, report_b=report_b)
+    report_a = _load_history_report(sel_a) if sel_a else None
+    report_b = _load_history_report(sel_b) if sel_b else None
+
+    # Which target is in play: an explicit choice, else the one the picked scans belong to.
+    target = request.args.get("target", "")
+    if not target:
+        for r in (report_b, report_a):
+            if r:
+                target = r.get("target", "")
+                break
+    if target not in by_target:
+        target = targets[0] if targets else ""
+
+    # Comparing two different sites produces a meaningless diff — every finding
+    # would read as both fixed and new. Refuse it and say why.
+    mismatch = bool(
+        report_a and report_b
+        and report_a.get("target") != report_b.get("target")
+    )
+    if mismatch:
+        report_a = report_b = None
+
+    scans = by_target.get(target, [])
+    # Default to the two most recent scans of the chosen target.
+    if not mismatch and not (report_a and report_b) and len(scans) >= 2:
+        if not sel_b:
+            sel_b = scans[0]["file"]
+            report_b = _load_history_report(sel_b)
+        if not sel_a:
+            sel_a = scans[1]["file"]
+            report_a = _load_history_report(sel_a)
+
+    diff = None
+    if report_a and report_b and not mismatch:
+        diff = _compare_reports(report_a, report_b)
+
+    return render_template(
+        "compare.html",
+        targets=targets, target=target, scans=scans,
+        sel_a=sel_a, sel_b=sel_b,
+        report_a=report_a, report_b=report_b,
+        diff=diff, mismatch=mismatch,
+        scans_by_target=by_target,
+    )
 
 
 def _list_scan_history() -> list[dict]:
-    output_dir = Path("output")
-    if not output_dir.exists():
+    """Archived scans, newest first.
+
+    Only the timestamped archives are listed: every scan also writes
+    results.json, so globbing results*.json listed the newest scan twice."""
+    if not OUTPUT_DIR.exists():
         return []
     history = []
-    for f in sorted(output_dir.glob("results*.json"), reverse=True):
+    for f in sorted(OUTPUT_DIR.glob("results_*.json"), reverse=True):
+        if not _ARCHIVE_RE.match(f.name):
+            continue
         try:
             data = json.loads(f.read_text(encoding="utf-8"))
-            meta = data.get("scan_metadata", {})
-            history.append({
-                "file": f.name,
-                "target": data.get("target", "?"),
-                "started_at": data.get("started_at", "?"),
-                "scan_mode": meta.get("scan_mode", "?"),
-                "total_findings": data.get("summary", {}).get("total", 0),
-                "duration_sec": data.get("duration_sec", 0),
-            })
         except Exception:
             continue
+        meta = data.get("scan_metadata") or {}
+        summary = data.get("summary") or {}
+        history.append({
+            "file": f.name,
+            "target": data.get("target", "?"),
+            "started_at": data.get("started_at", "?"),
+            "scan_mode": meta.get("scan_mode", "?"),
+            "total_findings": summary.get("total", 0),
+            "verified": summary.get("verified", 0),
+            "duration_sec": data.get("duration_sec", 0),
+            "requests_sent": data.get("requests_sent", 0),
+            "urls_crawled": data.get("urls_crawled", 0),
+        })
     return history
 
 
+_SEV_RANK = {"Critical": 4, "High": 3, "Medium": 2, "Low": 1, "Unrated": 0}
+_STATUS_RANK = {"verified": 3, "suspected": 2, "observed": 1, "unconfirmed": 0}
+
+
+def _finding_key(f: dict) -> tuple[str, str, str]:
+    """Identity of a finding across two scans: the check, the URL, the parameter.
+
+    The payload is deliberately left out. Evasion generates a different payload
+    variant on every run, so keying on it reported the same SQL injection as
+    both 'fixed' and 'new' between two scans of an unchanged site."""
+    return (f.get("check_id", ""), f.get("url", ""), f.get("param", ""))
+
+
+def _group_findings(report: dict) -> dict[tuple[str, str, str], list[dict]]:
+    grouped: dict[tuple[str, str, str], list[dict]] = {}
+    for f in report.get("findings", []) or []:
+        grouped.setdefault(_finding_key(f), []).append(f)
+    return grouped
+
+
+def _worst_status(findings: list[dict]) -> str:
+    return max((f.get("status", "") for f in findings),
+               key=lambda s: _STATUS_RANK.get(s, -1), default="")
+
+
+def _representative(findings: list[dict]) -> dict:
+    """The most severe finding in a group — what the diff row should describe."""
+    return max(findings, key=lambda f: _SEV_RANK.get(
+        ((f.get("cvss") or {}).get("severity") or "Unrated"), 0))
+
+
+def _diff_row(key, a_list: list[dict], b_list: list[dict]) -> dict:
+    rep = _representative(b_list or a_list)
+    cvss = rep.get("cvss") or {}
+    severity = cvss.get("severity") or "Unrated"
+    return {
+        "check_id": key[0],
+        "url": key[1],
+        "param": key[2],
+        "vuln_type": rep.get("vuln_type") or key[0],
+        "severity": severity,
+        "sev_rank": _SEV_RANK.get(severity, 0),
+        "score": cvss.get("score"),
+        "count_a": len(a_list),
+        "count_b": len(b_list),
+        "status_a": _worst_status(a_list),
+        "status_b": _worst_status(b_list),
+    }
+
+
+def _compare_reports(report_a: dict, report_b: dict) -> dict:
+    """Diff two scans of the same target into fixed / new / still-present."""
+    ga, gb = _group_findings(report_a), _group_findings(report_b)
+    keys_a, keys_b = set(ga), set(gb)
+
+    fixed = [_diff_row(k, ga[k], []) for k in keys_a - keys_b]
+    new = [_diff_row(k, [], gb[k]) for k in keys_b - keys_a]
+    same = [_diff_row(k, ga[k], gb[k]) for k in keys_a & keys_b]
+
+    def order(rows):
+        return sorted(rows, key=lambda r: (-r["sev_rank"], r["url"], r["param"]))
+
+    # A finding that hardened or worsened in confidence is worth calling out.
+    changed = [r for r in same
+               if _STATUS_RANK.get(r["status_a"], -1) != _STATUS_RANK.get(r["status_b"], -1)]
+
+    return {
+        "fixed": order(fixed),
+        "new": order(new),
+        "same": order(same),
+        "changed": order(changed),
+    }
+
+
 def _load_history_report(filename: str) -> dict | None:
-    path = Path("output") / filename
-    if not path.exists() or not path.name.startswith("results"):
+    # Was: Path("output") / filename with a .name.startswith("results") check —
+    # that validated only the basename, so "../../etc/results_x" slipped through.
+    path = _resolve_archive(filename)
+    if path is None:
         return None
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         return None
+
+
+# Giờ Việt Nam: UTC+7 cố định, không có DST. Dùng offset cứng thay vì zoneinfo
+# để không phụ thuộc gói tzdata (Windows thường thiếu).
+VN_TZ = timezone(timedelta(hours=7))
+
+
+def format_time(value, lang: str = "vi") -> str:
+    """Mốc thời gian ISO -> giờ Việt Nam, tới phút."""
+    if not value:
+        return ""
+    raw = str(value).strip()
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return raw
+    # Mốc không ghi múi giờ thì coi là UTC — engine luôn ghi UTC.
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    dt = dt.astimezone(VN_TZ)
+    return dt.strftime("%d/%m/%Y %H:%M" if lang == "vi" else "%Y-%m-%d %H:%M")
+
+
+def format_time_full(value) -> str:
+    """Mốc gốc kèm múi giờ, dùng cho tooltip — báo cáo pháp chứng cần mốc chính xác."""
+    if not value:
+        return ""
+    raw = str(value).strip()
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return raw
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return f"{dt.astimezone(VN_TZ):%d/%m/%Y %H:%M:%S} GMT+7  ·  {dt.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%S} UTC"
+
+
+def format_duration(seconds) -> str:
+    """Số giây -> 1h16' / 40' / 45s. Số thô kiểu 4574.9s rất khó đọc."""
+    try:
+        total = int(round(float(seconds)))
+    except (TypeError, ValueError):
+        return ""
+    if total < 0:
+        return ""
+    if total < 60:
+        return f"{total}s"
+    hours, rest = divmod(total, 3600)
+    minutes = rest // 60
+    if hours:
+        return f"{hours}h{minutes:02d}'"
+    return f"{minutes}'"
+
+
+def _same_host(a: str, b: str) -> bool:
+    """Hai URL có cùng host:port không (bỏ qua scheme, path)."""
+    def host(u: str) -> str:
+        u = (u or "").strip()
+        if not u:
+            return ""
+        if "://" not in u:
+            u = "http://" + u
+        try:
+            return (urlparse(u).netloc or "").lower()
+        except ValueError:
+            return ""
+    ha, hb = host(a), host(b)
+    return bool(ha) and ha == hb
 
 
 def _run_scan(scan_config: dict) -> None:
@@ -276,6 +720,16 @@ def _run_scan(scan_config: dict) -> None:
         auth_cfg = None
         auth_raw = scan_config.get("auth")
         disk_auth = disk.get("auth") or {}
+        # Chỉ kế thừa auth từ config.yaml khi file đó nói về CÙNG host đang quét.
+        # Form trên UI không có ô cho post_login_url / extra_cookies /
+        # post_login_params, nên nếu không chặn, quét bWAPP vẫn lôi nguyên mảnh
+        # cấu hình DVWA vào (cookie lạ, POST sang host ngoài scope) mà UI không báo.
+        if disk_auth and not _same_host(disk.get("target", ""), scan_config.get("target", "")):
+            logger.info(
+                "Bỏ qua auth trong config.yaml (%s) vì khác host với target quét (%s)",
+                disk.get("target", "?"), scan_config.get("target", "?"),
+            )
+            disk_auth = {}
         if not auth_raw and disk_auth:
             auth_raw = disk_auth
         if isinstance(auth_raw, dict) and auth_raw.get("login_url"):
@@ -313,6 +767,7 @@ def _run_scan(scan_config: dict) -> None:
             llm_url=os.environ.get("WEBPROOF_LLM_URL") or disk.get("llm_url") or "http://localhost:11434",
             llm_model=os.environ.get("WEBPROOF_LLM_MODEL") or disk.get("llm_model") or "gemma2:9b",
             llm_timeout=float(os.environ.get("WEBPROOF_LLM_TIMEOUT") or disk.get("llm_timeout") or 60.0),
+            llm_lang=scan_config.get("llm_lang", i18n.DEFAULT_LANG),
         )
 
         def on_progress(phase, detail, **kwargs):
@@ -349,6 +804,7 @@ def _run_scan(scan_config: dict) -> None:
             "llm_model": cfg.llm_model,
             "llm_url": cfg.llm_url,
             "llm_timeout": cfg.llm_timeout,
+            "llm_lang": cfg.llm_lang,
         })
 
         REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)

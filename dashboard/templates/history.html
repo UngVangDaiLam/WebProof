@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ t('history.title') }}{% endblock %}
+{% block content %}
+<header class="hero">
+  <div>
+    <h1>{{ t('history.heading') }}</h1>
+    <p class="lead">{{ t('history.lead') }}</p>
+  </div>
+</header>
+
+{% if not groups %}
+<section class="panel empty-state">
+  <p>{{ t('history.empty') }}</p>
+  <p class="muted">{{ t('history.empty_hint') }}</p>
+  <a href="/scan" class="btn btn-primary">{{ t('common.launch_scan') }}</a>
+</section>
+{% else %}
+
+{% for target, scans in groups %}
+<section class="panel history-group">
+  <div class="panel-heading history-group-head">
+    <h2 class="history-target">{{ target }}</h2>
+    <span class="panel-caption">{{ scans|length }} {{ t('common.scans') }}</span>
+  </div>
+
+  <div class="table-shell">
+    <table class="history-table">
+      <thead>
+        <tr>
+          <th>{{ t('history.started') }}</th>
+          <th>{{ t('history.mode') }}</th>
+          <th>{{ t('common.verified')|capitalize }}</th>
+          <th>{{ t('history.findings') }}</th>
+          <th>{{ t('history.urls') }}</th>
+          <th>{{ t('history.requests') }}</th>
+          <th>{{ t('history.duration') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in scans %}
+        <tr>
+          <td class="mono"><span title="{{ td_full(s.started_at) }}">{{ td(s.started_at) }}</span></td>
+          <td><span class="mode-tag">{{ s.scan_mode }}</span></td>
+          <td class="num-cell {% if s.verified %}has-proof{% endif %}">{{ s.verified }}</td>
+          <td class="num-cell">{{ s.total_findings }}</td>
+          <td class="num-cell">{{ s.urls_crawled }}</td>
+          <td class="num-cell">{{ s.requests_sent }}</td>
+          <td class="num-cell">{{ dur(s.duration_sec) }}</td>
+          <td>
+            <a class="details-link" href="{% if s.file %}/?scan={{ s.file }}{% else %}/{% endif %}">{{ t('common.open') }}</a>
+            {% if not s.file %}<span class="latest-tag">{{ t('history.latest') }}</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {# Compare reads archived files, so the live results.json (file == '') cannot be a side. #}
+  {% set archived_scans = scans|selectattr('file')|list %}
+  {% if archived_scans|length > 1 %}
+  <div class="history-actions">
+    <a class="btn btn-ghost btn-sm"
+       href="/compare?a={{ archived_scans[1].file }}&b={{ archived_scans[0].file }}">{{ t('history.compare_recent') }}</a>
+  </div>
+  {% endif %}
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,481 @@
+"""Bảng dịch giao diện dashboard (vi/en).
+
+Cố ý dùng dict phẳng thay vì gettext: không cần biên dịch .po, không thêm
+dependency, và toàn bộ chuỗi nằm ở một chỗ để soát lại khi viết báo cáo.
+
+Khoá đặt theo dạng <trang>.<thành phần>. Thiếu khoá thì trả về chính khoá đó —
+hỏng kiểu nhìn thấy ngay trên màn hình, không ném exception giữa lúc demo.
+"""
+
+from __future__ import annotations
+
+LANGUAGES = ("vi", "en")
+DEFAULT_LANG = "vi"
+LANG_NAMES = {"vi": "Tiếng Việt", "en": "English"}
+
+
+def normalize(lang: str | None) -> str:
+    return lang if lang in LANGUAGES else DEFAULT_LANG
+
+
+TRANSLATIONS: dict[str, dict[str, str]] = {
+    # --- Chrome: nav, footer, nhãn dùng chung ---
+    "nav.tagline": {"vi": "kiểm thử web dựa trên bằng chứng", "en": "evidence-based web pentest"},
+    "nav.skip": {"vi": "Bỏ qua điều hướng", "en": "Skip to content"},
+    # Panel trinh sát — bản chi tiết
+    "recon.ip_list": {"vi": "Địa chỉ IP", "en": "IP addresses"},
+    "recon.paths": {"vi": "Đường dẫn tìm được", "en": "Discovered paths"},
+    "recon.robots": {"vi": "Đường dẫn trong robots.txt", "en": "Paths in robots.txt"},
+    "recon.sitemap": {"vi": "URL trong sitemap", "en": "URLs in sitemap"},
+    "recon.web_services": {"vi": "Dịch vụ web", "en": "Web services"},
+    "recon.cookies": {"vi": "Cookie", "en": "Cookies"},
+    "recon.path": {"vi": "Đường dẫn", "en": "Path"},
+    "recon.status": {"vi": "Mã", "en": "Status"},
+    "recon.size": {"vi": "Kích thước", "en": "Size"},
+    "recon.redirect": {"vi": "Chuyển hướng tới", "en": "Redirects to"},
+    "recon.title": {"vi": "Tiêu đề", "en": "Title"},
+    "recon.server": {"vi": "Máy chủ", "en": "Server"},
+    "recon.secure": {"vi": "Secure", "en": "Secure"},
+    "recon.httponly": {"vi": "HttpOnly", "en": "HttpOnly"},
+    "recon.yes": {"vi": "có", "en": "yes"},
+    "recon.no": {"vi": "không", "en": "no"},
+    "recon.hsts": {"vi": "HSTS", "en": "HSTS"},
+    "recon.hsts_present": {"vi": "Có bật HSTS", "en": "HSTS enabled"},
+    "recon.hsts_missing": {"vi": "Không có HSTS", "en": "No HSTS"},
+    "recon.none_found": {"vi": "Không tìm thấy", "en": "None found"},
+    "recon.perf": {"vi": "Hiệu năng", "en": "Performance"},
+    "recon.perf_avg": {"vi": "Trung bình", "en": "Average"},
+    "recon.perf_min": {"vi": "Nhanh nhất", "en": "Fastest"},
+    "recon.perf_max": {"vi": "Chậm nhất", "en": "Slowest"},
+    "recon.perf_p95": {"vi": "P95", "en": "P95"},
+    "recon.perf_speed": {"vi": "Tốc độ tải", "en": "Download speed"},
+    "recon.perf_samples": {"vi": "Số mẫu đo", "en": "Samples"},
+    # --- Độ phủ quét & công cụ (panel "Phạm vi đã quét") ---
+    "cov.title": {"vi": "Phạm vi đã quét", "en": "Scan coverage"},
+    "cov.caption": {"vi": "Công cụ nào chạm tới đâu", "en": "Which tool reached what"},
+    "cov.tools": {"vi": "Công cụ tham gia", "en": "Tools involved"},
+    "cov.zap": {"vi": "OWASP ZAP", "en": "OWASP ZAP"},
+    "cov.zap_used": {"vi": "Có chạy ZAP", "en": "ZAP ran"},
+    "cov.zap_not_used": {"vi": "Không dùng ZAP", "en": "ZAP not used"},
+    "cov.zap_version": {"vi": "Phiên bản ZAP", "en": "ZAP version"},
+    "cov.spider_urls": {"vi": "URL do Spider tìm", "en": "URLs found by Spider"},
+    "cov.alerts": {"vi": "Cảnh báo ZAP đưa vào báo cáo", "en": "ZAP alerts in report"},
+    "cov.crawled": {"vi": "URL đã quét", "en": "URLs scanned"},
+    "cov.points": {"vi": "Điểm chèn", "en": "Injection points"},
+    "cov.by_source": {"vi": "Điểm chèn theo nguồn", "en": "Injection points by source"},
+    "cov.src_zap_spider": {"vi": "ZAP Spider", "en": "ZAP Spider"},
+    "cov.src_zap_client": {"vi": "ZAP AJAX Spider", "en": "ZAP AJAX Spider"},
+    "cov.src_zap_alert": {"vi": "Cảnh báo ZAP", "en": "ZAP alert"},
+    "cov.src_script": {"vi": "Crawler nội bộ", "en": "Built-in crawler"},
+    "cov.url_list": {"vi": "Danh sách URL đã quét", "en": "Scanned URL list"},
+    "cov.point_list": {"vi": "Danh sách điểm chèn", "en": "Injection point list"},
+    "cov.param": {"vi": "Tham số", "en": "Parameter"},
+    "cov.source": {"vi": "Nguồn", "en": "Source"},
+    "cov.url": {"vi": "URL", "en": "URL"},
+    "cov.no_data": {
+        "vi": "Báo cáo này lưu từ bản cũ nên chỉ có số lượng, chưa có danh sách URL và điểm chèn. Quét lại sẽ ghi đầy đủ.",
+        "en": "This report was saved by an older version and stores counts only, with no URL or injection-point list. Re-scan to record them in full."},
+    "cov.truncated": {"vi": "Hiện {n} dòng đầu", "en": "Showing the first {n} rows"},
+    "recon.legacy_counts": {
+        "vi": "Báo cáo này lưu từ bản cũ nên chỉ có số lượng, không có danh sách đường dẫn. Quét lại sẽ ghi đầy đủ.",
+        "en": "This report was saved by an older version and stores counts only, not the path list. Re-scan to record them in full."},
+    # Tên chế độ giữ nguyên tiếng Anh vì đó cũng là giá trị gửi lên server
+    # (passive/safe/...), đổi tên hiển thị sẽ khiến người dùng khó đối chiếu log.
+    # Chỉ dịch phần mô tả và nhãn tính năng.
+    "mode.passive": {"vi": "Passive", "en": "Passive"},
+    "mode.safe": {"vi": "Safe", "en": "Safe"},
+    "mode.moderate": {"vi": "Moderate", "en": "Moderate"},
+    "mode.full": {"vi": "Full", "en": "Full"},
+    "mode.aggressive": {"vi": "Aggressive", "en": "Aggressive"},
+    "mode.passive_desc": {
+        "vi": "Chỉ quan sát — không gửi payload tấn công. An toàn cho môi trường thật.",
+        "en": "Observe only — no attack payloads sent. Safe for production."},
+    "mode.safe_desc": {
+        "vi": "Payload cơ bản, dấu vết tối thiểu. Hợp với môi trường staging.",
+        "en": "Basic payloads, minimal footprint. Suitable for staging environments."},
+    "mode.moderate_desc": {
+        "vi": "Thêm né WAF. Cân bằng giữa độ sâu và độ an toàn.",
+        "en": "Adds WAF bypass evasion. Good balance of depth and safety."},
+    "mode.full_desc": {
+        "vi": "Bật mọi tính năng — né WAF, fuzzer, trinh sát sâu, LLM, OOB, dựa trên thời gian.",
+        "en": "All features enabled — evasion, fuzzer, deep recon, LLM, OOB, time-based."},
+    "mode.aggressive_desc": {
+        "vi": "Như Full nhưng sâu hơn — nhiều biến thể, chờ lâu hơn, lặp nhiều lần hơn.",
+        "en": "Full + extended depth — more variants, longer delays, more repetitions."},
+    "feat.heuristic": {"vi": "Quét heuristic", "en": "Heuristic scan"},
+    "feat.probes": {"vi": "Probe chủ động", "en": "Active probes"},
+    "feat.evasion": {"vi": "Né WAF", "en": "WAF evasion"},
+    "feat.fuzzer": {"vi": "Fuzzer đột biến", "en": "Mutation fuzzer"},
+    "feat.deep_recon": {"vi": "Trinh sát sâu", "en": "Deep recon"},
+    "feat.llm": {"vi": "Detector bằng LLM", "en": "LLM detector"},
+    "feat.oob": {"vi": "Bộ lắng nghe OOB", "en": "OOB listener"},
+    "feat.traffic_sim": {"vi": "Giả lập lưu lượng", "en": "Traffic simulation"},
+    "feat.time_based": {"vi": "Blind dựa trên thời gian", "en": "Time-based blind"},
+    "scan.findings_in": {"vi": "phát hiện trong", "en": "findings in"},
+    # Khóa trong dict `verification` do engine sinh ra. Dịch sang nhãn người đọc
+    # được; khóa nào chưa có ở đây thì verif_label() trả lại nguyên dạng.
+    "verif.oracle": {"vi": "Phép kiểm chứng", "en": "Oracle"},
+    "verif.method": {"vi": "Phương pháp", "en": "Method"},
+    "verif.nonce": {"vi": "Chuỗi đánh dấu", "en": "Nonce"},
+    "verif.original_id": {"vi": "ID gốc", "en": "Original ID"},
+    "verif.swapped_id": {"vi": "ID thay thế", "en": "Swapped ID"},
+    "verif.similarity": {"vi": "Độ tương đồng", "en": "Similarity"},
+    "verif.columns": {"vi": "Số cột", "en": "Columns"},
+    "verif.marker_position": {"vi": "Vị trí dấu hiệu", "en": "Marker position"},
+    "verif.template": {"vi": "Mẫu dựng", "en": "Template"},
+    "verif.status_code": {"vi": "Mã trạng thái", "en": "Status code"},
+    "verif.marker_domain": {"vi": "Tên miền đánh dấu", "en": "Marker domain"},
+    "verif.error": {"vi": "Lỗi", "en": "Error"},
+    "verif.header": {"vi": "Header", "en": "Header"},
+    "verif.payload_template": {"vi": "Mẫu payload", "en": "Payload template"},
+    "index.unrated_one": {"vi": "còn {n} phát hiện chưa có điểm CVSS",
+                          "en": "{n} more finding carries no CVSS score yet"},
+    "index.unrated_many": {"vi": "còn {n} phát hiện chưa có điểm CVSS",
+                           "en": "{n} more findings carry no CVSS score yet"},
+    "nav.dashboard": {"vi": "Bảng điều khiển", "en": "Dashboard"},
+    "nav.new_scan": {"vi": "Quét mới", "en": "New scan"},
+    "nav.history": {"vi": "Lịch sử", "en": "History"},
+    "nav.compare": {"vi": "So sánh", "en": "Compare"},
+    "nav.about": {"vi": "Kiến trúc", "en": "Architecture"},
+    "footer.motto": {
+        "vi": "phát hiện rồi xác minh — mỗi phát hiện đều kèm bằng chứng",
+        "en": "detect, then verify — every finding carries its proof",
+    },
+    "common.verified": {"vi": "đã xác minh", "en": "verified"},
+    "common.suspected": {"vi": "nghi ngờ", "en": "suspected"},
+    "common.observed": {"vi": "ghi nhận", "en": "observed"},
+    "common.unconfirmed": {"vi": "chưa rõ", "en": "unconfirmed"},
+    "common.refuted": {"vi": "đã bác bỏ", "en": "refuted"},
+    "common.status": {"vi": "Trạng thái", "en": "Status"},
+    "common.severity": {"vi": "Mức độ", "en": "Severity"},
+    "common.type": {"vi": "Loại lỗi", "en": "Type"},
+    "common.location": {"vi": "Vị trí", "en": "Location"},
+    "common.param": {"vi": "Tham số", "en": "Param"},
+    "common.payload": {"vi": "Payload", "en": "Payload"},
+    "common.method": {"vi": "Phương thức", "en": "Method"},
+    "common.open": {"vi": "Xem", "en": "Open"},
+    "common.clear": {"vi": "Xoá lọc", "en": "Clear"},
+    "common.scans": {"vi": "lần quét", "en": "scans"},
+    "common.checks": {"vi": "hạng mục", "en": "checks"},
+    "common.seconds_short": {"vi": "giây", "en": "s"},
+    "common.launch_scan": {"vi": "Bắt đầu quét", "en": "Launch a scan"},
+    # Mức độ: khoá khớp đúng chuỗi severity trong dữ liệu, để template tra thẳng.
+    "sev.Critical": {"vi": "Nghiêm trọng", "en": "Critical"},
+    "sev.High": {"vi": "Cao", "en": "High"},
+    "sev.Medium": {"vi": "Trung bình", "en": "Medium"},
+    "sev.Low": {"vi": "Thấp", "en": "Low"},
+    "sev.Unrated": {"vi": "Chưa chấm", "en": "Unrated"},
+
+    # --- Dashboard ---
+    "index.title": {"vi": "WebProof · Bảng điều khiển", "en": "WebProof · Dashboard"},
+    "index.verdict": {
+        "vi": "{verified} trong {total} phát hiện đã được chứng minh",
+        "en": "{verified} of {total} findings proven",
+    },
+    "index.verdict_none": {"vi": "Không có phát hiện nào", "en": "No findings"},
+    "index.verdict_held": {"vi": "mục tiêu đứng vững", "en": "target held"},
+    "index.fp_filtered": {
+        "vi": "đã loại {n} dương tính giả",
+        "en": "{n} false positives filtered",
+    },
+    "index.html_report": {"vi": "Báo cáo HTML", "en": "HTML report"},
+    "index.exec_summary": {"vi": "Tóm tắt điều hành", "en": "Executive summary"},
+    "index.exec_caption": {
+        "vi": "do LLM chạy cục bộ sinh (gemma2:9b)",
+        "en": "generated by local LLM (gemma2:9b)",
+    },
+    "index.urls_crawled": {"vi": "URL đã duyệt", "en": "URLs crawled"},
+    "index.injection_points": {"vi": "Điểm tiêm", "en": "Injection points"},
+    "index.requests_sent": {"vi": "Request đã gửi", "en": "Requests sent"},
+    "index.archived_note": {
+        "vi": "Bạn đang xem một lần quét đã lưu, không phải lần mới nhất.",
+        "en": "You are reading an archived scan, not the latest one.",
+    },
+    "index.archived_back": {"vi": "Về lần quét mới nhất", "en": "Back to the latest scan"},
+    "index.recon": {"vi": "Trinh sát", "en": "Recon summary"},
+    "index.recon_caption": {"vi": "thông tin mục tiêu", "en": "target intelligence"},
+    "index.ip_addresses": {"vi": "Địa chỉ IP", "en": "IP addresses"},
+    "index.open_ports": {"vi": "Cổng mở", "en": "Open ports"},
+    "index.web_services": {"vi": "Dịch vụ web", "en": "Web services"},
+    "index.paths_found": {"vi": "Đường dẫn tìm được", "en": "Paths found"},
+    "index.cookies": {"vi": "Cookie", "en": "Cookies"},
+    "index.technologies": {"vi": "Công nghệ", "en": "Technologies"},
+    "index.performance": {"vi": "Hiệu năng", "en": "Performance"},
+    "index.days_remaining": {"vi": "còn {n} ngày", "en": "{n}d remaining"},
+    "index.feat_evasion": {"vi": "Né WAF", "en": "WAF evasion"},
+    "index.feat_fuzzer": {"vi": "Fuzzer", "en": "Fuzzer"},
+    "index.feat_deep_recon": {"vi": "Trinh sát sâu", "en": "Deep recon"},
+    "index.feat_llm": {"vi": "LLM", "en": "LLM"},
+    "index.feat_oob": {"vi": "OOB", "en": "OOB"},
+    "index.feat_traffic": {"vi": "Giả lập lưu lượng", "en": "Traffic simulation"},
+    "index.feat_timing": {"vi": "Dựa trên thời gian", "en": "Time-based"},
+    "index.scan_config": {"vi": "Cấu hình quét", "en": "Scan configuration"},
+    "index.mode": {"vi": "chế độ", "en": "mode"},
+    "index.coverage": {"vi": "Độ phủ", "en": "Coverage"},
+    "index.chart_status": {"vi": "Phân bố trạng thái", "en": "Status distribution"},
+    "index.chart_severity": {"vi": "Mức độ nghiêm trọng", "en": "Severity"},
+    "index.chart_types": {"vi": "Loại lỗ hổng", "en": "Vulnerability types"},
+    "index.ledger": {"vi": "Sổ bằng chứng", "en": "Evidence ledger"},
+    "index.kbd_search": {"vi": "tìm", "en": "search"},
+    "index.kbd_navigate": {"vi": "di chuyển", "en": "navigate"},
+    "index.search_placeholder": {
+        "vi": "Tìm URL, tham số, loại lỗi...",
+        "en": "Search URL, parameter, type...",
+    },
+    "index.all_status": {"vi": "Mọi trạng thái", "en": "All status"},
+    "index.all_severity": {"vi": "Mọi mức độ", "en": "All severity"},
+    "index.all_types": {"vi": "Mọi loại lỗi", "en": "All types"},
+
+    # --- Lịch sử ---
+    "history.title": {"vi": "Lịch sử quét · WebProof", "en": "Scan history · WebProof"},
+    "history.heading": {"vi": "Lịch sử quét", "en": "Scan history"},
+    "history.lead": {
+        "vi": "Mọi lần quét đã lưu, nhóm theo trang đã quét. Mở một lần để xem lại toàn bộ bảng điều khiển của lần đó.",
+        "en": "Every archived scan, grouped by the site it ran against. Open one to read its full dashboard.",
+    },
+    "history.empty": {"vi": "Chưa có lần quét nào được lưu.", "en": "No archived scans yet."},
+    "history.empty_hint": {
+        "vi": "Mỗi lần quét đều tự động lưu lại ở đây, để bạn mở lại hoặc so sánh với lần sau.",
+        "en": "Each scan you launch is saved here automatically, so you can reopen it or compare it with a later run.",
+    },
+    "history.started": {"vi": "Bắt đầu", "en": "Started"},
+    "history.mode": {"vi": "Chế độ", "en": "Mode"},
+    "history.findings": {"vi": "Phát hiện", "en": "Findings"},
+    "history.urls": {"vi": "URL", "en": "URLs"},
+    "history.requests": {"vi": "Request", "en": "Requests"},
+    "history.duration": {"vi": "Thời lượng", "en": "Duration"},
+    "history.latest": {"vi": "mới nhất", "en": "latest"},
+    "history.compare_recent": {
+        "vi": "So sánh hai lần gần nhất", "en": "Compare the two most recent",
+    },
+
+    # --- So sánh ---
+    "compare.title": {"vi": "So sánh lần quét · WebProof", "en": "Compare scans · WebProof"},
+    "compare.heading": {"vi": "So sánh lần quét", "en": "Compare scans"},
+    "compare.lead": {
+        "vi": "Đặt hai lần quét của cùng một trang cạnh nhau để thấy việc sửa lỗi đã thay đổi được gì: lỗi nào đã hết, lỗi nào mới, lỗi nào vẫn còn.",
+        "en": "Put two scans of the same site side by side to see what a fix actually changed: which findings are gone, which are new, and which are still there.",
+    },
+    "compare.mismatch_title": {
+        "vi": "Hai lần quét đó chạy trên hai trang khác nhau.",
+        "en": "Those two scans ran against different sites.",
+    },
+    "compare.mismatch_body": {
+        "vi": "So sánh chỉ có nghĩa khi cả hai lần quét cùng một mục tiêu — nếu khác, mọi phát hiện sẽ bị tính là mất ở bên này và mới ở bên kia. Hãy chọn hai lần quét của cùng một trang bên dưới.",
+        "en": "A diff only means something when both scans cover the same target — otherwise every finding counts as removed on one side and added on the other. Pick two scans of one site below.",
+    },
+    "compare.empty": {
+        "vi": "Chưa trang nào có đủ hai lần quét được lưu.",
+        "en": "No site has two archived scans yet.",
+    },
+    "compare.empty_hint": {
+        "vi": "Quét cùng một mục tiêu hai lần — trước và sau khi vá, hoặc ở hai chế độ khác nhau — thì mục so sánh sẽ dùng được.",
+        "en": "Run the same target twice — before and after a fix, or in two different modes — and the comparison becomes available here.",
+    },
+    "compare.site": {"vi": "Trang", "en": "Site"},
+    "compare.before": {"vi": "Trước", "en": "Before"},
+    "compare.after": {"vi": "Sau", "en": "After"},
+    "compare.submit": {"vi": "So sánh", "en": "Compare"},
+    "compare.verified_of": {"vi": "đã xác minh / {total}", "en": "verified of {total}"},
+    "compare.what_changed": {"vi": "Những gì đã thay đổi", "en": "What changed"},
+    "compare.gone": {"vi": "không còn thấy", "en": "no longer found"},
+    "compare.new": {"vi": "mới xuất hiện", "en": "newly found"},
+    "compare.still": {"vi": "vẫn còn", "en": "still present"},
+    "compare.match_note": {
+        "vi": "Các phát hiện được đối chiếu theo hạng mục kiểm tra, URL và tham số, nên cùng một tham số mà payload khác thì không bị tính là lỗi mới.",
+        "en": "Findings are matched by check, URL and parameter, so a different payload on the same parameter is not counted as a new finding.",
+    },
+    "compare.gone_heading": {"vi": "Không còn thấy", "en": "No longer found"},
+    "compare.gone_caption": {"vi": "có trước, mất sau", "en": "present before, absent after"},
+    "compare.gone_empty": {
+        "vi": "Không có phát hiện nào biến mất giữa hai lần quét.",
+        "en": "Nothing dropped off between these two scans.",
+    },
+    "compare.new_heading": {"vi": "Mới xuất hiện", "en": "Newly found"},
+    "compare.new_caption": {"vi": "không có trước, có sau", "en": "absent before, present after"},
+    "compare.new_empty": {"vi": "Không có phát hiện mới nào.", "en": "No new findings appeared."},
+    "compare.still_heading": {"vi": "Vẫn còn", "en": "Still present"},
+    "compare.still_caption": {"vi": "có ở cả hai lần quét", "en": "found in both scans"},
+    "compare.still_changed": {"vi": "{n} đổi mức tin cậy", "en": "{n} changed confidence"},
+    "compare.still_empty": {
+        "vi": "Hai lần quét không có phát hiện nào chung.",
+        "en": "The two scans share no findings.",
+    },
+    "compare.status_both": {
+        "vi": "Trạng thái trước và sau", "en": "Status before and after",
+    },
+    "compare.pick": {
+        "vi": "Hãy chọn một lần quét “trước” và một lần “sau” ở trên.",
+        "en": "Pick a “before” and an “after” scan above.",
+    },
+    "compare.no_change": {"vi": "không đổi", "en": "no change"},
+    "compare.total_findings": {"vi": "Tổng phát hiện", "en": "Total findings"},
+    "compare.checks_enabled": {"vi": "Hạng mục đã bật", "en": "Checks enabled"},
+    # --- Trang quét ---
+    "scan.title": {"vi": "Quét mới · WebProof", "en": "New scan · WebProof"},
+    "scan.lead": {
+        "vi": "Khai báo mục tiêu, đăng nhập, hạng mục kiểm tra và cường độ quét.",
+        "en": "Configure target, authentication, checks, and scan intensity.",
+    },
+    "scan.running": {"vi": "Đang quét...", "en": "Scan running..."},
+    "scan.initializing": {"vi": "Đang khởi tạo", "en": "Initializing"},
+    "scan.stop": {"vi": "Dừng", "en": "Stop"},
+    "scan.last_error": {"vi": "Lỗi lần quét trước:", "en": "Last scan error:"},
+    "scan.target": {"vi": "Mục tiêu", "en": "Target"},
+    "scan.target_url": {"vi": "URL mục tiêu", "en": "Target URL"},
+    "scan.scope_hosts": {"vi": "Host trong phạm vi", "en": "Scope hosts"},
+    "scan.scope_hint": {
+        "vi": "(cách nhau bằng dấu phẩy, bỏ trống thì tự suy ra)",
+        "en": "(comma separated, auto-derived if empty)",
+    },
+    "scan.auth": {"vi": "Đăng nhập", "en": "Authentication"},
+    "scan.requires_login": {"vi": "Cần đăng nhập", "en": "Requires login"},
+    "scan.method": {"vi": "Phương thức", "en": "Method"},
+    "scan.m_form": {"vi": "Qua form", "en": "Form-based"},
+    "scan.m_json": {"vi": "JSON / API", "en": "JSON / API"},
+    "scan.m_basic": {"vi": "HTTP Basic", "en": "HTTP Basic"},
+    "scan.m_oauth": {"vi": "OAuth2", "en": "OAuth2"},
+    "scan.login_url": {"vi": "URL đăng nhập", "en": "Login URL"},
+    "scan.username": {"vi": "Tên đăng nhập", "en": "Username"},
+    "scan.password": {"vi": "Mật khẩu", "en": "Password"},
+    "scan.indicator": {"vi": "Dấu hiệu đã đăng nhập", "en": "Logged-in indicator"},
+    "scan.indicator_hint": {
+        "vi": "(chuỗi chỉ thấy sau khi đăng nhập)", "en": "(text visible after login)",
+    },
+    "scan.username_field": {"vi": "Tên trường username", "en": "Username field name"},
+    "scan.password_field": {"vi": "Tên trường password", "en": "Password field name"},
+    "scan.csrf_field": {"vi": "Tên trường CSRF", "en": "CSRF field name"},
+    "scan.csrf_hint": {"vi": "(bỏ trống nếu không có)", "en": "(leave empty if absent)"},
+    "scan.extra_params": {"vi": "Tham số đăng nhập thêm", "en": "Extra login params"},
+    "scan.extra_hint": {
+        "vi": "(trường ẩn / nút submit / tham số gửi kèm — dạng <code>key=value</code>, cách nhau bằng dấu phẩy)",
+        "en": "(hidden fields / submit button / extra parameters — as <code>key=value</code>, comma separated)",
+    },
+    "scan.extra_example": {
+        "vi": "VD bWAPP: <code>security_level=0, form=submit</code> — nhiều app cần gửi kèm giá trị nút submit hoặc trường ẩn thì login mới thành công.",
+        "en": "bWAPP example: <code>security_level=0, form=submit</code> — many apps only accept a login when the submit button value or a hidden field is sent too.",
+    },
+    "scan.intensity": {"vi": "Cường độ quét", "en": "Scan intensity"},
+    "scan.rate_limit": {"vi": "Giới hạn tốc độ (req/giây)", "en": "Rate limit (req/s)"},
+    "scan.llm_enrich": {"vi": "LLM phân tích bổ sung", "en": "LLM enrichment"},
+    "scan.llm_hint": {
+        "vi": "LLM chạy bằng Ollama ngay trên máy (gemma2:9b). Dữ liệu quét không rời khỏi máy bạn.",
+        "en": "LLM uses Ollama locally (gemma2:9b). No scan data leaves your machine.",
+    },
+    "scan.checks": {"vi": "Hạng mục kiểm tra", "en": "Checks to run"},
+    "scan.select_all": {"vi": "Chọn hết", "en": "Select all"},
+    "scan.deselect_all": {"vi": "Bỏ chọn hết", "en": "Deselect all"},
+    "scan.g_injection": {"vi": "Tiêm mã", "en": "Injection"},
+    "scan.g_file": {"vi": "Tệp & đường dẫn", "en": "File & path"},
+    "scan.g_server": {"vi": "Phía máy chủ", "en": "Server-side"},
+    "scan.g_client": {"vi": "Phía trình duyệt & phiên", "en": "Client-side & session"},
+    "scan.g_config": {"vi": "Cấu hình & xác thực", "en": "Configuration & auth"},
+    "scan.submit": {"vi": "Bắt đầu quét", "en": "Launch scan"},
+    "scan.progress": {"vi": "Tiến trình quét", "en": "Scan progress"},
+    "scan.p_recon": {"vi": "Trinh sát", "en": "Recon"},
+    "scan.p_auth": {"vi": "Đăng nhập", "en": "Auth"},
+    "scan.p_spider": {"vi": "Dò URL", "en": "Spider"},
+    "scan.p_detect": {"vi": "Phát hiện", "en": "Detect"},
+    "scan.p_report": {"vi": "Báo cáo", "en": "Report"},
+    "scan.preparing": {"vi": "Đang chuẩn bị...", "en": "Preparing..."},
+    "scan.stat_points": {"vi": "Điểm tiêm:", "en": "Injection points:"},
+    "scan.stat_requests": {"vi": "Request:", "en": "Requests:"},
+    "scan.stat_findings": {"vi": "Phát hiện:", "en": "Findings:"},
+    "scan.stat_duration": {"vi": "Thời lượng:", "en": "Duration:"},
+    "scan.complete": {"vi": "Quét xong", "en": "Scan complete"},
+    "scan.view_dashboard": {"vi": "Xem bảng điều khiển", "en": "View dashboard"},
+    "scan.dismiss": {"vi": "Đóng", "en": "Dismiss"},
+    "scan.live_feed": {"vi": "Nhật ký trực tiếp", "en": "Live feed"},
+    "scan.confirm": {
+        "vi": "Xác nhận bạn được phép quét {target}?",
+        "en": "Confirm authorized scan of {target}?",
+    },
+    "scan.done_msg": {"vi": "Quét hoàn tất!", "en": "Scan complete!"},
+    "scan.error_prefix": {"vi": "Lỗi:", "en": "Error:"},
+    "scan.failed": {"vi": "Quét thất bại:", "en": "Scan failed:"},
+    "scan.feature": {"vi": "Tính năng", "en": "Feature"},
+    "scan.on": {"vi": "Bật", "en": "On"},
+    "scan.off": {"vi": "Tắt", "en": "Off"},
+
+    # --- Trang chi tiết phát hiện ---
+    "finding.back": {"vi": "Về danh sách phát hiện", "en": "Back to findings"},
+    "finding.previous": {"vi": "Trước", "en": "Previous"},
+    "finding.next": {"vi": "Sau", "en": "Next"},
+    "finding.ref": {"vi": "Phát hiện #{n}", "en": "Finding #{n}"},
+    "finding.cvss_vector": {"vi": "Phân rã vector CVSS", "en": "CVSS vector breakdown"},
+    "finding.location": {"vi": "Vị trí", "en": "Location"},
+    "finding.detected": {"vi": "Thời điểm phát hiện", "en": "Detected"},
+    "finding.evidence": {"vi": "Bằng chứng", "en": "Evidence"},
+    "finding.oracle": {"vi": "Cách xác minh", "en": "Verification oracle"},
+    "finding.impact": {"vi": "Tác động", "en": "Impact"},
+    "finding.remediation": {"vi": "Cách khắc phục", "en": "Remediation"},
+    "finding.poc": {"vi": "Request minh chứng", "en": "PoC request"},
+    "finding.copy": {"vi": "Sao chép", "en": "Copy"},
+    "finding.refs": {"vi": "Tham chiếu", "en": "References"},
+
+    # --- Trang kiến trúc ---
+    "about.title": {"vi": "Kiến trúc · WebProof", "en": "Architecture · WebProof"},
+    "about.heading": {"vi": "Bằng chứng trước, kết luận sau.", "en": "Evidence before certainty."},
+    "about.lead": {
+        "vi": "WebProof kết hợp khám phá diện rộng với bước xác minh thận trọng bằng oracle, nhằm giảm dương tính giả.",
+        "en": "WebProof combines broad discovery with conservative, oracle-based verification to reduce false positives.",
+    },
+    "about.s1": {"vi": "Chặn phạm vi", "en": "Scope guard"},
+    "about.s1d": {"vi": "Chỉ host trong danh sách cho phép", "en": "Allowlisted hosts only"},
+    "about.s2": {"vi": "Dò URL", "en": "Crawler"},
+    "about.s2d": {"vi": "URL và điểm tiêm", "en": "URLs & injection points"},
+    "about.s3": {"vi": "Bộ phát hiện", "en": "Detectors"},
+    "about.s3d": {"vi": "Thăm dò chỉ đọc", "en": "Read-only probes"},
+    "about.s4": {"vi": "Bộ xác minh", "en": "Verifiers"},
+    "about.s4d": {"vi": "Chứng minh hoặc bác bỏ", "en": "Proof or refutation"},
+    "about.s5": {"vi": "Báo cáo", "en": "Report"},
+    "about.s5d": {"vi": "Bằng chứng hành động được", "en": "Actionable evidence"},
+    "about.responsible": {
+        "vi": "Thiết kế cho kiểm thử có trách nhiệm", "en": "Designed for responsible testing",
+    },
+    "about.responsible_body": {
+        "vi": "Mọi request đi ra đều qua bộ chặn phạm vi. Secret lấy từ biến môi trường, payload chỉ đọc, và phát hiện được tách thành các trạng thái đã xác minh, nghi ngờ, ghi nhận hoặc đã bác bỏ.",
+        "en": "Every outbound request passes through the scope guard. Secrets come from the environment, payloads remain read-only, and findings are separated into verified, suspected, observed, or refuted states.",
+    },
+    "about.capabilities": {"vi": "Năng lực", "en": "Capabilities"},
+    "about.c1": {"vi": "23 bộ phát hiện", "en": "23 detectors"},
+    "about.c2": {"vi": "23 oracle xác minh", "en": "23 verification oracles"},
+    "about.c3": {"vi": "Chấm điểm CVSS 3.1", "en": "CVSS 3.1 scoring"},
+    "about.c4": {"vi": "Sẵn sàng tích hợp Ollama", "en": "Ollama-ready enrichment"},
+    "about.coverage": {"vi": "Phạm vi hỗ trợ", "en": "Supported coverage"},
+    "about.coverage_body": {
+        "vi": "SQL injection, XSS, command injection, SSTI, XXE, path traversal, LFI, RFI, open redirect, IDOR, CSRF, session fixation, security headers, SSRF, CORS, CRLF, host header injection, JWT, NoSQL injection, insecure deserialization, HTTP request smuggling, WebSocket.",
+        "en": "SQL injection, XSS, command injection, SSTI, XXE, path traversal, LFI, RFI, open redirect, IDOR, CSRF, session fixation, security headers, SSRF, CORS, CRLF, host header injection, JWT, NoSQL injection, insecure deserialization, HTTP request smuggling, WebSocket.",
+    },
+    "about.warning": {
+        "vi": "Chỉ dùng trên lab huấn luyện nội bộ hoặc hệ thống có văn bản cho phép.",
+        "en": "Use only against local training labs or systems covered by written authorization.",
+    },
+
+    "compare.coverage_warning": {
+        "vi": "Hai lần quét không chạy cùng một bộ hạng mục kiểm tra, nên một phần khác biệt bên dưới đến từ độ phủ chứ không phải do trang thay đổi.",
+        "en": "The two scans did not run the same set of checks, so part of the difference below comes from coverage rather than from the site changing.",
+    },
+}
+
+
+def translate(key: str, lang: str, **kw) -> str:
+    entry = TRANSLATIONS.get(key)
+    if entry is None:
+        return key
+    text = entry.get(lang) or entry.get(DEFAULT_LANG) or key
+    if kw:
+        try:
+            return text.format(**kw)
+        except (KeyError, IndexError):
+            return text
+    return text
+
+
+def verif_label(key: str, lang: str) -> str:
+    """Nhãn người đọc được cho một khóa trong dict `verification`.
+    Khóa lạ (check mới thêm) trả về nguyên dạng thay vì chuỗi "verif.xxx"."""
+    entry = TRANSLATIONS.get("verif." + key)
+    if entry is None:
+        return key
+    return entry.get(lang) or entry.get(DEFAULT_LANG) or key

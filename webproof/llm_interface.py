@@ -65,16 +65,119 @@ _SYSTEM_PROMPT = (
     "Output in English unless told otherwise."
 )
 
-# System prompt riêng cho báo cáo tiếng Việt — nhấn mạnh CHỐNG BỊA (grounding).
-_REPORT_SYSTEM_VI = (
-    "Bạn là chuyên gia kiểm thử xâm nhập, viết báo cáo bằng TIẾNG VIỆT. "
-    "QUY TẮC TUYỆT ĐỐI: chỉ được dùng dữ kiện có trong dữ liệu được cung cấp. "
-    "TUYỆT ĐỐI KHÔNG bịa thêm lỗ hổng, mã CVE/CWE, endpoint, tham số, số liệu, hay "
-    "phiên bản phần mềm nào không xuất hiện trong dữ liệu. "
-    "Không suy đoán vượt quá bằng chứng. Nếu thiếu thông tin cho một mục, ghi rõ "
-    "'Không đủ dữ liệu để kết luận' thay vì tự nghĩ ra. "
-    "Chỉ nói về đúng các phát hiện được liệt kê; không thêm loại lỗi mới."
-)
+LANGUAGES = ("vi", "en")
+DEFAULT_LANG = "vi"
+
+
+def _norm_lang(lang: str | None) -> str:
+    return lang if lang in LANGUAGES else DEFAULT_LANG
+
+
+# Dòng ép ngôn ngữ, nối vào CUỐI mỗi prompt. Đặt cuối vì model bám chỉ thị
+# cuối cùng chắc hơn chỉ thị nằm giữa prompt dài.
+_LANG_DIRECTIVE = {
+    "vi": "\n\nTRẢ LỜI BẰNG TIẾNG VIỆT có dấu đầy đủ. Giữ nguyên thuật ngữ kỹ thuật "
+          "và tên định danh (SQL Injection, CWE-89, tên tham số, URL) ở dạng gốc.",
+    "en": "\n\nRESPOND IN ENGLISH.",
+}
+
+# System prompt chống bịa (grounding), một bản cho mỗi ngôn ngữ.
+_REPORT_SYSTEM = {
+    "vi": (
+        "Bạn là chuyên gia kiểm thử xâm nhập, viết báo cáo bằng TIẾNG VIỆT. "
+        "QUY TẮC TUYỆT ĐỐI: chỉ được dùng dữ kiện có trong dữ liệu được cung cấp. "
+        "TUYỆT ĐỐI KHÔNG bịa thêm lỗ hổng, mã CVE/CWE, endpoint, tham số, số liệu, hay "
+        "phiên bản phần mềm nào không xuất hiện trong dữ liệu. "
+        "Không suy đoán vượt quá bằng chứng. Nếu thiếu thông tin cho một mục, ghi rõ "
+        "'Không đủ dữ liệu để kết luận' thay vì tự nghĩ ra. "
+        "Chỉ nói về đúng các phát hiện được liệt kê; không thêm loại lỗi mới."
+    ),
+    "en": (
+        "You are a penetration tester writing a security report in ENGLISH. "
+        "ABSOLUTE RULE: use only facts present in the supplied data. "
+        "NEVER invent vulnerabilities, CVE/CWE identifiers, endpoints, parameters, "
+        "figures, or software versions that do not appear in the data. "
+        "Do not speculate beyond the evidence. If a section lacks information, write "
+        "'Not enough data to conclude' instead of making something up. "
+        "Describe only the findings listed; do not add new vulnerability classes."
+    ),
+}
+
+# Khung báo cáo đầy đủ (full_report) — tiêu đề mục và chỉ dẫn theo từng ngôn ngữ.
+_FULL_REPORT_SPEC = {
+    "vi": {
+        "intro": ("Bạn là chuyên gia kiểm thử xâm nhập. Viết BÁO CÁO PHÂN TÍCH bằng TIẾNG VIỆT,\n"
+                  "chi tiết, chuyên nghiệp, dựa trên kết quả quét dưới đây."),
+        "results": "Kết quả quét",
+        "target": "Mục tiêu", "duration": "Thời gian quét", "seconds": "giây",
+        "total": "Tổng số phát hiện", "verified_word": "đã xác minh",
+        "by_sev": "Theo mức độ", "by_type": "Theo loại", "list": "Danh sách phát hiện",
+        "layout": "Trình bày báo cáo theo đúng các mục sau (dùng tiêu đề Markdown ##):",
+        "sections": [
+            ("## 1. Tổng quan rủi ro",
+             "Nêu mức rủi ro tổng thể (Nghiêm trọng/Cao/Trung bình/Thấp) ngay câu đầu, kèm lý do."),
+            ("## 2. Các phát hiện nổi bật và tác động",
+             "Phân tích các lỗi quan trọng nhất, cơ chế và hậu quả nếu bị khai thác."),
+            ("## 3. Thông tin trinh sát",
+             "Nhận định về công nghệ, cổng dịch vụ, TLS/HSTS, cookie (nếu có)."),
+            ("## 4. Chuỗi khai thác khả dĩ",
+             "Mô tả cách kẻ tấn công có thể kết hợp các lỗi thành kịch bản tấn công thực tế."),
+            ("## 5. Khuyến nghị ưu tiên",
+             "Liệt kê việc cần khắc phục trước, kèm lý do, theo thứ tự ưu tiên."),
+        ],
+        "style": ("Viết bằng tiếng Việt có dấu đầy đủ, giọng chuyên nghiệp, đi thẳng vào vấn đề.\n"
+                  "Nếu có CẢNH BÁO ĐỘ PHỦ, nêu rõ rằng kết quả có thể CHƯA ĐẦY ĐỦ ở mục 1.\n"
+                  "Viết SÚC TÍCH: mỗi mục 2-4 câu, tổng thể gọn gàng, tránh lan man."),
+        "grounding": ("RÀNG BUỘC CHỐNG BỊA (bắt buộc):\n"
+                      "- CHỈ dùng các phát hiện và số liệu đã liệt kê ở trên. KHÔNG thêm lỗ hổng, URL,\n"
+                      "  tham số, mã CVE/CWE, phiên bản phần mềm nào không có trong dữ liệu.\n"
+                      "- Nếu danh sách phát hiện rỗng hoặc chỉ là cảnh báo passive, nói rõ \"chưa phát\n"
+                      "  hiện lỗ hổng chủ động được xác minh\", KHÔNG tự nghĩ ra lỗi.\n"
+                      "- Mục 4 (chuỗi khai thác) chỉ dựa trên các lỗi ĐÃ liệt kê; nếu không đủ cơ sở,\n"
+                      "  ghi 'Không đủ dữ liệu để dựng chuỗi khai thác'."),
+        "recon_head": "Trinh sát (recon)",
+        "notes_head": "Lưu ý vận hành",
+        "tech": "Công nghệ", "ports": "Cổng mở", "tls": "Vấn đề TLS", "hsts": "Vấn đề HSTS",
+        "cookies": "Cookie thiếu cờ bảo mật", "perf": "Thời gian phản hồi TB",
+        "coverage": "CẢNH BÁO ĐỘ PHỦ", "waf": "Phát hiện WAF", "blocked": "Nghi bị chặn",
+    },
+    "en": {
+        "intro": ("You are a penetration tester. Write a detailed, professional ANALYSIS REPORT\n"
+                  "in ENGLISH, based on the scan results below."),
+        "results": "Scan results",
+        "target": "Target", "duration": "Duration", "seconds": "seconds",
+        "total": "Total findings", "verified_word": "verified",
+        "by_sev": "By severity", "by_type": "By type", "list": "Findings",
+        "layout": "Structure the report with exactly these sections (use Markdown ## headings):",
+        "sections": [
+            ("## 1. Risk overview",
+             "State the overall risk level (Critical/High/Medium/Low) in the first sentence, with the reason."),
+            ("## 2. Key findings and impact",
+             "Analyse the most important issues, how they work and what happens if exploited."),
+            ("## 3. Reconnaissance",
+             "Assess the technology stack, exposed services, TLS/HSTS and cookies where present."),
+            ("## 4. Possible exploit chains",
+             "Describe how an attacker could combine the issues into a realistic attack."),
+            ("## 5. Priority recommendations",
+             "List what to fix first, with reasons, in priority order."),
+        ],
+        "style": ("Write in professional English, direct and to the point.\n"
+                  "If there is a COVERAGE WARNING, state in section 1 that results may be INCOMPLETE.\n"
+                  "Be concise: 2-4 sentences per section."),
+        "grounding": ("ANTI-FABRICATION CONSTRAINTS (mandatory):\n"
+                      "- Use ONLY the findings and figures listed above. Do NOT add vulnerabilities,\n"
+                      "  URLs, parameters, CVE/CWE identifiers or software versions absent from the data.\n"
+                      "- If the findings list is empty or holds only passive observations, say plainly\n"
+                      "  'no actively verified vulnerability was found'. Do NOT invent issues.\n"
+                      "- Section 4 may only build on the findings LISTED; if there is not enough basis,\n"
+                      "  write 'Not enough data to construct an exploit chain'."),
+        "recon_head": "Reconnaissance",
+        "notes_head": "Operational notes",
+        "tech": "Technologies", "ports": "Open ports", "tls": "TLS issues", "hsts": "HSTS issues",
+        "cookies": "Cookies missing security flags", "perf": "Average response time",
+        "coverage": "COVERAGE WARNING", "waf": "WAF detected", "blocked": "Possibly blocked",
+    },
+}
 
 
 class LLMAdapter(Protocol):
@@ -124,10 +227,23 @@ class OllamaLLM:
         model: str = "gemma2:9b",
         base_url: str = "http://localhost:11434",
         timeout: float = 60.0,
+        lang: str = DEFAULT_LANG,
     ):
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
+        self.lang = _norm_lang(lang)
+
+    def _spec(self) -> dict:
+        return _FULL_REPORT_SPEC[self.lang]
+
+    def _prose(self, prompt: str, **kw) -> str:
+        """Generate human-facing prose in the adapter's language.
+
+        JSON-producing calls do not go through here: their output is consumed by
+        code, so forcing a language onto it would only corrupt the keys."""
+        kw.setdefault("system", _REPORT_SYSTEM[self.lang])
+        return self._generate(prompt + _LANG_DIRECTIVE[self.lang], **kw)
 
     def _generate(self, prompt: str, *, system: str = _SYSTEM_PROMPT,
                   json_mode: bool = False, max_tokens: int | None = None,
@@ -220,7 +336,7 @@ Viết NGẮN GỌN bằng tiếng Việt (tối đa 6 câu):
 2. Vì sao chạy tiếp là vô ích/nguy hiểm.
 3. 2-3 bước tiếp theo nên làm (hợp pháp, trong phạm vi được phép).
 Không bịa số liệu ngoài dữ liệu trên. Chỉ trả về văn bản giải thích."""
-        return self._generate(prompt).strip()
+        return self._prose(prompt).strip()
 
     def describe_impact(self, finding_dict: dict) -> str:
         vuln_type = finding_dict.get("vuln_type", "")
@@ -256,7 +372,7 @@ Không bịa số liệu ngoài dữ liệu trên. Chỉ trả về văn bản g
 
 Be specific to this finding — don't write generic descriptions. Reference the actual URL and parameter."""
 
-        return self._generate(prompt)
+        return self._prose(prompt)
 
     def suggest_remediation(self, finding_dict: dict) -> str:
         vuln_type = finding_dict.get("vuln_type", "")
@@ -282,7 +398,7 @@ Be specific to this finding — don't write generic descriptions. Reference the 
 
 Format: bullet points with `-` prefix. Include short code snippets in backticks where helpful."""
 
-        return self._generate(prompt)
+        return self._prose(prompt)
 
     def analyze_patterns(self, findings: list[dict], recon_summary: dict | None = None) -> dict:
         if not findings:
@@ -483,12 +599,15 @@ Return a JSON object with a single key "adjustments" whose value is the array. O
 
 Write in professional tone suitable for a CTO or security manager. Be direct — state the risk level upfront."""
 
-        return self._generate(prompt)
+        return self._prose(prompt)
 
     def full_report(self, report_dict: dict) -> str:
-        """MỘT lần gọi LLM duy nhất → báo cáo phân tích TIẾNG VIỆT chi tiết,
-        gộp tổng quan + phát hiện nổi bật + trinh sát + chuỗi khai thác + khuyến nghị.
-        Thay cho 4 call riêng (executive_summary / patterns / chains / severity)."""
+        """MỘT lần gọi LLM duy nhất → báo cáo phân tích chi tiết, gộp tổng quan +
+        phát hiện nổi bật + trinh sát + chuỗi khai thác + khuyến nghị.
+        Thay cho 4 call riêng (executive_summary / patterns / chains / severity).
+
+        Ngôn ngữ lấy theo self.lang; khung mục lấy từ _FULL_REPORT_SPEC."""
+        L = self._spec()
         summary = report_dict.get("summary", {})
         target = report_dict.get("target", "")
         total = summary.get("total", 0)
@@ -502,14 +621,13 @@ Write in professional tone suitable for a CTO or security manager. Be direct —
         findings_brief = []
         for f in report_dict.get("findings", [])[:15]:
             cvss_info = f.get("cvss") or {}
-            ev = (f.get("evidence") or "")[:160]
             findings_brief.append({
-                "loai": f.get("vuln_type"),
+                "type": f.get("vuln_type"),
                 "url": f.get("url"),
                 "param": f.get("param"),
-                "muc_do": cvss_info.get("severity", "Unrated"),
-                "trang_thai": f.get("status"),
-                "bang_chung": ev,
+                "severity": cvss_info.get("severity", "Unrated"),
+                "status": f.get("status"),
+                "evidence": (f.get("evidence") or "")[:160],
             })
 
         recon_section = ""
@@ -518,75 +636,58 @@ Write in professional tone suitable for a CTO or security manager. Be direct —
             if recon.get("technologies"):
                 tech_items = [f"{cat}: {', '.join(names)}"
                               for cat, names in recon["technologies"].items()]
-                parts.append(f"Công nghệ: {'; '.join(tech_items)}")
+                parts.append(f"{L['tech']}: {'; '.join(tech_items)}")
             if recon.get("open_ports"):
                 port_strs = [f"{p['port']}/{p['service']}" for p in recon["open_ports"][:10]]
-                parts.append(f"Cổng mở: {', '.join(port_strs)}")
+                parts.append(f"{L['ports']}: {', '.join(port_strs)}")
             tls = recon.get("tls")
             if tls and tls.get("issues"):
-                parts.append(f"Vấn đề TLS: {', '.join(tls['issues'])}")
+                parts.append(f"{L['tls']}: {', '.join(tls['issues'])}")
             if recon.get("hsts") and recon["hsts"].get("issues"):
-                parts.append(f"Vấn đề HSTS: {', '.join(recon['hsts']['issues'])}")
+                parts.append(f"{L['hsts']}: {', '.join(recon['hsts']['issues'])}")
             if recon.get("cookies"):
                 insecure = [c["name"] for c in recon["cookies"]
                             if not c.get("httponly") or not c.get("secure")]
                 if insecure:
-                    parts.append(f"Cookie thiếu cờ bảo mật: {', '.join(insecure[:5])}")
+                    parts.append(f"{L['cookies']}: {', '.join(insecure[:5])}")
             perf = recon.get("performance")
             if perf:
-                parts.append(f"Thời gian phản hồi TB: {perf.get('avg_response_ms', 0):.0f}ms")
+                parts.append(f"{L['perf']}: {perf.get('avg_response_ms', 0):.0f}ms")
             if parts:
-                recon_section = "\n**Trinh sát (recon):**\n" + "\n".join(f"- {p}" for p in parts)
+                recon_section = (f"\n**{L['recon_head']}:**\n"
+                                 + "\n".join(f"- {p}" for p in parts))
 
-        cov = meta.get("coverage_warning")
-        waf = meta.get("waf_detected")
         notes = []
-        if cov:
-            notes.append(f"CẢNH BÁO ĐỘ PHỦ: {cov}")
-        if waf:
-            notes.append(f"Phát hiện WAF: {waf}")
+        if meta.get("coverage_warning"):
+            notes.append(f"{L['coverage']}: {meta['coverage_warning']}")
+        if meta.get("waf_detected"):
+            notes.append(f"{L['waf']}: {meta['waf_detected']}")
         if meta.get("blocked"):
-            notes.append(f"Nghi bị chặn: {meta.get('blocked_reason')}")
-        notes_section = ("\n**Lưu ý vận hành:**\n" + "\n".join(f"- {n}" for n in notes)) if notes else ""
+            notes.append(f"{L['blocked']}: {meta.get('blocked_reason')}")
+        notes_section = (f"\n**{L['notes_head']}:**\n"
+                         + "\n".join(f"- {n}" for n in notes)) if notes else ""
 
-        prompt = f"""Bạn là chuyên gia kiểm thử xâm nhập. Viết BÁO CÁO PHÂN TÍCH bằng TIẾNG VIỆT,
-chi tiết, chuyên nghiệp, dựa trên kết quả quét dưới đây.
+        layout = "\n".join(f"{head}\n{desc}" for head, desc in L["sections"])
 
-**Kết quả quét:**
-- Mục tiêu: {target}
-- Thời gian quét: {duration:.0f} giây
-- Tổng số phát hiện: {total} (đã xác minh: {verified})
-- Theo mức độ: {json.dumps(by_severity, ensure_ascii=False)}
-- Theo loại: {json.dumps(by_type, ensure_ascii=False)}
-- Danh sách phát hiện: {json.dumps(findings_brief, ensure_ascii=False)}{recon_section}{notes_section}
+        prompt = f"""{L['intro']}
 
-**Trình bày báo cáo theo đúng các mục sau (dùng tiêu đề Markdown ##):**
-## 1. Tổng quan rủi ro
-Nêu mức rủi ro tổng thể (Nghiêm trọng/Cao/Trung bình/Thấp) ngay câu đầu, kèm lý do.
-## 2. Các phát hiện nổi bật và tác động
-Phân tích các lỗi quan trọng nhất, cơ chế và hậu quả nếu bị khai thác.
-## 3. Thông tin trinh sát
-Nhận định về công nghệ, cổng dịch vụ, TLS/HSTS, cookie (nếu có).
-## 4. Chuỗi khai thác khả dĩ
-Mô tả cách kẻ tấn công có thể kết hợp các lỗi thành kịch bản tấn công thực tế.
-## 5. Khuyến nghị ưu tiên
-Liệt kê việc cần khắc phục trước, kèm lý do, theo thứ tự ưu tiên.
+**{L['results']}:**
+- {L['target']}: {target}
+- {L['duration']}: {duration:.0f} {L['seconds']}
+- {L['total']}: {total} ({L['verified_word']}: {verified})
+- {L['by_sev']}: {json.dumps(by_severity, ensure_ascii=False)}
+- {L['by_type']}: {json.dumps(by_type, ensure_ascii=False)}
+- {L['list']}: {json.dumps(findings_brief, ensure_ascii=False)}{recon_section}{notes_section}
 
-Viết bằng tiếng Việt có dấu đầy đủ, giọng chuyên nghiệp, đi thẳng vào vấn đề.
-Nếu có CẢNH BÁO ĐỘ PHỦ, nêu rõ rằng kết quả có thể CHƯA ĐẦY ĐỦ ở mục 1.
-Viết SÚC TÍCH: mỗi mục 2-4 câu, tổng thể gọn gàng, tránh lan man.
+**{L['layout']}**
+{layout}
 
-RÀNG BUỘC CHỐNG BỊA (bắt buộc):
-- CHỈ dùng các phát hiện và số liệu đã liệt kê ở trên. KHÔNG thêm lỗ hổng, URL,
-  tham số, mã CVE/CWE, phiên bản phần mềm nào không có trong dữ liệu.
-- Nếu danh sách phát hiện rỗng hoặc chỉ là cảnh báo passive, nói rõ "chưa phát
-  hiện lỗ hổng chủ động được xác minh", KHÔNG tự nghĩ ra lỗi.
-- Mục 4 (chuỗi khai thác) chỉ dựa trên các lỗi ĐÃ liệt kê; nếu không đủ cơ sở,
-  ghi 'Không đủ dữ liệu để dựng chuỗi khai thác'."""
+{L['style']}
+
+{L['grounding']}"""
 
         # temperature thấp + system chống bịa → giảm hallucination trong báo cáo bảo mật.
-        return self._generate(prompt, system=_REPORT_SYSTEM_VI,
-                              max_tokens=900, temperature=0.1)
+        return self._prose(prompt, max_tokens=900, temperature=0.1)
 
 
 def suggest_payloads(adapter: LLMAdapter | None, context: dict) -> list[str]:
@@ -618,6 +719,7 @@ def create_adapter(config: dict) -> LLMAdapter:
     model = config.get("llm_model", "gemma2:9b")
     base_url = config.get("llm_url", "http://localhost:11434")
     timeout = config.get("llm_timeout", 60.0)
+    lang = _norm_lang(config.get("llm_lang"))
     try:
         resp = httpx.get(f"{base_url.rstrip('/')}/api/tags", timeout=3.0)
         resp.raise_for_status()
@@ -625,4 +727,4 @@ def create_adapter(config: dict) -> LLMAdapter:
     except Exception:
         logger.warning("Ollama không khả dụng tại %s — dùng NullLLM fallback", base_url)
         return NullLLM()
-    return OllamaLLM(model=model, base_url=base_url, timeout=timeout)
+    return OllamaLLM(model=model, base_url=base_url, timeout=timeout, lang=lang)

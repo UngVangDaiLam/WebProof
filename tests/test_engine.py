@@ -217,3 +217,77 @@ def test_invalid_scan_mode():
             zap={},
         )
 
+
+
+# --- scan_metadata phải mang DANH SÁCH độ phủ, không chỉ con số ---------------
+# urls_crawled=46 / injection_points=145 không kiểm chứng được: 46 URL nào?
+# Tiêm vào tham số nào? ZAP có thật sự chạy không? Khoá lại bằng test để lần
+# refactor sau không âm thầm rút về lại thành con số.
+
+class _SpiderZap(FakeZap):
+    """FakeZap có `_last_spider_urls` như ZAPClient thật."""
+
+    _last_spider_urls = ["http://127.0.0.1:8080/", "http://127.0.0.1:8080/a.php"]
+
+    def __init__(self):
+        super().__init__()
+        self._zap = None  # không có client thật → _zap_info trả về bản rỗng
+
+
+def _run_with(zap):
+    guard = _guard()
+    try:
+        return Engine(
+            _cfg(), guard=guard, zap_client=zap,
+            detector_factory=FakeDetector, verifier_factory=FakeVerifier,
+            consent_fn=lambda cfg: True,
+        ).run()
+    finally:
+        guard.close()
+
+
+def test_metadata_carries_crawled_url_list():
+    meta = _run_with(_SpiderZap()).scan_metadata
+    assert meta["coverage"]["crawled_urls"] == ["http://127.0.0.1:8080/search"]
+
+
+def test_metadata_carries_injection_point_details():
+    points = _run_with(_SpiderZap()).scan_metadata["coverage"]["injection_points"]
+    assert points == [{
+        "url": "http://127.0.0.1:8080/search", "method": "GET",
+        "param": "q", "source": "zap-spider",
+    }]
+
+
+def test_metadata_counts_points_by_source():
+    meta = _run_with(_SpiderZap()).scan_metadata
+    assert meta["coverage"]["points_by_source"] == {"zap-spider": 1}
+    assert meta["zap"]["points_by_source"] == {"zap-spider": 1}
+
+
+def test_metadata_records_spider_urls():
+    meta = _run_with(_SpiderZap()).scan_metadata
+    assert meta["coverage"]["spider_urls"] == [
+        "http://127.0.0.1:8080/", "http://127.0.0.1:8080/a.php"]
+    assert meta["zap"]["spider_urls_found"] == 2
+
+
+def test_metadata_says_zap_was_used():
+    meta = _run_with(_SpiderZap()).scan_metadata
+    assert meta["zap"]["used"] is True
+
+
+def test_counts_stay_consistent_with_lists():
+    """urls_crawled / injection_points phải khớp độ dài danh sách, nếu lệch là
+    báo cáo tự mâu thuẫn."""
+    result = _run_with(_SpiderZap())
+    cov = result.scan_metadata["coverage"]
+    assert result.urls_crawled == len(cov["crawled_urls"])
+    assert result.injection_points == len(cov["injection_points"])
+
+
+def test_zap_without_spider_attribute_does_not_crash():
+    """Adapter cũ/mock không có `_last_spider_urls` → để trống, không nổ."""
+    meta = _run_with(FakeZap()).scan_metadata
+    assert meta["coverage"]["spider_urls"] == []
+    assert meta["zap"]["spider_urls_found"] == 0

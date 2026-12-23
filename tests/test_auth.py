@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from webproof.auth import (
+    AuthFailed,
     _extract_csrf,
     _resolve_json_path,
     ensure_session,
@@ -109,6 +110,72 @@ def test_login_form_extra_cookies_override():
     assert session.cookies["security"] == "medium"
 
 
+
+def test_login_form_failure_raises_instead_of_scanning_anonymously():
+    """Sai tên trường -> AuthFailed, không âm thầm quét bằng phiên ẩn danh.
+
+    Tái hiện đúng cái bẫy bWAPP: app đọc $_POST["login"], ta lại gửi "username",
+    nên server trả 200 kèm form đăng nhập chứ không redirect.
+    """
+    def handler(request: httpx.Request):
+        if request.method == "GET":
+            return httpx.Response(200, html='<form><input name="login" /></form>')
+        body = request.content.decode()
+        if "login=bee" in body:
+            return httpx.Response(302, headers={"location": "/portal.php"})
+        return httpx.Response(200, html="<form>Invalid credentials or user not activated</form>")
+
+    cfg = AuthConfig(
+        login_url="http://127.0.0.1:8080/login.php",
+        method="form", username="bee", password="bug",
+        logged_in_indicator="logout",
+        username_field="username",      # SAI: bWAPP cần "login"
+    )
+    with pytest.raises(AuthFailed) as err:
+        login(cfg, _guard(handler))
+    msg = str(err.value)
+    assert "username_field='username'" in msg      # nói rõ đang dùng gì
+    assert "login" in msg                           # và gợi ý đúng tên trường
+
+
+def test_login_form_succeeds_with_correct_field_name():
+    """Cùng server đó, đổi đúng tên trường thì login chạy."""
+    def handler(request: httpx.Request):
+        if request.method == "GET":
+            return httpx.Response(200, html='<form><input name="login" /></form>')
+        body = request.content.decode()
+        if "login=bee" in body and "form=submit" in body:
+            return httpx.Response(302, headers={"location": "/portal.php",
+                                                "set-cookie": "PHPSESSID=ok; Path=/"})
+        return httpx.Response(200, html="<form>Invalid credentials</form>")
+
+    cfg = AuthConfig(
+        login_url="http://127.0.0.1:8080/login.php",
+        method="form", username="bee", password="bug",
+        logged_in_indicator="logout",
+        username_field="login",
+        extra_login_params={"form": "submit", "security_level": "0"},
+    )
+    session = login(cfg, _guard(handler))
+    assert "PHPSESSID" in session.cookies
+
+
+def test_login_form_accepts_indicator_without_redirect():
+    """Không redirect nhưng response có indicator thì vẫn tính là thành công."""
+    def handler(request: httpx.Request):
+        if request.method == "GET":
+            return httpx.Response(200, html="<form></form>")
+        return httpx.Response(200, html="<a href='logout.php'>logout</a>")
+
+    cfg = AuthConfig(
+        login_url="http://127.0.0.1:8080/login.php",
+        method="form", username="bee", password="bug",
+        logged_in_indicator="logout",
+    )
+    session = login(cfg, _guard(handler))
+    assert session is not None
+
+
 # ---- login json (Juice Shop-style) ------------------------------------------
 
 def test_login_json():
@@ -200,7 +267,10 @@ def test_is_logged_in_false_triggers_relogin():
                 html='<form><input name="user_token" value="new_csrf" /></form>',
                 headers={"set-cookie": "PHPSESSID=new_sess; Path=/"},
             )
-        return httpx.Response(200, headers={"set-cookie": "PHPSESSID=new_sess2; Path=/"})
+        # Đăng nhập lại thành công: phải có indicator, nếu không _login_form
+        # ném AuthFailed — đúng hành vi mong muốn cho một lần login hỏng.
+        return httpx.Response(200, html="<a href='logout.php'>Logout</a>",
+                              headers={"set-cookie": "PHPSESSID=new_sess2; Path=/"})
 
     cfg = AuthConfig(
         login_url="http://127.0.0.1:8080/login.php",
