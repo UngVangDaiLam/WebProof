@@ -7,6 +7,7 @@ import re
 import socket
 import ssl
 import xml.etree.ElementTree as ET
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Iterable
@@ -911,3 +912,154 @@ def recon(
         result.performance.avg_response_ms if result.performance else 0,
     )
     return result
+
+
+# --- Khám phá URL trên app đã đăng nhập (link + form điều hướng) --------------
+
+_ANCHOR_HREF_RE = re.compile(r'<a\b[^>]*\bhref\s*=\s*["\']([^"\'#][^"\']*)["\']', re.I)
+_FORM_BLOCK_RE = re.compile(r'<form\b([^>]*)>(.*?)</form>', re.I | re.S)
+_INPUT_TAG_RE = re.compile(r'<input\b[^>]*>', re.I)
+_BUTTON_TAG_RE = re.compile(r'<button\b[^>]*>', re.I)
+_SELECT_BLOCK_RE = re.compile(r'<select\b([^>]*)>(.*?)</select>', re.I | re.S)
+_OPTION_VALUE_RE = re.compile(r'<option\b[^>]*\bvalue\s*=\s*["\']([^"\']*)["\']', re.I)
+_ATTR_NAME_RE = re.compile(r'\bname\s*=\s*["\']([^"\']*)["\']', re.I)
+_ATTR_TYPE_RE = re.compile(r'\btype\s*=\s*["\']([^"\']*)["\']', re.I)
+_ATTR_VALUE_RE = re.compile(r'\bvalue\s*=\s*["\']([^"\']*)["\']', re.I)
+_ATTR_ACTION_RE = re.compile(r'\baction\s*=\s*["\']([^"\']*)["\']', re.I)
+_ATTR_METHOD_RE = re.compile(r'\bmethod\s*=\s*["\']([^"\']*)["\']', re.I)
+
+# Ô input coi là "nhập dữ liệu" → form có bất kỳ ô này thì KHÔNG tự submit (tránh ghi/xoá)
+_DATA_INPUT_TYPES = {
+    "text", "password", "email", "search", "url", "tel", "number", "file",
+    "date", "datetime-local", "month", "week", "time", "color", "range", "image",
+}
+# Gợi ý thao tác ghi/xoá trong action hoặc tên form → bỏ qua cho an toàn
+_MUTATION_HINT_RE = re.compile(
+    r'delete|remove|create|update|save|upload|destroy|drop|logout|logoff|signout', re.I)
+# Select điều khiển CẤU HÌNH (security level, ngôn ngữ, theme…) → không tự đổi
+_CONFIG_SELECT_RE = re.compile(r'secur|level|lang|locale|theme|config|setting', re.I)
+
+
+def _attr(tag: str, pattern: re.Pattern[str], default: str = "") -> str:
+    m = pattern.search(tag)
+    return m.group(1) if m else default
+
+
+def _nav_form_submissions(form_attrs: str, form_body: str, page_url: str):
+    """Nếu form là 'điều hướng' (chỉ có <select>/nút, không ô nhập dữ liệu, không
+    gợi ý ghi/xoá) → sinh danh sách (method, action_url, data) để submit từng option.
+    Trả [] nếu form không an toàn để tự submit."""
+    action = _attr(form_attrs, _ATTR_ACTION_RE) or page_url
+    action_url = urljoin(page_url, action)
+    method = (_attr(form_attrs, _ATTR_METHOD_RE, "get") or "get").upper()
+
+    if _MUTATION_HINT_RE.search(form_attrs) or _MUTATION_HINT_RE.search(action_url):
+        return []
+
+    # Có ô nhập dữ liệu → không phải form điều hướng → bỏ (tránh gửi dữ liệu bịa)
+    for tag in _INPUT_TAG_RE.findall(form_body):
+        itype = (_attr(tag, _ATTR_TYPE_RE, "text") or "text").lower()
+        if itype in _DATA_INPUT_TYPES:
+            return []
+
+    selects = _SELECT_BLOCK_RE.findall(form_body)
+    if not selects:
+        return []  # không có select để liệt kê → giá trị thấp, bỏ
+
+    # Field cố định: hidden input + <button name=value> (nút submit bWAPP là <button>)
+    base_data: dict[str, str] = {}
+    for tag in _INPUT_TAG_RE.findall(form_body):
+        name = _attr(tag, _ATTR_NAME_RE)
+        if name:
+            base_data[name] = _attr(tag, _ATTR_VALUE_RE)
+    for tag in _BUTTON_TAG_RE.findall(form_body):
+        name = _attr(tag, _ATTR_NAME_RE)
+        if name:
+            base_data[name] = _attr(tag, _ATTR_VALUE_RE, "submit")
+
+    # Chỉ liệt kê select ĐẦU TIÊN để tránh bùng nổ tổ hợp
+    sel_attrs, sel_body = selects[0]
+    sel_name = _attr(sel_attrs, _ATTR_NAME_RE)
+    if not sel_name or _CONFIG_SELECT_RE.search(sel_name):
+        return []  # không có tên, hoặc là select cấu hình → không tự đổi
+    option_values = _OPTION_VALUE_RE.findall(sel_body)
+    subs = []
+    for val in option_values:
+        data = dict(base_data)
+        data[sel_name] = val
+        subs.append((method, action_url, data))
+    return subs
+
+
+def discover_authenticated_urls(
+    seed_urls: list[str],
+    guard: "ScopeGuard",
+    *,
+    max_pages: int = 40,
+    max_submits: int = 80,
+    max_options_per_select: int = 40,
+) -> list[str]:
+    """Khám phá URL trên app ĐÃ đăng nhập để seed cho ZAP.
+
+    - Trích <a href> thật từ trang (BFS, in-scope).
+    - Submit 'form điều hướng' (chỉ có <select>/nút, KHÔNG ô nhập dữ liệu, không
+      gợi ý ghi/xoá) với từng option rồi theo redirect → tìm trang chức năng ẩn
+      sau dropdown/menu (vd bWAPP: chọn bug → sqli_1.php).
+    An toàn (không gửi form ghi/xoá), đi qua ScopeGuard, có giới hạn. Trả URL in-scope.
+    """
+    if guard is None:
+        return []
+    discovered: set[str] = set()
+    visited: set[str] = set()
+    queue: deque[str] = deque()
+    for u in seed_urls:
+        if u and u not in queue:
+            queue.append(u)
+    submits = 0
+
+    def _record(url: str) -> None:
+        if url and guard.is_in_scope(url) and url not in discovered:
+            discovered.add(url)
+            if url not in visited and len(visited) + len(queue) < max_pages * 3:
+                queue.append(url)
+
+    while queue and len(visited) < max_pages:
+        url = queue.popleft()
+        if url in visited or not guard.is_in_scope(url):
+            continue
+        visited.add(url)
+        try:
+            resp = guard.request("GET", url)
+        except Exception as e:
+            logger.debug("Auth crawl GET %s lỗi: %s", url, e)
+            continue
+        final_url = str(getattr(resp, "url", url))
+        if guard.is_in_scope(final_url):
+            discovered.add(final_url)
+        html = resp.text or ""
+
+        for href in _ANCHOR_HREF_RE.findall(html):
+            _record(urljoin(final_url, href))
+
+        for form_attrs, form_body in _FORM_BLOCK_RE.findall(html):
+            if submits >= max_submits:
+                break
+            for method, action_url, data in _nav_form_submissions(
+                    form_attrs, form_body, final_url)[:max_options_per_select]:
+                if submits >= max_submits:
+                    break
+                if not guard.is_in_scope(action_url):
+                    continue
+                submits += 1
+                try:
+                    r = guard.request(method, action_url, data=data) if method == "POST" \
+                        else guard.request(method, action_url, params=data)
+                    tgt = str(getattr(r, "url", action_url))
+                    if guard.is_in_scope(tgt):
+                        _record(tgt)
+                except Exception as e:
+                    logger.debug("Auth crawl submit %s lỗi: %s", action_url, e)
+
+    logger.info("Auth crawl: %d trang thăm, %d form-submit, %d URL khám phá",
+                len(visited), submits, len(discovered))
+    return sorted(discovered)

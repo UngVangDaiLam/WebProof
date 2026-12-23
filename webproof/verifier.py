@@ -9,6 +9,7 @@ from __future__ import annotations
 import difflib
 import base64
 import logging
+import os
 import re
 import secrets
 import time
@@ -53,6 +54,7 @@ def _default_browser_factory():
     try:
         from selenium import webdriver
         from selenium.webdriver.chrome.options import Options
+        from selenium.webdriver.chrome.service import Service
     except ImportError as exc:
         raise RuntimeError("XSS verifier cần cài selenium") from exc
 
@@ -61,7 +63,15 @@ def _default_browser_factory():
     options.add_argument("--disable-gpu")
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
-    return webdriver.Chrome(options=options)
+    # Debian chromium không được Selenium Manager tự nhận (nó tìm Google Chrome) → trỏ
+    # thẳng binary + driver qua env (CHROME_BIN/CHROMEDRIVER do Dockerfile đặt). Khi chạy
+    # ngoài Docker mà có sẵn Google Chrome thì bỏ trống env, Selenium Manager tự lo.
+    chrome_bin = os.environ.get("CHROME_BIN")
+    if chrome_bin and os.path.exists(chrome_bin):
+        options.binary_location = chrome_bin
+    driver_path = os.environ.get("CHROMEDRIVER")
+    service = Service(driver_path) if driver_path and os.path.exists(driver_path) else None
+    return webdriver.Chrome(options=options, service=service)
 
 
 class Verifier:
@@ -554,6 +564,30 @@ class Verifier:
             }
         return None
 
+    def _prime_browser_cookies(self, driver, url: str) -> None:
+        """Nạp cookie session vào driver để browser truy cập trang đã đăng nhập.
+
+        Selenium chỉ add_cookie được sau khi đã ở đúng domain, nên phải mở origin
+        (trang rỗng, nhanh) trước rồi mới set cookie. Chỉ trong scope. Lỗi khi set
+        một cookie không được làm hỏng cả bước verify.
+        """
+        if not self.session or not self.session.cookies:
+            return
+        parts = httpx.URL(url)
+        origin = f"{parts.scheme}://{parts.host}" + (f":{parts.port}" if parts.port else "")
+        if not self.guard.is_in_scope(origin + "/"):
+            return
+        try:
+            driver.get(origin + "/favicon.ico")  # tải nhẹ để thiết lập domain cho add_cookie
+        except Exception:
+            logger.debug("Không mở được origin để nạp cookie", exc_info=True)
+            return
+        for name, value in self.session.cookies.items():
+            try:
+                driver.add_cookie({"name": name, "value": str(value), "path": "/"})
+            except Exception:
+                logger.debug("Không set được cookie %s vào browser", name, exc_info=True)
+
     def _verify_xss(self, finding: Finding, ip: InjectionPoint) -> str:
         nonce = f"WPXSS_{secrets.token_hex(8)}"
         payload = (
@@ -573,14 +607,36 @@ class Verifier:
         driver = None
         try:
             driver = self.browser_factory()
+            # Browser là HTTP stack riêng với cookie jar rỗng → trang cần auth sẽ bị đá
+            # về login và nonce không bao giờ chạy. Bơm cookie session vào driver trước.
+            self._prime_browser_cookies(driver, ip.url)
             if ip.method.upper() == "GET":
                 driver.get(browser_url)
             elif ip.method.upper() == "POST":
                 driver.get(ip.url)
                 field = driver.find_element("name", ip.param)
-                field.clear()
-                field.send_keys(payload)
-                field.submit()
+                tag = (getattr(field, "tag_name", "") or "").lower()
+                if tag and tag not in ("input", "textarea"):
+                    # <select>/radio/checkbox... không nhận payload script dạng text →
+                    # không verify được qua form này (tránh InvalidElementStateException).
+                    finding.verification = {
+                        "method": "browser-exec",
+                        "oracle": "field-not-fillable",
+                        "tag": tag,
+                    }
+                    return "unconfirmed"
+                try:
+                    field.clear()
+                    field.send_keys(payload)
+                    field.submit()
+                except Exception:
+                    # Field hidden/readonly/không interactable → send_keys ném
+                    # InvalidElementStateException. Fallback: set value qua JS rồi submit form.
+                    driver.execute_script(
+                        "var el=arguments[0]; el.value=arguments[1];"
+                        " if(el.form){el.form.submit();}",
+                        field, payload,
+                    )
             else:
                 finding.verification = {
                     "method": "browser-exec",

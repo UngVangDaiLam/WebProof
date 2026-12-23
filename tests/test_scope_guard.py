@@ -9,6 +9,7 @@ from webproof.http_client import (
     EmergencyStopError,
     OutOfScopeError,
     ScopeGuard,
+    TargetBlockedError,
     TooManyRedirectsError,
     redact_url,
 )
@@ -127,8 +128,9 @@ def test_follow_redirects_kwarg_refused():
 
 # ---- dừng khẩn cấp / Retry-After --------------------------------------------
 
-def test_emergency_stop_on_5xx_spike():
-    g, seen = _guard(["127.0.0.1:8080"], lambda r: httpx.Response(500), stop_min_samples=10)
+def test_emergency_stop_on_overload_5xx_spike():
+    # 503 = dấu hiệu target quá tải → phải dừng khẩn cấp.
+    g, seen = _guard(["127.0.0.1:8080"], lambda r: httpx.Response(503), stop_min_samples=10)
     for _ in range(9):
         g.request("GET", "http://127.0.0.1:8080/")
     with pytest.raises(EmergencyStopError):
@@ -137,6 +139,94 @@ def test_emergency_stop_on_5xx_spike():
     with pytest.raises(EmergencyStopError):
         g.request("GET", "http://127.0.0.1:8080/")
     assert len(seen) == 10
+
+
+def test_app_500_does_not_emergency_stop():
+    # 500 = lỗi ứng dụng trên input cụ thể (app dễ lỗi như bWAPP/DVWA), KHÔNG phải
+    # quá tải → không được dừng cả scan dù lặp lại nhiều.
+    g, seen = _guard(["127.0.0.1:8080"], lambda r: httpx.Response(500), stop_min_samples=10)
+    for _ in range(30):
+        g.request("GET", "http://127.0.0.1:8080/")
+    assert not g.halted
+    assert len(seen) == 30
+
+
+def test_retries_remote_protocol_error_then_succeeds():
+    # Server HTTP/1.0 đóng keep-alive giữa chừng → RemoteProtocolError chập chờn.
+    # ScopeGuard phải thử lại với kết nối mới thay vì bỏ cuộc.
+    calls = {"n": 0}
+
+    def handler(r):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise httpx.RemoteProtocolError("server disconnected without response")
+        return httpx.Response(200, text="ok")
+
+    g, seen = _guard(["127.0.0.1:8080"], handler)
+    resp = g.request("GET", "http://127.0.0.1:8080/")
+    assert resp.status_code == 200
+    assert len(seen) == 3            # 2 lần lỗi + 1 lần thành công
+    assert g.requests_sent == 1      # chỉ đếm 1 request thành công
+    assert not g.halted
+
+
+def test_gives_up_after_max_retries_on_transport_error():
+    def handler(r):
+        raise httpx.RemoteProtocolError("always broken")
+
+    g, seen = _guard(["127.0.0.1:8080"], handler)
+    with pytest.raises(httpx.RemoteProtocolError):
+        g.request("GET", "http://127.0.0.1:8080/")
+    assert len(seen) == 3            # _SEND_MAX_TRIES lần rồi mới ném
+
+
+def test_local_protocol_error_returns_status0_without_retry():
+    # h11 TỪ CHỐI tự phát request vi phạm RFC framing (vd probe HTTP smuggling đặt
+    # Transfer-Encoding mơ hồ) → LocalProtocolError client-side XÁC ĐỊNH. ScopeGuard
+    # phải trả response status-0 (caller bỏ qua), KHÔNG retry (vô ích), KHÔNG ném,
+    # KHÔNG dừng khẩn cấp, KHÔNG tính là target quá tải.
+    calls = {"n": 0}
+
+    def handler(r):
+        calls["n"] += 1
+        raise httpx.LocalProtocolError("Only Transfer-Encoding: chunked is supported")
+
+    g, seen = _guard(["127.0.0.1:8080"], handler, stop_min_samples=3)
+    for _ in range(10):
+        resp = g.request("POST", "http://127.0.0.1:8080/x",
+                         content=b"0\r\n\r\n",
+                         headers={"Content-Length": "0", "Transfer-Encoding": "bad"})
+        assert resp.status_code == 0
+    assert calls["n"] == 10          # mỗi request gửi ĐÚNG 1 lần, không retry
+    assert not g.halted              # không coi là quá tải
+
+
+def test_hard_stop_when_target_blocks_token():
+    # Target CHẶN chủ động (403 liên tục) → sau khi vượt block_stop_ratio phải DỪNG HẲN
+    # với TargetBlockedError, không chạy mù tới cuối.
+    g, seen = _guard(["127.0.0.1:8080"], lambda r: httpx.Response(403),
+                     block_min_samples=10, block_ratio=0.5, block_stop_ratio=0.85)
+    with pytest.raises(TargetBlockedError):
+        for _ in range(20):
+            g.request("GET", "http://127.0.0.1:8080/")
+    assert g.halted
+    assert g.halt_blocked is True
+    assert "CHẶN" in g.halt_reason
+    # Request sau đó bị chặn ngay bằng TargetBlockedError (không gửi tiếp)
+    with pytest.raises(TargetBlockedError):
+        g.request("GET", "http://127.0.0.1:8080/")
+
+
+def test_block_soft_warning_does_not_hard_stop():
+    # Tỉ lệ chặn ở mức MỀM (50% < 85%) → chỉ cảnh báo + giảm tốc, KHÔNG dừng.
+    responses = iter([httpx.Response(403), httpx.Response(200)] * 15)
+    g, _ = _guard(["127.0.0.1:8080"], lambda r: next(responses),
+                  block_min_samples=10, block_ratio=0.4, block_stop_ratio=0.85)
+    for _ in range(30):
+        g.request("GET", "http://127.0.0.1:8080/")
+    assert not g.halted           # không dừng cứng
+    assert g.blocked              # nhưng có cảnh báo mềm
+    assert not g.halt_blocked
 
 
 def test_emergency_stop_on_connection_errors():

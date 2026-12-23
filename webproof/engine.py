@@ -4,21 +4,23 @@ from __future__ import annotations
 
 import logging
 import json
+import threading
 import time
 
 import httpx
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
 from webproof.auth import login
 from webproof.consent import confirm_scan
-from webproof.http_client import ScopeGuard
+from webproof.http_client import EmergencyStopError, ScopeGuard
 from webproof.models import Finding, ScanConfig, ScanResult, Session
 from webproof.scanner import Detector
 from webproof.verifier import Verifier
 from webproof.zap_client import ZapClient
-from webproof.recon import recon as run_recon
+from webproof.recon import discover_authenticated_urls, recon as run_recon
 
 from webproof.oob_listener import OOBListener
 
@@ -63,6 +65,18 @@ _MODE_FLAGS = {
 }
 
 
+# Ngân sách probe cho mỗi check theo mode — chặn bùng nổ request (mỗi điểm không-dính
+# gửi hết danh sách). Các probe mạnh nhất nằm đầu list nên vẫn giữ được độ phát hiện.
+_MODE_MAX_PROBES = {
+    "passive": 30, "safe": 40, "moderate": 25, "full": 60, "aggressive": 120,
+}
+
+_DETECT_CONCURRENCY = 4  # số injection point quét song song (khớp max_concurrency của ScopeGuard)
+# Hạ từ 10 → 4: target thật như bWAPP (Apache/PHP đơn luồng, trang chạy ping/bcrypt/SQL
+# nặng) không chịu nổi 10 request đồng thời → xếp hàng server-side → ReadTimeout/disconnect
+# hàng loạt, mỗi lỗi đốt tới 10s×retry nên quét CÀNG CHẬM. 4 luồng giữ server theo kịp.
+
+
 class ConsentRequiredError(RuntimeError):
     """Quét bị dừng vì chưa nhận xác nhận rõ ràng từ người dùng."""
 
@@ -104,6 +118,33 @@ _SENSITIVE_PORTS = {
     6379: "Redis", 27017: "MongoDB", 11211: "Memcached", 9200: "Elasticsearch",
     5900: "VNC", 22: "SSH", 23: "Telnet", 445: "SMB", 135: "MSRPC",
 }
+
+
+_COVERAGE_MIN_URLS = 5
+_COVERAGE_MIN_POINTS = 5
+
+
+def _coverage_warning(urls_crawled: int, injection_points: int,
+                      recon_summary: dict | None, blocked: bool) -> str | None:
+    """Cảnh báo khi độ phủ crawl thấp bất thường → tránh im lặng kết luận 'sạch' sai."""
+    recon_paths = (recon_summary or {}).get("discovered_paths", 0)
+    if injection_points == 0:
+        return ("Không tìm thấy điểm tiêm (injection point) nào — crawler có thể chưa "
+                "truy cập được chức năng ứng dụng (ẩn sau form/menu/JS hoặc cần quyền). "
+                "KHÔNG đủ cơ sở kết luận 'sạch'; nên seed URL thủ công hoặc kiểm tra auth.")
+    msgs = []
+    if urls_crawled < _COVERAGE_MIN_URLS:
+        msgs.append(f"chỉ crawl được {urls_crawled} URL")
+    if injection_points < _COVERAGE_MIN_POINTS:
+        msgs.append(f"chỉ có {injection_points} điểm tiêm")
+    if recon_paths and urls_crawled and recon_paths > urls_crawled * 3:
+        msgs.append(f"Recon thấy ~{recon_paths} path nhưng crawl chỉ phủ {urls_crawled}")
+    if blocked:
+        msgs.append("target nghi bị chặn giữa chừng")
+    if msgs:
+        return ("Độ phủ có thể THẤP (" + "; ".join(msgs) + "). Kết quả có thể chưa đầy đủ "
+                "— cân nhắc seed thêm URL hoặc kiểm tra lại auth/crawler.")
+    return None
 
 
 def _findings_from_recon(recon_summary: dict, target: str) -> list[Finding]:
@@ -255,6 +296,25 @@ class Engine:
             session = self._login(guard)
             self._progress("auth_done",
                 "Đã đăng nhập" if session.cookies else "Không cần xác thực")
+
+            # Khám phá URL trên app ĐÃ đăng nhập (link + form điều hướng ẩn sau
+            # dropdown/menu) → seed thêm cho ZAP, để chạm tới trang chức năng thật.
+            try:
+                self._progress("recon", "Khám phá URL sau đăng nhập...")
+                extra_urls = discover_authenticated_urls(
+                    [self.cfg.target, *recon_seed_urls], guard)
+                new_urls = [u for u in extra_urls if u not in recon_seed_urls]
+                if new_urls:
+                    recon_seed_urls = recon_seed_urls + new_urls
+                    logger.info("Auth crawl: +%d URL seed (tổng %d)",
+                                len(new_urls), len(recon_seed_urls))
+                    self._progress("recon_done",
+                        f"Khám phá sau đăng nhập: +{len(new_urls)} URL")
+            except EmergencyStopError:
+                raise
+            except Exception as e:
+                logger.warning("Auth crawl discovery lỗi: %s", e)
+
             zap = self._zap(guard)
             if hasattr(zap, "disable_rules"):
                 disable_rules = self.cfg.zap.get("disable_rules")
@@ -267,8 +327,11 @@ class Engine:
                                   auth_config=self.cfg.auth)
 
             self._progress("spider", "ZAP Spider đang quét...")
+            # Có auth → hoãn trích điểm chèn: Spider hay làm mất session, trích lúc này
+            # là công toi (bị ghi đè sau re-login) + đẻ WARNING "redirect về login".
             points = zap.crawl(self.cfg.target, session, progress_fn=self._progress,
-                               recon_seed_urls=recon_seed_urls)
+                               recon_seed_urls=recon_seed_urls,
+                               defer_extraction=self.cfg.auth is not None)
             self._progress("spider_done", f"Spider xong: {len(points)} injection points")
             # Re-login sau Spider vì ZAP có thể đã invalidate session
             if self.cfg.auth is not None:
@@ -277,6 +340,11 @@ class Engine:
                     guard.clear_cookies()
                     session = self._login(guard)
                     logger.info("Re-login sau Spider: %d cookies", len(session.cookies))
+                    if hasattr(zap, "refresh_session"):
+                        try:
+                            zap.refresh_session(self.cfg.target, session)
+                        except Exception as e:
+                            logger.warning("refresh_session ZAP lỗi: %s", e)
                     if session.cookies:
                         self._progress("auth_done",
                             f"Đã xác thực lại: {len(session.cookies)} cookie(s)")
@@ -300,6 +368,16 @@ class Engine:
                     self._progress("auth_error",
                         f"⚠ Re-login thất bại: {e} — session có thể đã hết hạn, "
                         "kết quả detect có thể thiếu. Kiểm tra cấu hình auth.")
+
+            # An toàn: đã hoãn trích (defer_extraction) mà re-login không trích được
+            # (0 cookie hoặc lỗi) → points vẫn rỗng. Trích với session hiện có để không
+            # quét rỗng (dù session có thể đã yếu).
+            if self.cfg.auth is not None and not points:
+                spider_urls = zap._last_spider_urls or []
+                logger.info("Fallback extract (re-login không trích được): %d spider URLs",
+                            len(spider_urls))
+                points = zap.extract_points(self.cfg.target, session, spider_urls=spider_urls)
+                self._progress("spider_done", f"Injection points (fallback): {len(points)}")
 
             # Lọc bỏ injection point khớp exclude_url_patterns (endpoint chậm/nguy hiểm)
             patterns = [p.lower() for p in (self.cfg.exclude_url_patterns or [])]
@@ -333,6 +411,7 @@ class Engine:
                 llm=llm_for_detector, passive_only=mf["passive_only"],
                 evasion_depth=mf["evasion_depth"], fuzzer_depth=mf["fuzzer_depth"],
                 recon_summary=recon_summary,
+                max_probes_per_check=_MODE_MAX_PROBES.get(self.cfg.scan_mode, 50),
             )
             if mf["oob"]:
                 try:
@@ -358,44 +437,64 @@ class Engine:
             refuted: list[dict] = []
 
             total_points = len(points)
-            logger.info("=== DETECT PHASE: %d points, checks=%s, passive_only=%s ===",
-                        total_points, list(self.cfg.enabled_checks)[:5], mf["passive_only"])
-            self._progress("detect", f"Kiểm tra {total_points} injection points...")
-            for index, point in enumerate(points):
-                self._progress("detect_progress",
-                    f"Điểm {index+1}/{total_points}: {point.url[:60]}",
-                    completed=index+1, total=total_points)
+            workers = max(1, min(_DETECT_CONCURRENCY, total_points))
+            logger.info("=== DETECT PHASE: %d points, %d luồng song song, checks=%s, passive_only=%s ===",
+                        total_points, workers, list(self.cfg.enabled_checks)[:5], mf["passive_only"])
+            self._progress("detect", f"Kiểm tra {total_points} injection points ({workers} luồng)...")
+
+            # Mỗi injection point xử lý trong 1 luồng riêng (detect + verify nội bộ vẫn
+            # tuần tự → giữ early-exit). ScopeGuard điều phối rate cap + emergency stop chung.
+            result_lock = threading.Lock()
+            progress_state = {"done": 0}
+
+            def _process_point(point):
+                if guard.halted:
+                    return
                 try:
                     candidates = detector.find_candidates(point)
+                except EmergencyStopError:
+                    return
                 except httpx.HTTPError as e:
-                    logger.warning("  Point %d/%d: %s param=%s → bỏ qua (lỗi HTTP: %s)",
-                                   index+1, total_points, point.url[:60], point.param,
-                                   type(e).__name__)
-                    self._write_checkpoint(index + 1, total_points, guard.requests_sent)
-                    continue
-                logger.info("  Point %d/%d: %s param=%s → %d candidates",
-                            index+1, total_points, point.url[:60], point.param, len(candidates))
+                    logger.warning("  %s param=%s → bỏ qua (lỗi HTTP: %s)",
+                                   point.url[:60], point.param, type(e).__name__)
+                    candidates = []
+                local_findings: list[Finding] = []
+                local_refuted: list[dict] = []
                 for candidate in candidates:
                     try:
                         verdict = verifier.verify(candidate, point)
+                    except EmergencyStopError:
+                        break
                     except httpx.HTTPError as e:
                         logger.warning("    Verify bỏ qua %s tại %s param=%s (lỗi HTTP: %s)",
                                        candidate.vuln_type, candidate.url[:50],
                                        candidate.param, type(e).__name__)
                         continue
                     if verdict == "refuted":
-                        refuted.append({
+                        local_refuted.append({
                             "vuln_type": candidate.vuln_type,
                             "param": candidate.param,
                             "url": candidate.url,
                             "reason": candidate.evidence,
                         })
                     else:
-                        findings.append(candidate)
+                        local_findings.append(candidate)
+                with result_lock:
+                    findings.extend(local_findings)
+                    refuted.extend(local_refuted)
+                    for candidate in local_findings:
                         self._progress("finding_new",
                             f"Phát hiện: {candidate.vuln_type} tại {candidate.url[:40]}",
                             finding=candidate)
-                self._write_checkpoint(index + 1, total_points, guard.requests_sent)
+                    progress_state["done"] += 1
+                    done = progress_state["done"]
+                    self._progress("detect_progress",
+                        f"Điểm {done}/{total_points}: {point.url[:60]}",
+                        completed=done, total=total_points)
+                    self._write_checkpoint(done, total_points, guard.requests_sent)
+
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                list(pool.map(_process_point, points))
 
             if hasattr(zap, "surface_alerts"):
                 surface = zap.surface_alerts(self.cfg.target)
@@ -412,6 +511,30 @@ class Engine:
                 findings.extend(recon_findings)
                 logger.info("Recon findings: %d (TLS, ports, cookies, HSTS)", len(recon_findings))
 
+            if guard.waf_detected:
+                self._progress("waf_detected",
+                    f"Phát hiện WAF: {guard.waf_detected} — đã tự động giảm tốc gửi request")
+            # Dừng-CỨNG vì bị ban: CODE đã quyết định dừng; ở đây sinh THÔNG BÁO CỤ THỂ
+            # (hybrid: facts deterministic + LLM diễn giải nếu có). Phân biệt với cảnh báo mềm.
+            block_notification = None
+            if guard.halted and guard.halt_blocked:
+                block_notification = self._build_block_notification(guard, llm_for_detector)
+                self._progress("target_blocked",
+                    f"⛔ ĐÃ DỪNG: {block_notification['reason']}",
+                    notification=block_notification)
+                logger.error("Target CHẶN — dừng quét: %s", block_notification["reason"])
+            elif guard.blocked:
+                self._progress("blocked_warning",
+                    f"Cảnh báo: {guard.blocked_reason}")
+                logger.warning("Target nghi bị chặn: %s", guard.blocked_reason)
+
+            urls_crawled = len({point.url for point in points})
+            coverage_warning = _coverage_warning(
+                urls_crawled, len(points), recon_summary, bool(guard.blocked))
+            if coverage_warning:
+                self._progress("coverage_warning", f"⚠ {coverage_warning}")
+                logger.warning("Độ phủ thấp: %s", coverage_warning)
+
             self._progress("report", "Tạo báo cáo...")
             finished_at = _timestamp()
             return ScanResult(
@@ -419,7 +542,7 @@ class Engine:
                 started_at=started_at,
                 finished_at=finished_at,
                 duration_sec=time.monotonic() - started_clock,
-                urls_crawled=len({point.url for point in points}),
+                urls_crawled=urls_crawled,
                 injection_points=len(points),
                 requests_sent=guard.requests_sent,
                 findings=findings,
@@ -441,6 +564,14 @@ class Engine:
                     "evasion_depth": mf["evasion_depth"],
                     "fuzzer_depth": mf["fuzzer_depth"],
                     "time_delay": mf["time_delay"],
+                    "waf_detected": guard.waf_detected,
+                    "blocked": guard.blocked,
+                    "blocked_reason": guard.blocked_reason,
+                    "halted": guard.halted,
+                    "halt_reason": guard.halt_reason,
+                    "stopped_by_block": guard.halt_blocked,
+                    "block_notification": block_notification,
+                    "coverage_warning": coverage_warning,
                 },
                 recon_summary=recon_summary,
             )
@@ -449,6 +580,48 @@ class Engine:
                 oob.stop()
             if owns_guard:
                 guard.close()
+
+    def _build_block_notification(self, guard: ScopeGuard, llm_adapter) -> dict:
+        """Thông báo cụ thể khi bị target chặn (hybrid).
+
+        CODE dựng facts + khuyến nghị deterministic (LUÔN có). LLM chỉ ENRICH phần
+        diễn giải nếu bật — và chỉ nhận telemetry của ta, không nhận body target.
+        """
+        facts = {
+            "reason": guard.halt_reason,
+            "block_rate": round(guard.block_rate, 3),
+            "waf": guard.waf_detected,
+            "requests_sent": guard.requests_sent,
+        }
+        recommendations = [
+            "Dừng quét từ IP hiện tại — target đang chặn chủ động, gửi thêm dễ bị ban cứng.",
+            "Nếu được phép: quét từ IP trong allowlist, hoặc test thẳng origin sau WAF.",
+            "Giảm rate_limit/concurrency rồi thử lại SAU khi hết thời gian ban.",
+            "Kiểm tra lại auth: token/session có thể đã bị target vô hiệu hoá.",
+        ]
+        note = {
+            "reason": facts["reason"],
+            "facts": facts,
+            "recommendations": recommendations,
+            "llm_explanation": None,
+        }
+        # Hybrid: LLM diễn giải (tùy chọn). Tạo adapter nếu bật use_llm mà chưa có.
+        if self.cfg.use_llm:
+            adapter = llm_adapter
+            try:
+                if adapter is None:
+                    from webproof.llm_interface import create_adapter
+                    adapter = create_adapter({
+                        "use_llm": True,
+                        "llm_model": self.cfg.llm_model,
+                        "llm_url": self.cfg.llm_url,
+                        "llm_timeout": self.cfg.llm_timeout,
+                    })
+                from webproof.llm_interface import explain_block
+                note["llm_explanation"] = explain_block(adapter, facts)
+            except Exception as e:
+                logger.warning("LLM diễn giải block lỗi (dùng thông báo deterministic): %s", e)
+        return note
 
     def _login(self, guard: ScopeGuard) -> Session:
         if self.cfg.auth is None:

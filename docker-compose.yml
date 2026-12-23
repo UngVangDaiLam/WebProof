@@ -3,6 +3,11 @@
 services:
   zap:
     image: ghcr.io/zaproxy/zaproxy:stable
+    # Firefox headless (dùng cho browser-based auth) cần tạo user namespace cho sandbox;
+    # seccomp mặc định của Docker chặn → "CanCreateUserNamespace EPERM" → auth treo.
+    # Nới seccomp để Firefox khởi động được (chỉ dùng trong lab nội bộ).
+    security_opt:
+      - seccomp=unconfined
     command: >
       zap.sh -daemon -host 0.0.0.0 -port 8090
       -config api.addrs.addr.name=.* -config api.addrs.addr.regex=true

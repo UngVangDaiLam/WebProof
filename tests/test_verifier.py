@@ -186,3 +186,57 @@ def test_xss_post_uses_form_field():
     ).verify(finding, _point("POST"))
     assert result == "unconfirmed"
 
+
+def test_xss_post_select_field_not_fillable():
+    # Field POST dạng <select> không nhận payload script → bỏ qua gọn (không crash).
+    class SelectField:
+        tag_name = "select"
+
+    class SelectDriver(_FakeDriver):
+        def find_element(self, by, value):
+            return SelectField()
+
+    finding = _finding("xss")
+    result = Verifier(
+        _guard(lambda request: httpx.Response(200)),
+        browser_factory=lambda: SelectDriver(None),
+    ).verify(finding, _point("POST"))
+    assert result == "unconfirmed"
+    assert finding.verification["oracle"] == "field-not-fillable"
+
+
+def test_xss_post_hidden_field_js_fallback_verified():
+    # Field hidden/readonly → send_keys ném InvalidElementStateException → fallback JS
+    # set value + submit; nonce vẫn chạy → verified.
+    holder = {}
+
+    class HiddenField:
+        tag_name = "input"
+
+        def clear(self):
+            pass
+
+        def send_keys(self, value):
+            raise Exception("invalid element state: element not interactable")
+
+        def submit(self):
+            pass
+
+    class JsDriver(_FakeDriver):
+        def find_element(self, by, value):
+            return HiddenField()
+
+        def execute_script(self, script, *args):
+            if args:  # lần set value: trích nonce từ payload
+                payload = args[1]
+                holder["nonce"] = payload.split("window.__webproof_xss_nonce=")[1].split("</script>")[0].strip("'")
+                return None
+            return holder.get("nonce")  # lần đọc window
+
+    finding = _finding("xss")
+    result = Verifier(
+        _guard(lambda request: httpx.Response(200)),
+        browser_factory=lambda: JsDriver(None),
+    ).verify(finding, _point("POST"))
+    assert result == "verified"
+

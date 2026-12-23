@@ -65,6 +65,17 @@ _SYSTEM_PROMPT = (
     "Output in English unless told otherwise."
 )
 
+# System prompt riêng cho báo cáo tiếng Việt — nhấn mạnh CHỐNG BỊA (grounding).
+_REPORT_SYSTEM_VI = (
+    "Bạn là chuyên gia kiểm thử xâm nhập, viết báo cáo bằng TIẾNG VIỆT. "
+    "QUY TẮC TUYỆT ĐỐI: chỉ được dùng dữ kiện có trong dữ liệu được cung cấp. "
+    "TUYỆT ĐỐI KHÔNG bịa thêm lỗ hổng, mã CVE/CWE, endpoint, tham số, số liệu, hay "
+    "phiên bản phần mềm nào không xuất hiện trong dữ liệu. "
+    "Không suy đoán vượt quá bằng chứng. Nếu thiếu thông tin cho một mục, ghi rõ "
+    "'Không đủ dữ liệu để kết luận' thay vì tự nghĩ ra. "
+    "Chỉ nói về đúng các phát hiện được liệt kê; không thêm loại lỗi mới."
+)
+
 
 class LLMAdapter(Protocol):
     def suggest_payloads(self, context: dict) -> list[str]: ...
@@ -74,6 +85,7 @@ class LLMAdapter(Protocol):
     def analyze_patterns(self, findings: list[dict]) -> dict: ...
     def suggest_exploit_chains(self, findings: list[dict]) -> list[dict]: ...
     def correlate_severity(self, findings: list[dict]) -> list[dict]: ...
+    def full_report(self, report_dict: dict) -> str: ...
 
 
 class NullLLM:
@@ -100,6 +112,9 @@ class NullLLM:
     def correlate_severity(self, findings: list[dict]) -> list[dict]:
         return []
 
+    def full_report(self, report_dict: dict) -> str:
+        return ""
+
 
 class OllamaLLM:
     """Adapter cho Ollama API (chạy local, dữ liệu không ra ngoài)."""
@@ -115,14 +130,18 @@ class OllamaLLM:
         self.timeout = timeout
 
     def _generate(self, prompt: str, *, system: str = _SYSTEM_PROMPT,
-                  json_mode: bool = False) -> str:
+                  json_mode: bool = False, max_tokens: int | None = None,
+                  temperature: float = 0.3) -> str:
+        options = {"temperature": temperature, "top_p": 0.9}
+        if max_tokens:
+            options["num_predict"] = max_tokens  # chặn độ dài output → bounded thời gian
         payload = {
             "model": self.model,
             "system": system,
             "prompt": prompt,
             "stream": False,
             "keep_alive": "30m",  # giữ model trong VRAM suốt scan, tránh reload lạnh
-            "options": {"temperature": 0.3, "top_p": 0.9},
+            "options": options,
         }
         if json_mode:
             payload["format"] = "json"  # Ollama ép xuất JSON hợp lệ
@@ -181,6 +200,27 @@ Return ONLY the payloads, one per line. No explanations, no numbering, no markdo
 
         raw = self._generate(prompt)
         return safety_filter(_clean_payload_lines(raw))
+
+    def explain_block(self, facts: dict) -> str:
+        """Diễn giải tình huống bị target chặn + khuyến nghị (tiếng Việt).
+
+        CHỈ nhận telemetry của scanner (tỉ lệ chặn, tên WAF, số request) — KHÔNG đưa
+        nội dung response của target vào prompt, tránh prompt-injection từ máy đích.
+        """
+        prompt = f"""Bạn là chuyên gia pentest. Scanner vừa TỰ ĐỘNG DỪNG vì target chặn chủ động.
+
+Dữ liệu đo được (của scanner, không phải nội dung target):
+- Lý do dừng: {facts.get('reason', '')}
+- Tỉ lệ request bị chặn gần đây: {facts.get('block_rate', 0)}
+- WAF nhận diện: {facts.get('waf') or 'không rõ (dựa vào status chặn)'}
+- Tổng request đã gửi: {facts.get('requests_sent', 0)}
+
+Viết NGẮN GỌN bằng tiếng Việt (tối đa 6 câu):
+1. Giải thích chuyện gì đã xảy ra (token/session/IP bị chặn).
+2. Vì sao chạy tiếp là vô ích/nguy hiểm.
+3. 2-3 bước tiếp theo nên làm (hợp pháp, trong phạm vi được phép).
+Không bịa số liệu ngoài dữ liệu trên. Chỉ trả về văn bản giải thích."""
+        return self._generate(prompt).strip()
 
     def describe_impact(self, finding_dict: dict) -> str:
         vuln_type = finding_dict.get("vuln_type", "")
@@ -445,11 +485,130 @@ Write in professional tone suitable for a CTO or security manager. Be direct —
 
         return self._generate(prompt)
 
+    def full_report(self, report_dict: dict) -> str:
+        """MỘT lần gọi LLM duy nhất → báo cáo phân tích TIẾNG VIỆT chi tiết,
+        gộp tổng quan + phát hiện nổi bật + trinh sát + chuỗi khai thác + khuyến nghị.
+        Thay cho 4 call riêng (executive_summary / patterns / chains / severity)."""
+        summary = report_dict.get("summary", {})
+        target = report_dict.get("target", "")
+        total = summary.get("total", 0)
+        verified = summary.get("verified", 0)
+        by_severity = summary.get("by_severity", {})
+        by_type = summary.get("by_type", {})
+        duration = report_dict.get("duration_sec", 0)
+        meta = report_dict.get("scan_metadata", {}) or {}
+        recon = report_dict.get("recon_summary", {}) or {}
+
+        findings_brief = []
+        for f in report_dict.get("findings", [])[:15]:
+            cvss_info = f.get("cvss") or {}
+            ev = (f.get("evidence") or "")[:160]
+            findings_brief.append({
+                "loai": f.get("vuln_type"),
+                "url": f.get("url"),
+                "param": f.get("param"),
+                "muc_do": cvss_info.get("severity", "Unrated"),
+                "trang_thai": f.get("status"),
+                "bang_chung": ev,
+            })
+
+        recon_section = ""
+        if recon:
+            parts = []
+            if recon.get("technologies"):
+                tech_items = [f"{cat}: {', '.join(names)}"
+                              for cat, names in recon["technologies"].items()]
+                parts.append(f"Công nghệ: {'; '.join(tech_items)}")
+            if recon.get("open_ports"):
+                port_strs = [f"{p['port']}/{p['service']}" for p in recon["open_ports"][:10]]
+                parts.append(f"Cổng mở: {', '.join(port_strs)}")
+            tls = recon.get("tls")
+            if tls and tls.get("issues"):
+                parts.append(f"Vấn đề TLS: {', '.join(tls['issues'])}")
+            if recon.get("hsts") and recon["hsts"].get("issues"):
+                parts.append(f"Vấn đề HSTS: {', '.join(recon['hsts']['issues'])}")
+            if recon.get("cookies"):
+                insecure = [c["name"] for c in recon["cookies"]
+                            if not c.get("httponly") or not c.get("secure")]
+                if insecure:
+                    parts.append(f"Cookie thiếu cờ bảo mật: {', '.join(insecure[:5])}")
+            perf = recon.get("performance")
+            if perf:
+                parts.append(f"Thời gian phản hồi TB: {perf.get('avg_response_ms', 0):.0f}ms")
+            if parts:
+                recon_section = "\n**Trinh sát (recon):**\n" + "\n".join(f"- {p}" for p in parts)
+
+        cov = meta.get("coverage_warning")
+        waf = meta.get("waf_detected")
+        notes = []
+        if cov:
+            notes.append(f"CẢNH BÁO ĐỘ PHỦ: {cov}")
+        if waf:
+            notes.append(f"Phát hiện WAF: {waf}")
+        if meta.get("blocked"):
+            notes.append(f"Nghi bị chặn: {meta.get('blocked_reason')}")
+        notes_section = ("\n**Lưu ý vận hành:**\n" + "\n".join(f"- {n}" for n in notes)) if notes else ""
+
+        prompt = f"""Bạn là chuyên gia kiểm thử xâm nhập. Viết BÁO CÁO PHÂN TÍCH bằng TIẾNG VIỆT,
+chi tiết, chuyên nghiệp, dựa trên kết quả quét dưới đây.
+
+**Kết quả quét:**
+- Mục tiêu: {target}
+- Thời gian quét: {duration:.0f} giây
+- Tổng số phát hiện: {total} (đã xác minh: {verified})
+- Theo mức độ: {json.dumps(by_severity, ensure_ascii=False)}
+- Theo loại: {json.dumps(by_type, ensure_ascii=False)}
+- Danh sách phát hiện: {json.dumps(findings_brief, ensure_ascii=False)}{recon_section}{notes_section}
+
+**Trình bày báo cáo theo đúng các mục sau (dùng tiêu đề Markdown ##):**
+## 1. Tổng quan rủi ro
+Nêu mức rủi ro tổng thể (Nghiêm trọng/Cao/Trung bình/Thấp) ngay câu đầu, kèm lý do.
+## 2. Các phát hiện nổi bật và tác động
+Phân tích các lỗi quan trọng nhất, cơ chế và hậu quả nếu bị khai thác.
+## 3. Thông tin trinh sát
+Nhận định về công nghệ, cổng dịch vụ, TLS/HSTS, cookie (nếu có).
+## 4. Chuỗi khai thác khả dĩ
+Mô tả cách kẻ tấn công có thể kết hợp các lỗi thành kịch bản tấn công thực tế.
+## 5. Khuyến nghị ưu tiên
+Liệt kê việc cần khắc phục trước, kèm lý do, theo thứ tự ưu tiên.
+
+Viết bằng tiếng Việt có dấu đầy đủ, giọng chuyên nghiệp, đi thẳng vào vấn đề.
+Nếu có CẢNH BÁO ĐỘ PHỦ, nêu rõ rằng kết quả có thể CHƯA ĐẦY ĐỦ ở mục 1.
+Viết SÚC TÍCH: mỗi mục 2-4 câu, tổng thể gọn gàng, tránh lan man.
+
+RÀNG BUỘC CHỐNG BỊA (bắt buộc):
+- CHỈ dùng các phát hiện và số liệu đã liệt kê ở trên. KHÔNG thêm lỗ hổng, URL,
+  tham số, mã CVE/CWE, phiên bản phần mềm nào không có trong dữ liệu.
+- Nếu danh sách phát hiện rỗng hoặc chỉ là cảnh báo passive, nói rõ "chưa phát
+  hiện lỗ hổng chủ động được xác minh", KHÔNG tự nghĩ ra lỗi.
+- Mục 4 (chuỗi khai thác) chỉ dựa trên các lỗi ĐÃ liệt kê; nếu không đủ cơ sở,
+  ghi 'Không đủ dữ liệu để dựng chuỗi khai thác'."""
+
+        # temperature thấp + system chống bịa → giảm hallucination trong báo cáo bảo mật.
+        return self._generate(prompt, system=_REPORT_SYSTEM_VI,
+                              max_tokens=900, temperature=0.1)
+
 
 def suggest_payloads(adapter: LLMAdapter | None, context: dict) -> list[str]:
     if adapter is None:
         return []
     return safety_filter(adapter.suggest_payloads(context))
+
+
+def explain_block(adapter: "LLMAdapter | None", facts: dict) -> str | None:
+    """Nhờ LLM diễn giải tình huống bị chặn. Duck-typed: adapter không hỗ trợ → None.
+
+    Lỗi/không có LLM đều trả None để caller fallback về thông báo deterministic."""
+    if adapter is None:
+        return None
+    fn = getattr(adapter, "explain_block", None)
+    if fn is None:
+        return None
+    try:
+        text = fn(facts)
+        return text.strip() if text and text.strip() else None
+    except Exception:
+        return None
 
 
 def create_adapter(config: dict) -> LLMAdapter:

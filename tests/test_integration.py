@@ -11,7 +11,7 @@ from webproof.reporter import write_html_report, write_report
 
 
 class FakeZap:
-    def crawl(self, target, session, max_pages=None, progress_fn=None, recon_seed_urls=None):
+    def crawl(self, target, session, max_pages=None, progress_fn=None, recon_seed_urls=None, defer_extraction=False, **kwargs):
         return [InjectionPoint(target + "/search", "GET", "q", {"q": "test"}, "zap-spider")]
 
     def surface_alerts(self, target):

@@ -75,8 +75,8 @@
   /* Charts — palette matched to design system */
   var data=window.WEBPROOF_REPORT||{}, sum=data.summary||{};
   if(window.Chart){
-    var gridColor = '#1f2937';
-    var tickColor = '#6b7280';
+    var gridColor = '#1e2633';
+    var tickColor = '#5f6b7e';
     var common={
       plugins:{legend:{labels:{color:tickColor,font:{family:'Inter'}}}},
       scales:{
@@ -84,21 +84,23 @@
         y:{ticks:{color:tickColor},grid:{color:gridColor}}
       }
     };
-    function chart(id,type,labels,values,colors){
+    function chart(id,type,labels,values,colors,label){
       var el=document.getElementById(id);
       if(!el) return;
       new Chart(el,{
         type:type,
-        data:{labels:labels,datasets:[{data:values,backgroundColor:colors,borderWidth:0}]},
-        options:{responsive:true,maintainAspectRatio:false,plugins:common.plugins,scales:type==='doughnut'?{}:common.scales}
+        data:{labels:labels,datasets:[{label:label||'',data:values,backgroundColor:colors,borderWidth:0}]},
+        options:{responsive:true,maintainAspectRatio:false,
+          plugins:{legend:{display:type==='doughnut',labels:common.plugins.legend.labels}},
+          scales:type==='doughnut'?{}:common.scales}
       });
     }
     var bs=sum.by_status||{}, bv=sum.by_severity||{}, bt=sum.by_type||{};
     chart('status-chart','doughnut',Object.keys(bs),Object.values(bs),
-      ['#00d4aa','#fbbf24','#60a5fa','#9ca3af','#f87171']);
+      ['#30d59b','#e9a73c','#4f9bf0','#6b7686','#f2555a']);
     chart('severity-chart','bar',Object.keys(bv),Object.values(bv),
-      ['#f87171','#fb923c','#fbbf24','#34d399']);
+      ['#f2555a','#f5913f','#e9b949','#6fae98','#5f6b7e'],'Số lượng');
     chart('type-chart','bar',Object.keys(bt),Object.values(bt),
-      ['#818cf8']);
+      ['#8b93f8'],'Số lượng');
   }
 })();

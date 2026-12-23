@@ -1,0 +1,24 @@
+# bWAPP — vulnerable target (giống bài báo Kaya et al.), chạy riêng khỏi scanning stack.
+#
+# Dùng chung mạng webproof-net với ZAP/webproof, giống docker-compose.dvwa.yml.
+#   docker network create webproof-net   # (nếu chưa có)
+#   docker compose -f docker-compose.bwapp.yml up -d
+#
+# KHỞI TẠO 1 LẦN sau khi container chạy (tạo database bWAPP):
+#   mở http://localhost:8081/install.php  rồi bấm "here" để install,
+#   hoặc:  curl -s "http://localhost:8081/install.php?install=yes" >/dev/null
+#
+# Đăng nhập mặc định:  bee / bug   (security level chọn ngay ở trang login: 0=low,1=medium,2=high)
+#
+# AN TOÀN: chỉ chạy LOCAL/mạng cô lập. KHÔNG expose ra internet, KHÔNG để chung
+# mạng với máy thật — bWAPP cố tình chứa lỗi RCE/command injection.
+services:
+  bwapp:
+    image: raesene/bwapp
+    # 8080 đã dành cho DVWA → bWAPP dùng 8081 ở host. Trong mạng docker vẫn là bwapp:80.
+    ports: ["8081:80"]
+    networks: [webproof-net]
+
+networks:
+  webproof-net:
+    external: true

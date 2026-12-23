@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WebProof Scan Report — http://bwapp:80</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:linear-gradient(140deg,#071321,#12243b);color:#e2e8f0;padding:2rem;line-height:1.6;max-width:1440px;margin:auto}
+h1{color:#f1f5f9;margin-bottom:.5rem}
+h2{color:#94a3b8;margin:2rem 0 1rem;border-bottom:1px solid #334155;padding-bottom:.5rem}
+h3{margin-bottom:.5rem}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin:1.5rem 0}
+.card{background:#14243a;border:1px solid #29415f;border-radius:12px;padding:1rem;text-align:center;box-shadow:0 12px 30px #0003}
+.card .num{font-size:2rem;font-weight:700;color:#f1f5f9}
+.card .label{color:#94a3b8;font-size:.85rem}
+table{width:100%;border-collapse:collapse;margin:1rem 0}
+th,td{text-align:left;padding:.5rem .75rem;border-bottom:1px solid #334155}
+th{background:#1e293b;color:#94a3b8;font-size:.85rem;text-transform:uppercase}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;color:#fff;font-size:.8rem;font-weight:600}
+.mono{font-family:'Courier New',monospace;font-size:.85rem;word-break:break-all}
+.finding{background:#14243a;border:1px solid #29415f;border-radius:12px;padding:1.5rem;margin:1rem 0}
+.finding summary{cursor:pointer;color:#f1f5f9;font-size:1.05rem}
+.toc{background:#14243a;border:1px solid #29415f;border-radius:12px;padding:1rem 1.25rem;margin:1rem 0}
+.toc a{display:inline-block;margin:.2rem .8rem .2rem 0}
+.risk{display:inline-block;border-radius:99px;padding:.4rem 1rem;background:#4a202a;color:#ffadb6;font-weight:700}
+.metadata{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.5rem;margin:1rem 0;color:#94a3b8}
+.metadata strong{display:block;color:#f1f5f9}
+.severity-chart{width:100%;max-width:680px;height:130px;background:#0b1728;border-radius:8px;margin:1rem 0}
+.finding p{margin:.5rem 0}
+pre{background:#0f172a;padding:.75rem;border-radius:4px;overflow-x:auto;font-size:.85rem}
+.kv td:first-child{font-weight:600;color:#94a3b8;width:30%}
+.refs{color:#64748b;font-size:.85rem}
+a{color:#60a5fa;text-decoration:none}
+a:hover{text-decoration:underline}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #334155;color:#64748b;font-size:.85rem;text-align:center}
+@media print{
+  body{background:#fff;color:#1e293b}
+  .finding,.card{border:1px solid #e2e8f0}
+  th{background:#f1f5f9}
+}
+@media(max-width:700px){body{padding:1rem}table{font-size:.8rem}}
+</style>
+</head>
+<body>
+<h1>WebProof Scan Report</h1>
+<p class="risk" id="risk-badge">Risk profile · evaluating</p>
+<p>Target: <strong class="mono">http://bwapp:80</strong> | Started: 2026-12-22T08:07:10.204013+00:00 | Duration: 1410.2s</p>
+
+<div class="metadata"><div><strong>Target</strong>http://bwapp:80</div><div><strong>Finished</strong>2026-12-22T08:30:40.433286+00:00</div><div><strong>Requests</strong>66754</div><div><strong>Scope</strong>guarded</div></div>
+
+<nav class="toc"><strong>Contents</strong> · <a href="#scan-config">Scan configuration</a><a href="#summary">Executive summary</a><a href="#findings">Findings</a><a href="#details">Evidence details</a></nav>
+
+<h2 id="scan-config">Scan Configuration</h2>
+<div class="metadata">
+<div><strong>Scan Mode</strong>FULL</div>
+<div><strong>Checks Enabled</strong>22 / 22</div>
+<div><strong>Requests</strong>66754</div>
+<div><strong>Duration</strong>1410.2s</div>
+</div>
+<table><tr><th>Feature</th><th>Status</th></tr><tr><td>WAF Evasion</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>Mutation Fuzzer</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>Deep Recon</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>LLM Detector</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>OOB Listener</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>Traffic Simulation</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>Time-based Blind</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>Passive Only</td><td style="color:#475569;font-weight:600">Off</td></tr></table><div style="margin:1rem 0"><strong>Check coverage:</strong> 22/22 (100%)<div style="background:#1e293b;border-radius:6px;height:8px;margin-top:4px"><div style="width:100%;height:100%;border-radius:6px;background:linear-gradient(90deg,#2563eb,#0ea5e9)"></div></div></div>
+
+
+<h2 id="summary">Executive Summary</h2>
+<div class="finding"><p>This penetration test reveals a **high-risk** security posture for the target application hosted at http://bwapp:80.  The assessment identified 87 vulnerabilities, all categorized as &quot;Unrated&quot; due to the lack of a standardized vulnerability scoring system applied during the automated scan.  However, the sheer volume and nature of these findings, coupled with the identified technology stack and configuration weaknesses, strongly indicate a significant security risk.</p><p></p><p>The most significant findings include the disclosure of sensitive information via HTTP headers (Server, X-Powered-By), the absence of a Content Security Policy (CSP), and the lack of anti-clickjacking protection. These vulnerabilities could allow attackers to steal sensitive data, inject malicious scripts, and bypass security measures.  Additionally, the identified PHP version (5.5.9) is known to have numerous vulnerabilities, increasing the risk of exploitation. The open MySQL port (3306) further amplifies the risk, as an unpatched database server could be exploited for data breaches or system compromise.</p><p></p><p>Reconnaissance revealed the use of Apache 2.4.7 and PHP 5.5.9, both known to have vulnerabilities. The absence of HSTS (HTTP Strict Transport Security) leaves the application vulnerable to man-in-the-middle attacks.  The average response time of 61ms, while not inherently a security concern, could indicate performance bottlenecks that might be exploited by attackers.</p><p></p><p>Immediate action is required to mitigate these risks.  Prioritize implementing a robust Content Security Policy (CSP) to restrict script execution and mitigate cross-site scripting (XSS) vulnerabilities.  Patch the PHP and Apache versions to the latest secure releases.  Enable HSTS to enforce secure connections and protect against man-in-the-middle attacks.  Finally, conduct a thorough vulnerability assessment of the MySQL server and implement appropriate security measures.</p></div>
+<div class="summary">
+  <div class="card"><div class="num">87</div><div class="label">Total Findings</div></div>
+  <div class="card"><div class="num" style="color:#22c55e">0</div><div class="label">Verified</div></div>
+  <div class="card"><div class="num" style="color:#eab308">0</div><div class="label">Suspected</div></div>
+  <div class="card"><div class="num" style="color:#3b82f6">87</div><div class="label">Observed</div></div>
+  <div class="card"><div class="num" style="color:#6b7280">0</div><div class="label">Unconfirmed</div></div>
+  <div class="card"><div class="num" style="color:#ef4444">0</div><div class="label">False Positives Filtered</div></div>
+</div>
+<div class="summary">
+  <div class="card"><div class="num">8</div><div class="label">URLs Crawled</div></div>
+  <div class="card"><div class="num">27</div><div class="label">Injection Points</div></div>
+  <div class="card"><div class="num">66754</div><div class="label">Requests Sent</div></div>
+</div>
+
+<h2 id="findings">Findings (87)</h2>
+<svg class="severity-chart" viewBox="0 0 600 120" role="img" aria-label="Findings by severity"><text x="12" y="20" fill="#94a3b8" font-size="12">Severity distribution</text><rect x="12" y="38" width="1" height="16" fill="#ef4444"/><text x="19" y="51" fill="#e2e8f0" font-size="11">Critical</text><rect x="12" y="64" width="1" height="16" fill="#f97316"/><text x="19" y="77" fill="#e2e8f0" font-size="11">High</text><rect x="12" y="90" width="1" height="16" fill="#eab308"/><text x="19" y="103" fill="#e2e8f0" font-size="11">Medium</text></svg>
+<table>
+<tr><th>Status</th><th>Severity</th><th>Type</th><th>URL</th><th>Param</th><th>CVSS</th><th></th></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80</td><td></td><td>-</td><td><a href="#f0">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>PHP Version with Known Vulnerabilities</td><td class="mono">http://bwapp:80</td><td></td><td>-</td><td><a href="#f1">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Apache HTTP Server Version with Known Vulnerabilities</td><td class="mono">http://bwapp:80</td><td></td><td>-</td><td><a href="#f2">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s)</td><td class="mono">http://bwapp:80</td><td></td><td>-</td><td><a href="#f3">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/cgi-bin/printenv</td><td></td><td>-</td><td><a href="#f4">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/.htpasswd</td><td></td><td>-</td><td><a href="#f5">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/.htaccess</td><td></td><td>-</td><td><a href="#f6">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/cgi-bin/</td><td></td><td>-</td><td><a href="#f7">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>In Page Banner Information Leak</td><td class="mono">http://bwapp:80/cgi-bin/printenv</td><td></td><td>-</td><td><a href="#f8">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>In Page Banner Information Leak</td><td class="mono">http://bwapp:80/.htaccess</td><td></td><td>-</td><td><a href="#f9">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>In Page Banner Information Leak</td><td class="mono">http://bwapp:80/.htpasswd</td><td></td><td>-</td><td><a href="#f10">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/server-status</td><td></td><td>-</td><td><a href="#f11">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>In Page Banner Information Leak</td><td class="mono">http://bwapp:80/cgi-bin/</td><td></td><td>-</td><td><a href="#f12">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Missing Anti-clickjacking Header</td><td class="mono">http://bwapp:80/db/</td><td>x-frame-options</td><td>-</td><td><a href="#f13">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Missing Anti-clickjacking Header</td><td class="mono">http://bwapp:80/images/</td><td>x-frame-options</td><td>-</td><td><a href="#f14">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>In Page Banner Information Leak</td><td class="mono">http://bwapp:80/server-status</td><td></td><td>-</td><td><a href="#f15">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/admin</td><td></td><td>-</td><td><a href="#f16">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/cgi-bin/printenv</td><td></td><td>-</td><td><a href="#f17">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/.htpasswd</td><td></td><td>-</td><td><a href="#f18">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content-Type Header Missing</td><td class="mono">http://bwapp:80/web.config</td><td>content-type</td><td>-</td><td><a href="#f19">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Application Error Disclosure</td><td class="mono">http://bwapp:80/db/</td><td></td><td>-</td><td><a href="#f20">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/icons/blank.gif</td><td></td><td>-</td><td><a href="#f21">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Missing Anti-clickjacking Header</td><td class="mono">http://bwapp:80/phpinfo.php</td><td>x-frame-options</td><td>-</td><td><a href="#f22">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/</td><td></td><td>-</td><td><a href="#f23">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/cgi-bin/</td><td></td><td>-</td><td><a href="#f24">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Missing Anti-clickjacking Header</td><td class="mono">http://bwapp:80/passwords/</td><td>x-frame-options</td><td>-</td><td><a href="#f25">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Missing Anti-clickjacking Header</td><td class="mono">http://bwapp:80/documents/</td><td>x-frame-options</td><td>-</td><td><a href="#f26">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/icons/back.gif</td><td></td><td>-</td><td><a href="#f27">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/icons/unknown.gif</td><td></td><td>-</td><td><a href="#f28">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Missing Anti-clickjacking Header</td><td class="mono">http://bwapp:80/info.php</td><td>x-frame-options</td><td>-</td><td><a href="#f29">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Missing Anti-clickjacking Header</td><td class="mono">http://bwapp:80/admin/</td><td>x-frame-options</td><td>-</td><td><a href="#f30">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/robots.txt</td><td></td><td>-</td><td><a href="#f31">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Missing Anti-clickjacking Header</td><td class="mono">http://bwapp:80/portal.php</td><td>x-frame-options</td><td>-</td><td><a href="#f32">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/icons/blank.gif</td><td>x-content-type-options</td><td>-</td><td><a href="#f33">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/web.config</td><td></td><td>-</td><td><a href="#f34">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/db/</td><td></td><td>-</td><td><a href="#f35">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/.htaccess</td><td></td><td>-</td><td><a href="#f36">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/server-status</td><td></td><td>-</td><td><a href="#f37">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Directory Browsing</td><td class="mono">http://bwapp:80/db/</td><td></td><td>-</td><td><a href="#f38">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Application Error Disclosure</td><td class="mono">http://bwapp:80/images/</td><td></td><td>-</td><td><a href="#f39">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/images/</td><td></td><td>-</td><td><a href="#f40">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s)</td><td class="mono">http://bwapp:80/</td><td></td><td>-</td><td><a href="#f41">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/robots.txt</td><td>x-content-type-options</td><td>-</td><td><a href="#f42">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/portal.php</td><td></td><td>-</td><td><a href="#f43">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/icons/unknown.gif</td><td>x-content-type-options</td><td>-</td><td><a href="#f44">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/admin/</td><td></td><td>-</td><td><a href="#f45">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/info.php</td><td></td><td>-</td><td><a href="#f46">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Application Error Disclosure</td><td class="mono">http://bwapp:80/documents/</td><td></td><td>-</td><td><a href="#f47">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/info.php</td><td></td><td>-</td><td><a href="#f48">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Application Error Disclosure</td><td class="mono">http://bwapp:80/passwords/</td><td></td><td>-</td><td><a href="#f49">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/admin/</td><td></td><td>-</td><td><a href="#f50">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/icons/back.gif</td><td>x-content-type-options</td><td>-</td><td><a href="#f51">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Absence of Anti-CSRF Tokens</td><td class="mono">http://bwapp:80/portal.php</td><td></td><td>-</td><td><a href="#f52">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/phpinfo.php</td><td></td><td>-</td><td><a href="#f53">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Directory Browsing</td><td class="mono">http://bwapp:80/images/</td><td></td><td>-</td><td><a href="#f54">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/db/</td><td></td><td>-</td><td><a href="#f55">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/web.config</td><td>x-content-type-options</td><td>-</td><td><a href="#f56">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/images/</td><td></td><td>-</td><td><a href="#f57">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/documents/</td><td></td><td>-</td><td><a href="#f58">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://bwapp:80/passwords/</td><td></td><td>-</td><td><a href="#f59">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/images/</td><td>x-content-type-options</td><td>-</td><td><a href="#f60">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Absence of Anti-CSRF Tokens</td><td class="mono">http://bwapp:80/portal.php</td><td></td><td>-</td><td><a href="#f61">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/info.php</td><td>x-content-type-options</td><td>-</td><td><a href="#f62">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/admin/</td><td>x-content-type-options</td><td>-</td><td><a href="#f63">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Absence of Anti-CSRF Tokens</td><td class="mono">http://bwapp:80/portal.php</td><td></td><td>-</td><td><a href="#f64">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/db/</td><td>x-content-type-options</td><td>-</td><td><a href="#f65">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Directory Browsing</td><td class="mono">http://bwapp:80/documents/</td><td></td><td>-</td><td><a href="#f66">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Directory Browsing</td><td class="mono">http://bwapp:80/passwords/</td><td></td><td>-</td><td><a href="#f67">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s)</td><td class="mono">http://bwapp:80/info.php</td><td></td><td>-</td><td><a href="#f68">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s)</td><td class="mono">http://bwapp:80/admin/</td><td></td><td>-</td><td><a href="#f69">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/passwords/</td><td></td><td>-</td><td><a href="#f70">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Private IP Disclosure</td><td class="mono">http://bwapp:80/phpinfo.php</td><td></td><td>-</td><td><a href="#f71">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/passwords/</td><td>x-content-type-options</td><td>-</td><td><a href="#f72">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/documents/</td><td></td><td>-</td><td><a href="#f73">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Modern Web Application</td><td class="mono">http://bwapp:80/phpinfo.php</td><td></td><td>-</td><td><a href="#f74">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/portal.php</td><td></td><td>-</td><td><a href="#f75">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/documents/</td><td>x-content-type-options</td><td>-</td><td><a href="#f76">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/portal.php</td><td>x-content-type-options</td><td>-</td><td><a href="#f77">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s)</td><td class="mono">http://bwapp:80/portal.php</td><td></td><td>-</td><td><a href="#f78">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://bwapp:80/phpinfo.php</td><td></td><td>-</td><td><a href="#f79">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Timestamp Disclosure - Unix</td><td class="mono">http://bwapp:80/phpinfo.php</td><td></td><td>-</td><td><a href="#f80">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://bwapp:80/phpinfo.php</td><td>x-content-type-options</td><td>-</td><td><a href="#f81">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s)</td><td class="mono">http://bwapp:80/phpinfo.php</td><td></td><td>-</td><td><a href="#f82">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Timestamp Disclosure - Unix</td><td class="mono">http://bwapp:80/phpinfo.php</td><td></td><td>-</td><td><a href="#f83">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Timestamp Disclosure - Unix</td><td class="mono">http://bwapp:80/phpinfo.php</td><td></td><td>-</td><td><a href="#f84">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>exposed-service</td><td class="mono">http://bwapp:80</td><td></td><td>-</td><td><a href="#f85">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>security-headers</td><td class="mono">http://bwapp:80</td><td></td><td>-</td><td><a href="#f86">Details</a></td></tr>
+
+</table>
+
+<h2 id="details">Finding Details</h2>
+
+<details class="finding" id="f0" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80 via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f1" open>
+  <summary>PHP Version with Known Vulnerabilities — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> PHP/5.5.9</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80</pre></div>
+  <p><strong>Impact:</strong> PHP Version with Known Vulnerabilities was confirmed at http://bwapp:80 via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f2" open>
+  <summary>Apache HTTP Server Version with Known Vulnerabilities — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80</pre></div>
+  <p><strong>Impact:</strong> Apache HTTP Server Version with Known Vulnerabilities was confirmed at http://bwapp:80 via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f3" open>
+  <summary>Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s) — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> X-Powered-By: PHP/5.5.9-1ubuntu4.14</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s) was confirmed at http://bwapp:80 via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f4" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/cgi-bin/printenv</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/cgi-bin/printenv</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/cgi-bin/printenv via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f5" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/.htpasswd</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/.htpasswd</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/.htpasswd via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f6" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/.htaccess</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/.htaccess</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/.htaccess via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f7" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/cgi-bin/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/cgi-bin/</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/cgi-bin/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f8" open>
+  <summary>In Page Banner Information Leak — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/cgi-bin/printenv</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/cgi-bin/printenv</pre></div>
+  <p><strong>Impact:</strong> In Page Banner Information Leak was confirmed at http://bwapp:80/cgi-bin/printenv via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f9" open>
+  <summary>In Page Banner Information Leak — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/.htaccess</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/.htaccess</pre></div>
+  <p><strong>Impact:</strong> In Page Banner Information Leak was confirmed at http://bwapp:80/.htaccess via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f10" open>
+  <summary>In Page Banner Information Leak — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/.htpasswd</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/.htpasswd</pre></div>
+  <p><strong>Impact:</strong> In Page Banner Information Leak was confirmed at http://bwapp:80/.htpasswd via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f11" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/server-status</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/server-status</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/server-status via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f12" open>
+  <summary>In Page Banner Information Leak — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/cgi-bin/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/cgi-bin/</pre></div>
+  <p><strong>Impact:</strong> In Page Banner Information Leak was confirmed at http://bwapp:80/cgi-bin/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f13" open>
+  <summary>Missing Anti-clickjacking Header — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/db/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-frame-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/db/</pre></div>
+  <p><strong>Impact:</strong> Missing Anti-clickjacking Header was confirmed at http://bwapp:80/db/ via the &#x27;x-frame-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f14" open>
+  <summary>Missing Anti-clickjacking Header — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/images/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-frame-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/images/</pre></div>
+  <p><strong>Impact:</strong> Missing Anti-clickjacking Header was confirmed at http://bwapp:80/images/ via the &#x27;x-frame-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f15" open>
+  <summary>In Page Banner Information Leak — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/server-status</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/server-status</pre></div>
+  <p><strong>Impact:</strong> In Page Banner Information Leak was confirmed at http://bwapp:80/server-status via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f16" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/admin</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/admin</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/admin via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f17" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/cgi-bin/printenv</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/cgi-bin/printenv</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/cgi-bin/printenv via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f18" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/.htpasswd</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/.htpasswd</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/.htpasswd via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f19" open>
+  <summary>Content-Type Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/web.config</span> | <strong>Method:</strong> GET | <strong>Param:</strong> content-type</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/web.config</pre></div>
+  <p><strong>Impact:</strong> Content-Type Header Missing was confirmed at http://bwapp:80/web.config via the &#x27;content-type&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f20" open>
+  <summary>Application Error Disclosure — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/db/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Parent Directory</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/db/</pre></div>
+  <p><strong>Impact:</strong> Application Error Disclosure was confirmed at http://bwapp:80/db/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f21" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/icons/blank.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/icons/blank.gif</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/icons/blank.gif via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f22" open>
+  <summary>Missing Anti-clickjacking Header — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/phpinfo.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-frame-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/phpinfo.php</pre></div>
+  <p><strong>Impact:</strong> Missing Anti-clickjacking Header was confirmed at http://bwapp:80/phpinfo.php via the &#x27;x-frame-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f23" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f24" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/cgi-bin/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/cgi-bin/</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/cgi-bin/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f25" open>
+  <summary>Missing Anti-clickjacking Header — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/passwords/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-frame-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/passwords/</pre></div>
+  <p><strong>Impact:</strong> Missing Anti-clickjacking Header was confirmed at http://bwapp:80/passwords/ via the &#x27;x-frame-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f26" open>
+  <summary>Missing Anti-clickjacking Header — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/documents/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-frame-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/documents/</pre></div>
+  <p><strong>Impact:</strong> Missing Anti-clickjacking Header was confirmed at http://bwapp:80/documents/ via the &#x27;x-frame-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f27" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/icons/back.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/icons/back.gif</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/icons/back.gif via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f28" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/icons/unknown.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/icons/unknown.gif</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/icons/unknown.gif via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f29" open>
+  <summary>Missing Anti-clickjacking Header — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/info.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-frame-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/info.php</pre></div>
+  <p><strong>Impact:</strong> Missing Anti-clickjacking Header was confirmed at http://bwapp:80/info.php via the &#x27;x-frame-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f30" open>
+  <summary>Missing Anti-clickjacking Header — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/admin/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-frame-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/admin/</pre></div>
+  <p><strong>Impact:</strong> Missing Anti-clickjacking Header was confirmed at http://bwapp:80/admin/ via the &#x27;x-frame-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f31" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/robots.txt</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/robots.txt</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/robots.txt via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f32" open>
+  <summary>Missing Anti-clickjacking Header — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/portal.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-frame-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/portal.php</pre></div>
+  <p><strong>Impact:</strong> Missing Anti-clickjacking Header was confirmed at http://bwapp:80/portal.php via the &#x27;x-frame-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f33" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/icons/blank.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/icons/blank.gif</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/icons/blank.gif via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f34" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/web.config</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/web.config</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/web.config via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f35" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/db/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/db/</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/db/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f36" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/.htaccess</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/.htaccess</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/.htaccess via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f37" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/server-status</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/server-status</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/server-status via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f38" open>
+  <summary>Directory Browsing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/db/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> &lt;title&gt;Index of /db&lt;/title&gt;</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/db/</pre></div>
+  <p><strong>Impact:</strong> Directory Browsing was confirmed at http://bwapp:80/db/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f39" open>
+  <summary>Application Error Disclosure — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/images/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Parent Directory</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/images/</pre></div>
+  <p><strong>Impact:</strong> Application Error Disclosure was confirmed at http://bwapp:80/images/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f40" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/images/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/images/</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/images/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f41" open>
+  <summary>Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s) — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> X-Powered-By: PHP/5.5.9-1ubuntu4.14</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s) was confirmed at http://bwapp:80/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f42" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/robots.txt</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/robots.txt</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/robots.txt via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f43" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/portal.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/portal.php</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/portal.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f44" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/icons/unknown.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/icons/unknown.gif</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/icons/unknown.gif via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f45" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/admin/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/admin/</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/admin/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f46" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/info.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/info.php</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/info.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f47" open>
+  <summary>Application Error Disclosure — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/documents/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Parent Directory</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/documents/</pre></div>
+  <p><strong>Impact:</strong> Application Error Disclosure was confirmed at http://bwapp:80/documents/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f48" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/info.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/info.php</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/info.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f49" open>
+  <summary>Application Error Disclosure — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/passwords/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Parent Directory</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/passwords/</pre></div>
+  <p><strong>Impact:</strong> Application Error Disclosure was confirmed at http://bwapp:80/passwords/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f50" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/admin/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/admin/</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/admin/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f51" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/icons/back.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/icons/back.gif</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/icons/back.gif via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f52" open>
+  <summary>Absence of Anti-CSRF Tokens — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/portal.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> &lt;form action=&quot;/portal.php&quot; method=&quot;POST&quot;&gt;</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/portal.php</pre></div>
+  <p><strong>Impact:</strong> Absence of Anti-CSRF Tokens was confirmed at http://bwapp:80/portal.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f53" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/phpinfo.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/phpinfo.php</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/phpinfo.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f54" open>
+  <summary>Directory Browsing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/images/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> &lt;title&gt;Index of /images&lt;/title&gt;</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/images/</pre></div>
+  <p><strong>Impact:</strong> Directory Browsing was confirmed at http://bwapp:80/images/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f55" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/db/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/db/</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/db/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f56" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/web.config</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/web.config</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/web.config via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f57" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/images/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/images/</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/images/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f58" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/documents/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/documents/</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/documents/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f59" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/passwords/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/passwords/</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://bwapp:80/passwords/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f60" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/images/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/images/</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/images/ via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f61" open>
+  <summary>Absence of Anti-CSRF Tokens — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/portal.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> &lt;form action=&quot;/portal.php&quot; method=&quot;POST&quot;&gt;</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/portal.php</pre></div>
+  <p><strong>Impact:</strong> Absence of Anti-CSRF Tokens was confirmed at http://bwapp:80/portal.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f62" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/info.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/info.php</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/info.php via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f63" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/admin/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/admin/</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/admin/ via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f64" open>
+  <summary>Absence of Anti-CSRF Tokens — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/portal.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> &lt;form action=&quot;/portal.php&quot; method=&quot;POST&quot;&gt;</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/portal.php</pre></div>
+  <p><strong>Impact:</strong> Absence of Anti-CSRF Tokens was confirmed at http://bwapp:80/portal.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f65" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/db/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/db/</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/db/ via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f66" open>
+  <summary>Directory Browsing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/documents/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> &lt;title&gt;Index of /documents&lt;/title&gt;</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/documents/</pre></div>
+  <p><strong>Impact:</strong> Directory Browsing was confirmed at http://bwapp:80/documents/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f67" open>
+  <summary>Directory Browsing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/passwords/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> &lt;title&gt;Index of /passwords&lt;/title&gt;</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/passwords/</pre></div>
+  <p><strong>Impact:</strong> Directory Browsing was confirmed at http://bwapp:80/passwords/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f68" open>
+  <summary>Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s) — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/info.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> X-Powered-By: PHP/5.5.9-1ubuntu4.14</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/info.php</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s) was confirmed at http://bwapp:80/info.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f69" open>
+  <summary>Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s) — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/admin/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> X-Powered-By: PHP/5.5.9-1ubuntu4.14</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/admin/</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s) was confirmed at http://bwapp:80/admin/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f70" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/passwords/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/passwords/</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/passwords/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f71" open>
+  <summary>Private IP Disclosure — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/phpinfo.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> 172.18.0.2</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/phpinfo.php</pre></div>
+  <p><strong>Impact:</strong> Private IP Disclosure was confirmed at http://bwapp:80/phpinfo.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f72" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/passwords/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/passwords/</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/passwords/ via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f73" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/documents/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/documents/</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/documents/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f74" open>
+  <summary>Modern Web Application — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/phpinfo.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> &lt;a name=&quot;module_apache2handler&quot;&gt;apache2handler&lt;/a&gt;</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/phpinfo.php</pre></div>
+  <p><strong>Impact:</strong> Modern Web Application was confirmed at http://bwapp:80/phpinfo.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f75" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/portal.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/portal.php</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/portal.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f76" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/documents/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/documents/</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/documents/ via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f77" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/portal.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/portal.php</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/portal.php via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f78" open>
+  <summary>Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s) — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/portal.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> X-Powered-By: PHP/5.5.9-1ubuntu4.14</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/portal.php</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s) was confirmed at http://bwapp:80/portal.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f79" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/phpinfo.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/phpinfo.php</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://bwapp:80/phpinfo.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f80" open>
+  <summary>Timestamp Disclosure - Unix — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/phpinfo.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> 1797926834</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/phpinfo.php</pre></div>
+  <p><strong>Impact:</strong> Timestamp Disclosure - Unix was confirmed at http://bwapp:80/phpinfo.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f81" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/phpinfo.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/phpinfo.php</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://bwapp:80/phpinfo.php via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f82" open>
+  <summary>Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s) — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/phpinfo.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> X-Powered-By: PHP/5.5.9-1ubuntu4.14</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/phpinfo.php</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Information via &quot;X-Powered-By&quot; HTTP Response Header Field(s) was confirmed at http://bwapp:80/phpinfo.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f83" open>
+  <summary>Timestamp Disclosure - Unix — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/phpinfo.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> 1797926835</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/phpinfo.php</pre></div>
+  <p><strong>Impact:</strong> Timestamp Disclosure - Unix was confirmed at http://bwapp:80/phpinfo.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f84" open>
+  <summary>Timestamp Disclosure - Unix — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80/phpinfo.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> 1797926842</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80/phpinfo.php</pre></div>
+  <p><strong>Impact:</strong> Timestamp Disclosure - Unix was confirmed at http://bwapp:80/phpinfo.php via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f85" open>
+  <summary>exposed-service — mysql
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80</span> | <strong>Method:</strong> TCP | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Port 3306 (MySQL/mysql) exposed to network</p>
+  
+  <div><strong>PoC:</strong><pre>TCP http://bwapp:80</pre></div>
+  <p><strong>Impact:</strong> exposed-service was confirmed at http://bwapp:80 via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f86" open>
+  <summary>security-headers — hsts
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://bwapp:80</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> hsts_missing</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://bwapp:80</pre></div>
+  <p><strong>Impact:</strong> security-headers was confirmed at http://bwapp:80 via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+
+
+
+<footer>Generated by WebProof | 2026-12-22T08:30:40.433286+00:00</footer>
+<script>(function(){var s={verified:0,critical:0,high:0};var b=document.getElementById('risk-badge');if(s.critical)b.textContent='Risk profile · Critical';else if(s.high||s.verified)b.textContent='Risk profile · High';else b.textContent='Risk profile · No critical findings';})();</script>
+</body>
+</html>

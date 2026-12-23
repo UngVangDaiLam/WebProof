@@ -12,10 +12,32 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from .waf import detect_waf, is_block_status
+
 logger = logging.getLogger("webproof.scope")
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
 _BODY_KWARGS = ("content", "data", "files", "json")
+
+# Retry khi gặp lỗi vận chuyển chập chờn (kết nối bị reset / server đóng keep-alive
+# giữa chừng). KHÔNG retry lỗi do server từ chối hẳn (những lỗi đó ném ra ngoài).
+# LƯU Ý: KHÔNG đưa LocalProtocolError vào đây. Đó là lỗi client-side xác định (h11 từ
+# chối tự phát một request vi phạm RFC framing, ví dụ Transfer-Encoding khác "chunked"):
+# retry với kết nối mới KHÔNG bao giờ thành công, chỉ nhân 3 lần số log nhiễu và kéo dài
+# scan. Nguồn phát sinh phải được sửa tại chỗ (xem _detect_http_smuggling) thay vì retry.
+_RETRYABLE_TRANSPORT = (
+    httpx.RemoteProtocolError,  # server đóng kết nối không gửi response (HTTP/1.0 keep-alive) — chập chờn, retry hợp lý
+    httpx.ConnectError,
+    httpx.ReadError,
+    httpx.WriteError,
+    httpx.ReadTimeout,
+)
+_SEND_MAX_TRIES = 3
+_SEND_RETRY_BACKOFF = 0.2  # giây, nhân dần theo số lần thử
+
+# Status báo hiệu target quá tải (cho emergency stop). 500 KHÔNG nằm đây: đó là lỗi
+# ứng dụng trên input cụ thể, không phải dấu hiệu server sắp sập.
+_OVERLOAD_STATUS = frozenset({502, 503, 504})
 _SENSITIVE_PARAM = re.compile(
     r"pass|pwd|token|secret|sess|^sid$|auth|api[-_]?key|^key$|jwt|csrf|signature|^sig$|^code$",
     re.IGNORECASE,
@@ -73,6 +95,15 @@ class OutOfScopeError(Exception):
 
 class EmergencyStopError(Exception):
     """Dừng khẩn cấp vì target có dấu hiệu bị quá tải (5xx/lỗi kết nối tăng vọt)."""
+
+
+class TargetBlockedError(EmergencyStopError):
+    """Dừng vì target ĐANG CHỦ ĐỘNG CHẶN ta (token/session/IP bị ban: 403/429/406...).
+
+    Khác EmergencyStopError (quá tải): ở đây target vẫn khoẻ nhưng từ chối request của
+    ta → chạy tiếp là vô ích (toàn false-negative) và dễ bị ban cứng hơn. Là subclass
+    nên handler ``except EmergencyStopError`` cũ vẫn bắt được, nhưng engine phân biệt
+    được để báo cáo cụ thể (hybrid: LLM diễn giải sau khi CODE đã quyết định dừng)."""
 
 
 class TooManyRedirectsError(Exception):
@@ -133,7 +164,7 @@ class ScopeGuard:
     def __init__(
         self,
         scope_hosts: list[str],
-        rate_limit: float = 10.0,
+        rate_limit: float = 20.0,
         *,
         log_path: str | Path | None = None,
         transport: httpx.BaseTransport | None = None,
@@ -142,9 +173,15 @@ class ScopeGuard:
         stop_window: int = 50,
         stop_min_samples: int = 20,
         stop_ratio: float = 0.7,
+        block_min_samples: int = 10,
+        block_ratio: float = 0.5,
+        block_stop_ratio: float = 0.85,
+        backoff_step: float = 1.5,
+        max_backoff: float = 8.0,
         max_retry_after: float = 120.0,
         simulate_traffic: bool = False,
         jitter_range: tuple[float, float] = (0.5, 1.5),
+        max_concurrency: int = 4,
         sleep=time.sleep,
     ):
         if not scope_hosts:
@@ -155,6 +192,17 @@ class ScopeGuard:
             raise ValueError("các giới hạn ScopeGuard phải là số dương hợp lệ")
         if not 0 < stop_ratio <= 1:
             raise ValueError("stop_ratio phải nằm trong khoảng (0, 1]")
+        if not 0 < block_ratio <= 1:
+            raise ValueError("block_ratio phải nằm trong khoảng (0, 1]")
+        if not 0 < block_stop_ratio <= 1 or block_stop_ratio < block_ratio:
+            raise ValueError("block_stop_ratio phải trong (0, 1] và >= block_ratio "
+                             "(cảnh báo mềm phải kích hoạt trước khi dừng cứng)")
+        if block_min_samples < 1:
+            raise ValueError("block_min_samples phải >= 1")
+        if backoff_step < 1 or max_backoff < 1:
+            raise ValueError("backoff_step và max_backoff phải >= 1")
+        if max_concurrency < 1:
+            raise ValueError("max_concurrency phải >= 1")
         self._scope: dict[str, set[int | None]] = {}
         for entry in scope_hosts:
             host, port = _parse_scope_entry(entry)
@@ -162,13 +210,33 @@ class ScopeGuard:
 
         self._min_interval = 1.0 / rate_limit
         self._log_path = Path(log_path) if log_path else None
+        # Tắt keep-alive: mỗi request mở connection mới rồi đóng. Target cũ (Apache
+        # MaxKeepAliveRequests=100, HTTP/1.0) đóng connection trong pool giữa chừng;
+        # khi quét dài + đồng thời, httpx tái dùng connection đã chết → LocalProtocolError/
+        # RemoteProtocolError chập chờn (gây emergency stop oan + mất coverage).
+        # Mở connection mới loại hẳn lớp lỗi này. http2=False: target plaintext dùng
+        # HTTP/1.1, bỏ h2 state machine vốn mong manh khi nhiều luồng.
         self._client = httpx.Client(
-            transport=transport, timeout=timeout, follow_redirects=False, http2=True
+            transport=transport, timeout=timeout, follow_redirects=False,
+            http2=False, limits=httpx.Limits(max_keepalive_connections=0),
         )
         self._max_redirects = max_redirects
         self._recent_failures: deque[bool] = deque(maxlen=stop_window)
         self._stop_min_samples = stop_min_samples
         self._stop_ratio = stop_ratio
+        # Block detection + adaptive back-off: khác emergency stop — KHÔNG dừng hẳn,
+        # chỉ chậm lại + đánh dấu "nghi bị chặn" để báo cáo trung thực (tránh false negative).
+        self._recent_blocks: deque[bool] = deque(maxlen=stop_window)
+        self._block_min_samples = block_min_samples
+        self._block_ratio = block_ratio
+        self._block_stop_ratio = block_stop_ratio
+        # True nếu lần halt là do bị-chặn (TargetBlockedError) chứ không phải quá tải.
+        self._halt_blocked = False
+        self._backoff_step = backoff_step
+        self._max_backoff = max_backoff
+        self._backoff_factor = 1.0
+        self._waf_detected: str | None = None
+        self._blocked_reason: str | None = None
         self._max_retry_after = max_retry_after
         self._simulate_traffic = simulate_traffic
         self._jitter_range = jitter_range
@@ -177,7 +245,11 @@ class ScopeGuard:
         self._next_allowed = 0.0
         self._requests_sent = 0
         self._halt_reason: str | None = None
-        self._request_lock = threading.Lock()
+        # Lock nhỏ chỉ bảo vệ state (nhịp rate-limit, bộ đếm, emergency stop, log).
+        # KHÔNG ôm trọn quá trình gửi+chờ response → cho phép nhiều request song song.
+        self._state_lock = threading.Lock()
+        # Giới hạn số request bay đồng thời (vẫn tôn trọng rate cap ở _next_allowed).
+        self._concurrency_sem = threading.BoundedSemaphore(max_concurrency)
 
     # ---- scope -------------------------------------------------------------
 
@@ -200,11 +272,16 @@ class ScopeGuard:
 
     # ---- gửi request ---------------------------------------------------------
 
+    def _raise_halt(self) -> None:
+        """Ném đúng loại lỗi dừng: TargetBlockedError nếu bị chặn, EmergencyStopError nếu quá tải."""
+        exc = TargetBlockedError if self._halt_blocked else EmergencyStopError
+        raise exc(self._halt_reason)
+
     def request(self, method: str, url, **kwargs) -> httpx.Response:
         if "follow_redirects" in kwargs:
             raise ValueError("ScopeGuard tự xử lý redirect để kiểm tra scope từng bước; không truyền follow_redirects")
         if self._halt_reason:
-            raise EmergencyStopError(self._halt_reason)
+            self._raise_halt()
 
         method = method.upper()
         try:
@@ -239,46 +316,151 @@ class ScopeGuard:
         raise TooManyRedirectsError(f"Quá {self._max_redirects} lần redirect: {url}")
 
     def _send(self, method: str, url: httpx.URL, **kwargs) -> httpx.Response:
-        with self._request_lock:
-            wait = self._next_allowed - time.monotonic()
-            if self._simulate_traffic:
-                jitter = random.uniform(*self._jitter_range)
-                wait = max(0, wait) * jitter
-            if wait > 0:
-                self._sleep(wait)
+        # 1. Đặt chỗ nhịp rate-limit trong lock nhỏ (nhanh), rồi sleep NGOÀI lock
+        #    để các request khác không phải chờ nhau suốt thời gian chờ response.
+        with self._state_lock:
+            if self._halt_reason:
+                self._raise_halt()
+            now = time.monotonic()
+            scheduled = self._next_allowed if self._next_allowed > now else now
+            # back-off nhân vào khoảng cách giữa các request: bị chặn → giãn ra, OK → co lại.
+            self._next_allowed = scheduled + self._min_interval * self._backoff_factor
+        wait = scheduled - time.monotonic()
+        if self._simulate_traffic:
+            jitter = random.uniform(*self._jitter_range)
+            wait = max(0.0, wait) * jitter
+        if wait > 0:
+            self._sleep(wait)
 
-            if self._simulate_traffic:
-                headers = dict(kwargs.pop("headers", None) or {})
-                if "user-agent" not in {k.lower() for k in headers}:
-                    headers["User-Agent"] = random.choice(_USER_AGENTS)
-                if "accept-language" not in {k.lower() for k in headers}:
-                    headers["Accept-Language"] = random.choice(_ACCEPT_LANGUAGES)
-                kwargs["headers"] = headers
+        if self._simulate_traffic:
+            headers = dict(kwargs.pop("headers", None) or {})
+            if "user-agent" not in {k.lower() for k in headers}:
+                headers["User-Agent"] = random.choice(_USER_AGENTS)
+            if "accept-language" not in {k.lower() for k in headers}:
+                headers["Accept-Language"] = random.choice(_ACCEPT_LANGUAGES)
+            kwargs["headers"] = headers
 
-            start = time.monotonic()
+        # 2. Gửi + chờ response NGOÀI state-lock; semaphore giới hạn số luồng đồng thời.
+        #    Lỗi kết nối chập chờn (server HTTP/1.0 đóng keep-alive giữa chừng →
+        #    RemoteProtocolError, hoặc read/connect reset) được THỬ LẠI với kết nối mới
+        #    thay vì bỏ nguyên điểm chèn — đây là lỗi vận chuyển, không phải target từ chối.
+        start = time.monotonic()
+        with self._concurrency_sem:
+            for attempt in range(_SEND_MAX_TRIES):
+                try:
+                    request = self._client.build_request(method, url, **kwargs)
+                    resp = self._client.send(request, follow_redirects=False)
+                    break
+                except httpx.LocalProtocolError as e:
+                    # h11 TỪ CHỐI tự phát request này vì vi phạm RFC framing (ví dụ
+                    # probe HTTP smuggling đặt Transfer-Encoding/Content-Length mơ hồ).
+                    # Đây KHÔNG phải lỗi mạng và KHÔNG thể khắc phục bằng retry: request
+                    # chưa từng rời client. Trả response giả status-0 (như _request làm
+                    # với TransportError) để caller bỏ qua, thay vì ném + retry 3 lần +
+                    # spam log. Chỉ ghi DEBUG vì đây là giới hạn transport, không phải bug target.
+                    with self._state_lock:
+                        self._requests_sent += 1
+                    logger.debug("[SKIP] %s %s — h11 từ chối phát (LocalProtocolError: %s)",
+                                 method, redact_url(url), str(e)[:80])
+                    return httpx.Response(status_code=0, request=httpx.Request(method, url))
+                except httpx.TransportError as e:
+                    retryable = isinstance(e, _RETRYABLE_TRANSPORT)
+                    if retryable and attempt < _SEND_MAX_TRIES - 1:
+                        self._log_event("retry", method, str(url),
+                                        reason=f"{type(e).__name__} (lần {attempt + 1}): {str(e)[:120]}")
+                        self._sleep(_SEND_RETRY_BACKOFF * (attempt + 1))
+                        continue
+                    with self._state_lock:
+                        self._requests_sent += 1
+                        self._log_event("error", method, str(url),
+                                        reason=f"{type(e).__name__}: {str(e)[:120]}")
+                        # ProtocolError (Local/Remote) là artifact tái dùng connection,
+                        # KHÔNG phải target quá tải → không tính vào emergency stop.
+                        # Lỗi mạng thật (ConnectError/timeout) thì có.
+                        self._record_outcome(failed=not isinstance(e, httpx.ProtocolError))
+                    raise
+        elapsed_ms = (time.monotonic() - start) * 1000
+
+        # 3. Cập nhật thống kê + retry-after + WAF/block + emergency stop trong lock nhỏ.
+        with self._state_lock:
             self._requests_sent += 1
-            try:
-                request = self._client.build_request(method, url, **kwargs)
-                resp = self._client.send(request, follow_redirects=False)
-            except httpx.TransportError as e:
-                self._next_allowed = time.monotonic() + self._min_interval
-                self._log_event("error", method, str(url), reason=type(e).__name__)
-                self._record_outcome(failed=True)
-                raise
-            elapsed_ms = (time.monotonic() - start) * 1000
-
-            self._next_allowed = time.monotonic() + self._min_interval
             if resp.status_code in (429, 503) and "retry-after" in resp.headers:
                 delay = _retry_after_seconds(resp.headers["retry-after"])
                 if delay is not None:
                     self._next_allowed = max(
                         self._next_allowed, time.monotonic() + min(delay, self._max_retry_after)
                     )
-
+            self._detect_waf(resp)
+            self._record_block(is_block_status(resp.status_code))
             logger.info("[SCAN] %s %s → %d %.0fms", method, redact_url(url), resp.status_code, elapsed_ms)
             self._log_event("sent", method, str(url), status=resp.status_code, elapsed_ms=round(elapsed_ms))
-            self._record_outcome(failed=resp.status_code >= 500)
-            return resp
+            # Emergency stop chỉ nhắm "target quá tải": lỗi gateway/503 + lỗi kết nối
+            # (đã failed=True ở nhánh except). KHÔNG đếm 500 — đó là lỗi ứng dụng trên
+            # input cụ thể (app cố tình dễ lỗi như bWAPP/DVWA), không phải quá tải.
+            self._record_outcome(failed=resp.status_code in _OVERLOAD_STATUS)
+        return resp
+
+    # ---- phát hiện WAF + block + back-off -----------------------------------
+
+    def _detect_waf(self, resp: httpx.Response) -> None:
+        """Nhận diện WAF một lần (header/cookie luôn xét; body chỉ khi status gợi ý chặn)."""
+        if self._waf_detected is not None:
+            return
+        body = ""
+        if is_block_status(resp.status_code):
+            try:
+                body = resp.content[:4000].decode("utf-8", "ignore")
+            except (httpx.StreamError, UnicodeError):
+                body = ""
+        waf = detect_waf(resp.status_code, dict(resp.headers), body)
+        if waf:
+            self._waf_detected = waf
+            logger.warning("[WAF] Phát hiện %s trên target", waf)
+            self._log_event("waf-detected", "-", str(resp.request.url), reason=waf)
+
+    def _record_block(self, blocked: bool) -> None:
+        """Theo dõi tỉ lệ bị chặn + điều chỉnh back-off.
+
+        Hai mức:
+        - Mềm (>= block_ratio): cảnh báo + giảm tốc, VẪN chạy tiếp.
+        - Cứng (>= block_stop_ratio): target đang ban token/session/IP ta → DỪNG hẳn
+          (TargetBlockedError). Chạy tiếp chỉ toàn false-negative và dễ bị ban cứng hơn.
+        """
+        self._recent_blocks.append(blocked)
+        if blocked:
+            self._backoff_factor = min(self._backoff_factor * self._backoff_step, self._max_backoff)
+        elif self._backoff_factor > 1.0:
+            # Phục hồi dần khi target trả lời bình thường trở lại.
+            self._backoff_factor = max(1.0, self._backoff_factor / self._backoff_step)
+
+        n = len(self._recent_blocks)
+        if n < self._block_min_samples:
+            return
+        ratio = sum(self._recent_blocks) / n
+        waf = f"WAF {self._waf_detected}" if self._waf_detected else "WAF/rate-limit"
+
+        # --- Mức CỨNG: dừng hẳn vì bị ban ---
+        if ratio >= self._block_stop_ratio:
+            self._halt_blocked = True
+            self._halt_reason = (
+                f"{sum(self._recent_blocks)}/{n} request gần nhất bị chặn ({waf}) — "
+                "target đang CHẶN token/session/IP của ta. Đã DỪNG quét: chạy tiếp chỉ "
+                "sinh false-negative và dễ bị ban cứng hơn."
+            )
+            if self._blocked_reason is None:
+                self._blocked_reason = self._halt_reason
+            logger.error("[TARGET BLOCKED - STOP] %s", self._halt_reason)
+            self._log_event("target-blocked-stop", "-", "target", reason=self._halt_reason)
+            self._raise_halt()
+
+        # --- Mức MỀM: cảnh báo + giảm tốc, chạy tiếp ---
+        if self._blocked_reason is None and ratio >= self._block_ratio:
+            self._blocked_reason = (
+                f"{sum(self._recent_blocks)}/{n} request gần nhất bị chặn ({waf}) — "
+                "đã giảm tốc; kết quả quét có thể KHÔNG đầy đủ (nghi false negative)"
+            )
+            logger.error("[BLOCKED] %s", self._blocked_reason)
+            self._log_event("blocked-detected", "-", "target", reason=self._blocked_reason)
 
     # ---- dừng khẩn cấp + log -----------------------------------------------
 
@@ -319,6 +501,36 @@ class ScopeGuard:
     @property
     def halted(self) -> bool:
         return self._halt_reason is not None
+
+    @property
+    def halt_reason(self) -> str | None:
+        """Lý do dừng (None nếu chưa dừng)."""
+        return self._halt_reason
+
+    @property
+    def halt_blocked(self) -> bool:
+        """True nếu đã dừng vì bị target CHẶN (token/session/IP), False nếu do quá tải/chưa dừng."""
+        return self._halt_blocked
+
+    @property
+    def block_rate(self) -> float:
+        """Tỉ lệ request gần nhất bị chặn (0..1) — telemetry cho báo cáo/LLM."""
+        n = len(self._recent_blocks)
+        return (sum(self._recent_blocks) / n) if n else 0.0
+
+    @property
+    def waf_detected(self) -> str | None:
+        """Tên WAF nhận diện được trên target, hoặc None."""
+        return self._waf_detected
+
+    @property
+    def blocked(self) -> bool:
+        """True nếu tool nghi đang bị chặn (kết quả có thể thiếu)."""
+        return self._blocked_reason is not None
+
+    @property
+    def blocked_reason(self) -> str | None:
+        return self._blocked_reason
 
     def clear_cookies(self) -> None:
         """Xóa cookie jar để request tiếp theo không gửi cookies cũ."""

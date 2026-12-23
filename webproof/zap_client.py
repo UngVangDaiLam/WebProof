@@ -6,6 +6,7 @@ ZAP daemon phải đang chạy (Docker) và kết nối qua API.
 
 from __future__ import annotations
 
+import functools
 import logging
 import time
 from datetime import datetime, timezone
@@ -15,6 +16,9 @@ from urllib.parse import parse_qsl, urlencode
 from webproof.models import Finding, InjectionPoint, Session
 
 logger = logging.getLogger("webproof.zap")
+
+# Timeout cứng (giây) cho MỌI lời gọi tới ZAP API → không thao tác nào treo vô hạn.
+ZAP_API_TIMEOUT = 60
 
 # Rule ID các mục mà WebProof tự làm sâu — tắt để ZAP không quét trùng
 SQLI_RULES = [40018, 40019, 40020, 40021, 40022, 40024]
@@ -53,6 +57,18 @@ class ZapClient:
         else:
             from zapv2 import ZAPv2
             self._zap = ZAPv2(apikey=api_key, proxies={"http": api_url, "https": api_url})
+            # Ép timeout mặc định cho session requests của zapv2 → mọi call ZAP có
+            # trần thời gian, không bao giờ treo vô hạn (dù ZAP phía server kẹt).
+            _sess = getattr(self._zap, "session", None)
+            if _sess is not None and hasattr(_sess, "request"):
+                _orig_request = _sess.request
+
+                @functools.wraps(_orig_request)
+                def _request_with_timeout(*args, **kwargs):
+                    kwargs.setdefault("timeout", ZAP_API_TIMEOUT)
+                    return _orig_request(*args, **kwargs)
+
+                _sess.request = _request_with_timeout
         self._api_url = api_url
         self._api_key = api_key
         self._scope_guard = scope_guard
@@ -122,39 +138,55 @@ class ZapClient:
             except Exception as e:
                 logger.warning("Exclude '%s' khỏi context lỗi: %s", regex, e)
 
-        # --- ZAP form-auth + forced-user: để Spider TỰ crawl có xác thực ---
-        # (thay cho mẹo dán cookie — mới crawl được trang con trên app thật).
+        # --- Auth cho ZAP: KHÔNG để ZAP tự đăng nhập ---
+        # ZAP browser-based auth (firefox) treo trên app có CSRF/JS và dễ timeout
+        # vô hạn. WebProof.auth là nơi đăng nhập DUY NHẤT (đã xử lý CSRF/JSON/JWT/
+        # basic/oauth và verify logged_in_indicator). Ở đây chỉ TIÊM session đã có
+        # (cookie + header) vào mọi request ZAP gửi qua proxy → spider crawl có xác
+        # thực, tổng quát cho mọi app, không phụ thuộc firefox, không bao giờ treo.
         self._context_id = str(ctx_id)
-        self._forced_user_id = None
-        if (auth_config is not None
-                and getattr(auth_config, "method", "") == "form"
-                and getattr(auth_config, "login_url", "")):
-            try:
-                self._forced_user_id = self._setup_zap_auth(
-                    context_name, str(ctx_id), auth_config)
-            except Exception as e:
-                logger.warning("Cấu hình ZAP forced-user auth lỗi: %s — fallback cookie", e)
-                self._forced_user_id = None
+        self._forced_user_id = None  # không dùng forced-user/browser-auth
 
-        # Chỉ dán cookie (fallback) khi KHÔNG có forced-user; nếu không replacer
-        # sẽ ĐÈ session đã xác thực của forced-user → hỏng crawl.
-        if self._forced_user_id is None and session.cookies:
-            logger.info("Truyền %d cookie(s) vào ZAP context", len(session.cookies))
-            # Cách 1: httpsessions API
+        # Cookie-based session management (web PHP/Java cổ điển dùng PHPSESSID…)
+        try:
+            self._zap.sessionManagement.set_session_management_method(
+                str(ctx_id), "cookieBasedSessionManagement")
+        except Exception as e:
+            logger.warning("set cookie session management lỗi: %s", e)
+        # Logged-in indicator: giúp ZAP/log nhận biết khi session bị mất giữa crawl
+        if auth_config is not None and getattr(auth_config, "logged_in_indicator", ""):
+            try:
+                self._zap.authentication.set_logged_in_indicator(
+                    str(ctx_id), f"(?i){auth_config.logged_in_indicator}")
+            except Exception as e:
+                logger.warning("set logged_in_indicator lỗi: %s", e)
+
+        self._inject_session(target, session)
+
+        logger.info("ZAP context '%s' (id=%s) đã tạo cho %s", context_name, ctx_id, target)
+        return ctx_id
+
+    def _inject_session(self, target: str, session: Session) -> None:
+        """Tiêm cookie + header của session WebProof vào ZAP (httpsessions + replacer).
+        Gọi lại sau re-login để làm mới session cho ZAP (xem refresh_session)."""
+        # Làm mới: xoá rule cookie cũ trước khi thêm (tránh cộng dồn session cũ).
+        try:
+            self._zap.replacer.remove_rule("webproof-auth-cookies")
+        except Exception:
+            pass
+
+        if session.cookies:
+            logger.info("Tiêm %d cookie(s) vào ZAP", len(session.cookies))
             for name, value in session.cookies.items():
                 try:
-                    result = self._zap.httpsessions.add_session_token(target, name)
-                    logger.info("  add_session_token(%s): %s", name, result)
+                    self._zap.httpsessions.add_session_token(target, name)
                 except Exception as e:
                     logger.warning("  add_session_token(%s) lỗi: %s", name, e)
                 try:
-                    result = self._zap.httpsessions.set_session_token_value(
-                        target, "webproof-session", name, value
-                    )
-                    logger.info("  set_session_token_value(%s): %s", name, result)
+                    self._zap.httpsessions.set_session_token_value(
+                        target, "webproof-session", name, value)
                 except Exception as e:
                     logger.warning("  set_session_token_value(%s) lỗi: %s", name, e)
-            # Cách 2: replacer — inject Cookie header trực tiếp vào mọi request ZAP gửi
             cookie_str = "; ".join(f"{k}={v}" for k, v in session.cookies.items())
             try:
                 self._zap.replacer.add_rule(
@@ -165,11 +197,11 @@ class ZapClient:
                     matchstring="Cookie",
                     replacement=cookie_str,
                 )
-                logger.info("Replacer cookie rule added: %s", cookie_str[:60])
+                logger.info("Replacer cookie rule: %s", cookie_str[:60])
             except Exception as e:
                 logger.warning("Replacer cookie lỗi: %s", e)
         else:
-            logger.info("Không có cookie auth để truyền vào ZAP")
+            logger.info("Session không có cookie để tiêm vào ZAP")
 
         if session.headers:
             for hdr_name, hdr_value in session.headers.items():
@@ -185,64 +217,9 @@ class ZapClient:
                 except Exception as e:
                     logger.warning("Không set được header %s trong ZAP: %s", hdr_name, e)
 
-        logger.info("ZAP context '%s' (id=%s) đã tạo cho %s", context_name, ctx_id, target)
-        return ctx_id
-
-    def _setup_zap_auth(self, context_name: str, context_id: str,
-                        auth_config) -> str | None:
-        """Cấu hình BROWSER-BASED authentication + user + forced-user trong ZAP.
-
-        ZAP lái Firefox headless đi qua form login thật → tự xử lý anti-CSRF
-        token và JavaScript, auto-detect field username/password. Tổng quát cho
-        app bất kỳ, không cần biết trước cấu trúc form. Spider sau đó crawl với
-        session đã đăng nhập (scan_as_user / forced-user). Trả user_id, raise nếu lỗi."""
-        browser_id = "firefox-headless"
-        # Giây chờ sau khi submit form để login hoàn tất. 5s quá ngắn → ZAP verify
-        # trước khi browser login xong → báo auth failure sai. 8s ổn định với DVWA.
-        login_wait = 8
-
-        # 1. Phương thức browser-based authentication
-        config_params = urlencode({
-            "loginPageUrl": auth_config.login_url,
-            "browserId": browser_id,
-            "loginPageWait": str(login_wait),
-        })
-        self._zap.authentication.set_authentication_method(
-            context_id, "browserBasedAuthentication", config_params)
-        logger.info("ZAP browser-based auth: loginPageUrl=%s browser=%s wait=%ss",
-                    auth_config.login_url, browser_id, login_wait)
-
-        # Session management = COOKIE-based: DVWA và đa số web app PHP/Java dùng
-        # cookie (PHPSESSID) cho session. Mặc định browser-auth của ZAP nhận diện
-        # session qua bearer token (header/JSON) → KHÔNG khớp cookie → báo auth
-        # failure. Ép cookie-based để ZAP mang session đã đăng nhập đi crawl.
-        try:
-            self._zap.sessionManagement.set_session_management_method(
-                context_id, "cookieBasedSessionManagement")
-            logger.info("ZAP session management: cookieBasedSessionManagement")
-        except Exception as e:
-            logger.warning("set cookie session management lỗi: %s", e)
-
-        # 2. Logged-in indicator → ZAP biết còn session, tự re-login khi mất
-        if auth_config.logged_in_indicator:
-            self._zap.authentication.set_logged_in_indicator(
-                context_id, f"(?i){auth_config.logged_in_indicator}")
-
-        # 3. Tạo user + credentials (browser-auth tự điền vào field login)
-        user_id = self._zap.users.new_user(context_id, "webproof-user")
-        cred = urlencode({
-            "username": auth_config.username,
-            "password": auth_config.password,
-        })
-        self._zap.users.set_authentication_credentials(context_id, user_id, cred)
-        self._zap.users.set_user_enabled(context_id, user_id, "true")
-
-        # 4. Forced-user mode: mọi request ZAP (gồm Spider) đi với tư cách user này
-        self._zap.forcedUser.set_forced_user(context_id, user_id)
-        self._zap.forcedUser.set_forced_user_mode_enabled("true")
-        logger.info("ZAP forced-user BẬT (browser-auth): context=%s user=%s",
-                    context_id, user_id)
-        return str(user_id)
+    def refresh_session(self, target: str, session: Session) -> None:
+        """Làm mới session cho ZAP sau khi WebProof re-login (cookie mới)."""
+        self._inject_session(target, session)
 
     # ---- crawl ----------------------------------------------------------------
 
@@ -256,10 +233,16 @@ class ZapClient:
         context_name: str = "webproof",
         progress_fn: Callable | None = None,
         recon_seed_urls: list[str] | None = None,
+        defer_extraction: bool = False,
     ) -> list[InjectionPoint]:
         """
         Chạy ZAP Spider + Client Spider, trả danh sách InjectionPoint.
         max_duration: giây tối đa chờ mỗi spider.
+        defer_extraction: nếu True, CHỈ chạy spider và lưu spider URLs, KHÔNG trích
+            injection point ở đây. Dùng khi có auth: Spider hay ghé logout làm mất
+            session → trích lúc này là công toi (engine re-login rồi extract_points lại,
+            points bị ghi đè hoàn toàn) + đẻ hàng loạt WARNING "redirect về login" gây
+            hiểu lầm. Engine truyền True khi cfg.auth khác None.
         """
         _progress = progress_fn or (lambda phase, detail, **kw: None)
         if self._scope_guard is not None and not self._scope_guard.is_in_scope(target):
@@ -295,24 +278,10 @@ class ZapClient:
 
         # --- Spider thường (ưu tiên crawl CÓ xác thực qua forced-user) ---
         _progress("spider", "ZAP Traditional Spider bắt đầu...")
-        logger.info("ZAP Spider bắt đầu: %s (forced_user=%s)",
-                    target, self._forced_user_id)
-        scan_id = None
-        if self._forced_user_id is not None and self._context_id is not None:
-            try:
-                scan_id = self._zap.spider.scan_as_user(
-                    contextid=self._context_id, userid=self._forced_user_id,
-                    url=target)
-                if str(scan_id).isdigit():
-                    logger.info("Spider scan_as_user bắt đầu (id=%s)", scan_id)
-                else:
-                    logger.warning("scan_as_user trả: %s — fallback scan thường", scan_id)
-                    scan_id = None
-            except Exception as e:
-                logger.warning("scan_as_user lỗi: %s — fallback scan thường", e)
-                scan_id = None
-        if scan_id is None:
-            scan_id = self._zap.spider.scan(url=target, contextname=context_name)
+        logger.info("ZAP Spider bắt đầu: %s (auth qua cookie injection)", target)
+        # Spider thường đi qua ZAP proxy → replacer tiêm Cookie/header → crawl có xác
+        # thực mà không cần forced-user/firefox (đã bỏ để tránh treo).
+        scan_id = self._zap.spider.scan(url=target, contextname=context_name)
         if not str(scan_id).isdigit():
             logger.warning("Spider.scan trả lỗi context: %s, thử không context", scan_id)
             _progress("spider", "Thử quét không context...")
@@ -359,6 +328,12 @@ class ZapClient:
 
         # --- Lưu spider URLs để dùng lại sau re-login ---
         self._last_spider_urls = list(spider_urls)
+
+        # Có auth: hoãn trích điểm chèn (engine sẽ extract_points sau re-login). Tránh
+        # direct-scrape với session đã bị Spider làm mất → 0 công, chỉ sinh WARNING.
+        if defer_extraction:
+            logger.info("Hoãn trích injection point (có auth) — sẽ trích sau re-login")
+            return []
 
         # --- Lấy site tree + spider URLs → InjectionPoint ---
         points = self._extract_injection_points(target, extra_urls=spider_urls,

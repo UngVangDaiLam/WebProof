@@ -118,6 +118,59 @@ def test_fuzzer_extends_probe_lists():
     assert len(fuzzed.sql_probes) > len(normal.sql_probes)
 
 
+# --- Oracle boolean-blind (fallback khi error-based bị chặn / lỗi bị ẩn) ---
+
+_NORMAL_PAGE = "<html><body>" + ("<tr><td>movie row</td></tr>" * 40) + "</body></html>"
+_FALSE_PAGE = "<html><body>no match</body></html>"
+
+
+def test_sqli_boolean_blind_detected_when_errors_suppressed():
+    """Param numeric injectable nhưng KHÔNG lộ lỗi SQL: error-based thất bại,
+    oracle boolean-pair phải bắt được qua chênh lệch TRUE/FALSE ổn định."""
+    def handler(request):
+        v = request.url.params.get("q", "").lower()
+        # Chỉ điều kiện luôn-sai (của oracle, neo theo base_val="hello") đổi kết quả.
+        if "hello and 1=2" in v or 'hello\' and \'1\'=\'2' in v:
+            return httpx.Response(200, text=_FALSE_PAGE)
+        # baseline, mọi error-probe ('/"/)) và điều kiện luôn-đúng → trang bình thường
+        return httpx.Response(200, text=_NORMAL_PAGE)
+
+    guard = _guard(handler)
+    findings = Detector(guard, ["sqli"]).find_candidates(_point())
+
+    assert len(findings) == 1
+    assert findings[0].check_id == "sqli"
+    assert findings[0].subtype == "boolean-based"
+    assert findings[0].status == "suspected"
+
+
+def test_sqli_boolean_blind_no_false_positive_on_stable_page():
+    """Param KHÔNG injectable: TRUE và FALSE cho cùng kết quả → không được báo."""
+    def handler(request):
+        return httpx.Response(200, text=_NORMAL_PAGE)  # mọi input như nhau
+
+    guard = _guard(handler)
+    findings = Detector(guard, ["sqli"]).find_candidates(_point())
+    assert findings == []
+
+
+def test_find_candidates_isolates_per_check_http_error():
+    """Lỗi HTTP dai dẳng ở một check (vd xxe) KHÔNG được vứt finding của check khác."""
+    def handler(request):
+        body = request.content.decode(errors="ignore") if request.content else ""
+        if "<!DOCTYPE" in body or "<!ENTITY" in body or "<?xml" in body:
+            raise httpx.RemoteProtocolError("server disconnected")  # xxe probe luôn hỏng
+        value = request.url.params.get("q", "")
+        if value == "'":
+            return httpx.Response(200, text="You have an error in your SQL syntax")
+        return httpx.Response(200, text="normal result")
+
+    guard = _guard(handler)
+    findings = Detector(guard, ["sqli", "xxe"]).find_candidates(_point())
+    # xxe ném RemoteProtocolError nhưng finding sqli vẫn phải còn
+    assert any(f.check_id == "sqli" for f in findings)
+
+
 def test_heuristic_detects_error_disclosure():
     def handler(request):
         return httpx.Response(200, text="<html>Fatal error: Uncaught Exception in /var/www/app.php:42</html>")

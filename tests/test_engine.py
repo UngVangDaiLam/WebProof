@@ -30,7 +30,7 @@ class FakeZap:
         self.context = target
         self.auth_config = auth_config
 
-    def crawl(self, target, session, max_pages=None, progress_fn=None, recon_seed_urls=None):
+    def crawl(self, target, session, max_pages=None, progress_fn=None, recon_seed_urls=None, defer_extraction=False, **kwargs):
         return [InjectionPoint(target + "/search", "GET", "q", {"q": "x"}, "zap-spider")]
 
     def surface_alerts(self, target):

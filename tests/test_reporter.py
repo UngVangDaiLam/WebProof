@@ -71,7 +71,20 @@ def test_json_round_trip_and_write(tmp_path):
     assert json.loads(path.read_text(encoding="utf-8")) == data
 
 
-class FakeLLMWithThreatAnalysis:
+class FakeLLMFullReport:
+    """Adapter mới: chỉ MỘT call full_report sinh báo cáo tiếng Việt."""
+    def describe_impact(self, finding_dict):
+        return ""
+
+    def suggest_remediation(self, finding_dict):
+        return ""
+
+    def full_report(self, report):
+        return "## 1. Tổng quan rủi ro\nMức Cao.\n\n## 5. Khuyến nghị\n- Vá SQLi"
+
+
+class FakeLLMLegacy:
+    """Adapter cũ không có full_report → fallback executive_summary."""
     def describe_impact(self, finding_dict):
         return ""
 
@@ -79,30 +92,23 @@ class FakeLLMWithThreatAnalysis:
         return ""
 
     def executive_summary(self, report):
-        return ""
-
-    def analyze_patterns(self, findings, recon_summary=None):
-        return {"clusters": ["sqli_cluster"], "hotspots": ["/item"]}
-
-    def suggest_exploit_chains(self, findings):
-        return [{"chain": "sqli→data_exfil", "risk": "high"}]
-
-    def correlate_severity(self, findings):
-        return [{"check_id": "sqli", "adjustment": "+1"}]
+        return "Tóm tắt cũ"
 
 
-def test_threat_analysis_included_in_report():
-    llm = FakeLLMWithThreatAnalysis()
+def test_full_report_single_call_populates_summary():
+    llm = FakeLLMFullReport()
     report = result_to_dict(_result([_finding("verified")]), llm=llm)
-    ta = report["threat_analysis"]
-    assert "patterns" in ta
-    assert ta["patterns"]["clusters"] == ["sqli_cluster"]
-    assert "exploit_chains" in ta
-    assert len(ta["exploit_chains"]) == 1
-    assert "severity_adjustments" in ta
+    assert "Tổng quan rủi ro" in report["executive_summary"]
+    assert "Khuyến nghị" in report["executive_summary"]
 
 
-def test_threat_analysis_empty_without_llm():
+def test_legacy_llm_falls_back_to_executive_summary():
+    report = result_to_dict(_result([_finding("verified")]), llm=FakeLLMLegacy())
+    assert report["executive_summary"] == "Tóm tắt cũ"
+
+
+def test_executive_summary_empty_without_llm():
     report = result_to_dict(_result([_finding("verified")]))
+    assert report["executive_summary"] == ""
     assert report["threat_analysis"] == {}
 

@@ -294,6 +294,7 @@ def _run_scan(scan_config: dict) -> None:
                 username_field=_auth_val("username_field", "username"),
                 password_field=_auth_val("password_field", "password"),
                 csrf_field=_auth_val("csrf_field"),
+                extra_login_params=(auth_raw.get("extra_login_params") or disk_auth.get("extra_login_params") or {}),
                 extra_cookies=(auth_raw.get("extra_cookies") or disk_auth.get("extra_cookies") or {}),
                 post_login_url=_auth_val("post_login_url"),
                 post_login_params=(auth_raw.get("post_login_params") or disk_auth.get("post_login_params") or {}),

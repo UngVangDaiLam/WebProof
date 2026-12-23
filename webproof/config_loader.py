@@ -57,6 +57,10 @@ def load_config(path: str) -> ScanConfig:
             username=a["username"],
             password=_resolve_env(str(a["password"]), "auth.password"),
             logged_in_indicator=a["logged_in_indicator"],
+            username_field=a.get("username_field", "username"),
+            password_field=a.get("password_field", "password"),
+            extra_login_params=a.get("extra_login_params", {}) or {},
+            csrf_field=a.get("csrf_field", "") or "",
             extra_cookies=a.get("extra_cookies", {}) or {},
             post_login_url=a.get("post_login_url", "") or "",
             post_login_params=a.get("post_login_params", {}) or {},
@@ -74,7 +78,7 @@ def load_config(path: str) -> ScanConfig:
         raise ValueError(f"scan_mode phải là một trong {VALID_SCAN_MODES}, nhận được: '{scan_mode}'")
 
     try:
-        rate_limit = float(raw.get("rate_limit", 10))
+        rate_limit = float(raw.get("rate_limit", 20))
     except (TypeError, ValueError) as exc:
         raise ValueError("rate_limit phải là số dương") from exc
     if rate_limit <= 0:

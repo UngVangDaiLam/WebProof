@@ -298,26 +298,18 @@ def result_to_dict(result: ScanResult, llm=None, progress_fn=None) -> dict[str, 
         "threat_analysis": {},
     }
     if llm:
-        _emit(progress_fn, "LLM: viết executive summary...")
-        exec_summary = llm.executive_summary(report)
-        if exec_summary:
-            report["executive_summary"] = exec_summary
-        if findings and hasattr(llm, "analyze_patterns"):
-            _emit(progress_fn, "LLM: phân tích pattern & root cause...")
-            patterns = llm.analyze_patterns(findings, recon_summary=report.get("recon_summary"))
-            if patterns:
-                report["threat_analysis"]["patterns"] = patterns
-        if findings and hasattr(llm, "suggest_exploit_chains"):
-            _emit(progress_fn, "LLM: dựng exploit chains...")
-            chains = llm.suggest_exploit_chains(findings)
-            if chains:
-                report["threat_analysis"]["exploit_chains"] = chains
-        if findings and hasattr(llm, "correlate_severity"):
-            _emit(progress_fn, "LLM: hiệu chỉnh severity tương quan...")
-            severity_adj = llm.correlate_severity(findings)
-            if severity_adj:
-                report["threat_analysis"]["severity_adjustments"] = severity_adj
-        _emit(progress_fn, "LLM: hoàn tất viết báo cáo")
+        # MỘT lần gọi LLM duy nhất → báo cáo tiếng Việt chi tiết (thay 4 call rời rạc).
+        if hasattr(llm, "full_report"):
+            _emit(progress_fn, "LLM: đang viết báo cáo tiếng Việt...")
+            full = llm.full_report(report)
+            if full:
+                report["executive_summary"] = full
+            _emit(progress_fn, "LLM: hoàn tất báo cáo")
+        else:
+            # Fallback (adapter cũ không có full_report): dùng executive_summary.
+            exec_summary = llm.executive_summary(report)
+            if exec_summary:
+                report["executive_summary"] = exec_summary
     return report
 
 
@@ -389,6 +381,80 @@ def _scan_features_html(metadata: dict | None) -> str:
         f'</div></div>'
     )
     return f'<table><tr><th>Feature</th><th>Status</th></tr>{rows}{extra}</table>{coverage}'
+
+
+def _waf_block_html(metadata: dict | None) -> str:
+    """Banner cảnh báo khi phát hiện WAF hoặc nghi target chặn (kết quả có thể thiếu)."""
+    if not metadata:
+        return ""
+    waf = metadata.get("waf_detected")
+    blocked_reason = metadata.get("blocked_reason")
+    coverage = metadata.get("coverage_warning")
+    if not waf and not blocked_reason and not coverage:
+        return ""
+    parts = []
+    if coverage:
+        parts.append(f"<strong>Độ phủ:</strong> {_h(coverage)}")
+    if waf:
+        parts.append(f"Phát hiện WAF: <strong>{_h(waf)}</strong>. Tool đã tự động giảm tốc gửi request.")
+    if blocked_reason:
+        parts.append(
+            f"<strong>Target nghi bị chặn:</strong> {_h(blocked_reason)}. "
+            "Một số endpoint có thể chưa được kiểm tra đầy đủ — cần soát lại thủ công."
+        )
+    body = "<br>".join(parts)
+    return (
+        '<div style="margin:1rem 0;padding:1rem;border-radius:8px;'
+        'background:#422006;border:1px solid #d97706;color:#fde68a">'
+        f'⚠️ {body}</div>'
+    )
+
+
+def _llm_report_html(text: str) -> str:
+    """Render báo cáo LLM (markdown tiếng Việt) → HTML: ## heading, - bullet, **bold**, đoạn."""
+    if not text:
+        return ""
+    import re as _re
+    html_lines = []
+    in_list = False
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            if in_list:
+                html_lines.append("</ul>")
+                in_list = False
+            continue
+        esc = _h(line)
+        esc = _re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", esc)
+        if line.startswith("### "):
+            if in_list:
+                html_lines.append("</ul>"); in_list = False
+            html_lines.append(f"<h4>{esc[4:]}</h4>")
+        elif line.startswith("## "):
+            if in_list:
+                html_lines.append("</ul>"); in_list = False
+            html_lines.append(f'<h3 style="color:#93c5fd;margin-top:1.2rem">{esc[3:]}</h3>')
+        elif line.startswith("# "):
+            if in_list:
+                html_lines.append("</ul>"); in_list = False
+            html_lines.append(f"<h3>{esc[2:]}</h3>")
+        elif line[:2] in ("- ", "* ") or _re.match(r"^\d+\.\s", line):
+            if not in_list:
+                html_lines.append("<ul>"); in_list = True
+            item = _re.sub(r"^(\-|\*|\d+\.)\s+", "", esc)
+            html_lines.append(f"<li>{item}</li>")
+        else:
+            if in_list:
+                html_lines.append("</ul>"); in_list = False
+            html_lines.append(f"<p>{esc}</p>")
+    if in_list:
+        html_lines.append("</ul>")
+    disclaimer = (
+        '<p style="font-size:.8rem;color:#94a3b8;font-style:italic;margin-bottom:.6rem">'
+        'Phần phân tích dưới đây do AI (LLM) tạo, chỉ mang tính tham khảo. Dữ kiện gốc '
+        '(lỗi, URL, tham số, CVSS) nằm ở bảng Findings — ưu tiên bảng đó khi có khác biệt.</p>'
+    )
+    return '<div class="finding llm-report">' + disclaimer + "".join(html_lines) + "</div>"
 
 
 def write_html_report(result: ScanResult, path: str | Path, llm=None, report: dict | None = None) -> Path:
@@ -511,9 +577,10 @@ footer{{margin-top:3rem;padding-top:1rem;border-top:1px solid #334155;color:#647
 <div><strong>Duration</strong>{report["duration_sec"]:.1f}s</div>
 </div>
 {_scan_features_html(report.get("scan_metadata"))}
+{_waf_block_html(report.get("scan_metadata"))}
 
 <h2 id="summary">Executive Summary</h2>
-{'<div class="finding"><p>' + _h(report.get("executive_summary", "")).replace(chr(10), "</p><p>") + '</p></div>' if report.get("executive_summary") else ''}
+{_llm_report_html(report.get("executive_summary", ""))}
 <div class="summary">
   <div class="card"><div class="num">{summary["total"]}</div><div class="label">Total Findings</div></div>
   <div class="card"><div class="num" style="color:#22c55e">{summary.get("verified",0)}</div><div class="label">Verified</div></div>

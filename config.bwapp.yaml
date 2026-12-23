@@ -1,0 +1,51 @@
+# Cấu hình quét bWAPP — chạy trong docker stack (webproof-net), tương tự config.docker.yaml.
+# scope_hosts CHỈ chứa bwapp:80 → ScopeGuard chặn cứng mọi host khác.
+#
+# Nếu chạy scanner từ MÁY HOST (không phải trong docker), đổi bwapp:80 thành localhost:8081
+# ở target/scope_hosts/auth.login_url cho khớp cổng map ở docker-compose.bwapp.yml.
+target: "http://bwapp:80"
+scope_hosts: ["bwapp:80"]
+rate_limit: 50          # lab nội bộ; back-off tự giảm tốc nếu bWAPP phản hồi chậm
+scan_mode: "moderate"   # nhẹ hơn full (không bung fuzzer) — nghiệm thu nhanh sau fix delivery
+use_llm: true
+llm_url: "http://ollama:11434"
+llm_model: "gemma2:9b"
+llm_timeout: 360
+enabled_checks:
+  - "sqli"
+  - "xss"
+  - "cmdi"
+  - "ssti"
+  - "xxe"
+  - "path-traversal"
+  - "lfi"
+  - "rfi"
+  - "open-redirect"
+  - "csrf"
+  - "session-fixation"
+  - "security-headers"
+  - "idor"
+  - "ssrf"
+  - "cors"
+  - "crlf"
+  - "host-header"
+  - "jwt"
+  - "nosqli"
+  - "deserialization"
+  - "http-smuggling"
+  - "websocket"
+auth:
+  method: "form"
+  login_url: "http://bwapp:80/login.php"
+  username: "bee"
+  password: "bug"
+  username_field: "login"           # bWAPP dùng name="login" (không phải "username")
+  password_field: "password"
+  logged_in_indicator: "logout"     # sau khi login chuyển sang portal.php có link Logout
+  # bWAPP không dùng CSRF token ở form login; security level gửi kèm ngay khi đăng nhập:
+  extra_login_params:
+    security_level: "0"             # 0=low (đang chọn — chứng minh detector bắt lỗ hổng thật), 1=medium, 2=high
+    form: "submit"                  # bWAPP yêu cầu field submit name="form" value="submit"
+zap:
+  api_url: "http://zap:8090"
+  api_key: "${WEBPROOF_ZAP_KEY}"

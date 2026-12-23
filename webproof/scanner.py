@@ -44,6 +44,27 @@ _SQL_ERROR_SIGNATURES = (
 
 _SQL_PROBES = ("'", '"', ")")
 
+# Cặp (TRUE, FALSE) song song về cú pháp cho oracle boolean-blind: khi error-based
+# bị chặn (addslashes/mysqli_real_escape/trang ẩn lỗi), ta vẫn phân biệt được SQLi
+# qua chênh lệch giữa điều kiện luôn-đúng và luôn-sai. Dựng nội bộ, read-only
+# (không ';', không ghi/xoá/sleep). {v} = giá trị gốc của tham số để neo ngữ cảnh.
+_SQL_BOOLEAN_PAIRS = (
+    ("{v} AND 1=1", "{v} AND 1=2"),              # numeric: WHERE id = {v}
+    ("{v}' AND '1'='1", "{v}' AND '1'='2"),      # chuỗi nháy đơn
+    ('{v}" AND "1"="1', '{v}" AND "1"="2'),      # chuỗi nháy kép
+    ("{v}') AND ('1'='1", "{v}') AND ('1'='2"),  # nháy đơn trong ngoặc
+    ("{v}%' AND '1'='1", "{v}%' AND '1'='2"),    # ngữ cảnh LIKE '%{v}%'
+)
+
+# Các danh sách probe bị áp ngân sách max_probes_per_check (những loại có nhiều payload).
+_PROBE_ATTRS = (
+    "sql_probes", "cmdi_probes", "ssti_probes", "path_traversal_probes",
+    "lfi_probes", "xxe_probes", "rfi_probes", "open_redirect_probes",
+    "session_fixation_probes", "idor_probes", "ssrf_probes", "nosqli_probes",
+    "deserialization_probes", "cors_probes", "crlf_probes", "host_header_probes",
+    "jwt_probes", "smuggling_probes", "websocket_probes",
+)
+
 _FILE_SIGNATURES = ("root:x:0:0:", "root:*:", "[extensions]", "[fonts]")
 _CMD_SIGNATURES = ("uid=", "gid=", "groups=")
 _CMD_SIGNATURES_PING = ("bytes from", "icmp_seq=", "ttl=", "reply from", "packets transmitted")
@@ -66,6 +87,15 @@ def _reflection_context(body: str, marker: str) -> str:
     if escaped in body:
         return "html-escaped"
     return "html-body"
+
+
+def _body_similarity(a: str, b: str) -> float:
+    """Tỉ lệ giống nhau giữa 2 body (0..1). Dùng cho oracle boolean-blind."""
+    if a == b:
+        return 1.0
+    if not a and not b:
+        return 1.0
+    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 
 def _response_changed(baseline: httpx.Response, candidate: httpx.Response) -> bool:
@@ -138,6 +168,7 @@ class Detector:
         evasion_depth: int = 5,
         fuzzer_depth: int = 3,
         recon_summary: dict | None = None,
+        max_probes_per_check: int | None = None,
     ):
         self.guard = guard
         self.enabled_checks = {str(check).lower() for check in enabled_checks}
@@ -153,7 +184,12 @@ class Detector:
         self._recon_summary = recon_summary or {}
         self._heuristic_cache: set[str] = set()
         self._security_headers_cache: set[str] = set()
+        # Các check mức-endpoint (không phụ thuộc giá trị param) chỉ cần chạy 1 lần cho
+        # mỗi (check, method, url): một URL có N param sinh N điểm chèn, nhưng host-header/
+        # cors/csrf/... cho cùng kết quả → chạy lại N lần là lãng phí + sinh finding trùng.
+        self._endpoint_check_cache: set[tuple[str, str, str]] = set()
         self._profiles: dict[str, ResponseProfile] = {}
+        self._baseline_cache: dict[tuple[str, str, str], httpx.Response] = {}
         self.sql_probes = self._clean_probes((*_SQL_PROBES, *load_payloads("sqli", payload_root)))
         self.cmdi_probes = self._clean_probes(load_payloads("cmdi", payload_root))
         self.ssti_probes = self._clean_probes(load_payloads("ssti", payload_root))
@@ -174,6 +210,15 @@ class Detector:
         self.jwt_probes = self._clean_probes(load_payloads("jwt", payload_root))
         self.smuggling_probes = self._clean_probes(load_payloads("http-smuggling", payload_root))
         self.websocket_probes = self._clean_probes(load_payloads("websocket", payload_root))
+        # Giới hạn ngân sách probe cho mỗi check: tránh bùng nổ request (mỗi điểm
+        # không-dính sẽ gửi HẾT danh sách). Cắt TRƯỚC evasion/fuzzer để biến thể vẫn
+        # được sinh từ các probe mạnh nhất ở đầu. None = không giới hạn (mặc định, cho test).
+        self.max_probes_per_check = max_probes_per_check
+        if max_probes_per_check:
+            for attr in _PROBE_ATTRS:
+                lst = getattr(self, attr, None)
+                if isinstance(lst, list) and len(lst) > max_probes_per_check:
+                    setattr(self, attr, lst[:max_probes_per_check])
         if use_evasion:
             self._apply_evasion()
         if use_fuzzer:
@@ -250,6 +295,13 @@ class Detector:
             logger.debug("TransportError cho %s %s — trả response giả", ip.method, ip.url[:60])
             return httpx.Response(status_code=0, request=httpx.Request(ip.method, ip.url))
 
+    # Check chỉ phụ thuộc (method, url) + header/cookie, KHÔNG phụ thuộc giá trị param
+    # → chạy 1 lần/endpoint thay vì lặp theo từng param. (security-headers tự cache riêng
+    # theo url; idor/ssrf/crlf/sqli/... bơm vào param nên vẫn chạy per-param.)
+    _ENDPOINT_LEVEL_CHECKS = frozenset({
+        "csrf", "session-fixation", "cors", "host-header", "http-smuggling", "websocket",
+    })
+
     def find_candidates(self, ip: InjectionPoint) -> list[Finding]:
         """Chạy các detector được bật cho một điểm chèn."""
         findings: list[Finding] = []
@@ -261,40 +313,38 @@ class Detector:
         if not ip.param:
             logger.info("Bỏ qua active scan cho %s — không có param", ip.url[:60])
             return findings
-        if "sqli" in self.enabled_checks:
-            findings.extend(self._detect_sqli(ip))
-        if "xss" in self.enabled_checks:
-            findings.extend(self._detect_xss(ip))
-        if "cmdi" in self.enabled_checks:
-            findings.extend(self._detect_cmdi(ip))
-        if "ssti" in self.enabled_checks:
-            findings.extend(self._detect_ssti(ip))
-        if "path-traversal" in self.enabled_checks:
-            findings.extend(self._detect_path_traversal(ip))
-        if "lfi" in self.enabled_checks:
-            findings.extend(self._detect_lfi(ip))
-        if "xxe" in self.enabled_checks:
-            findings.extend(self._detect_xxe(ip))
-        if "rfi" in self.enabled_checks:
-            findings.extend(self._detect_rfi(ip))
-        if "open-redirect" in self.enabled_checks:
-            findings.extend(self._detect_open_redirect(ip))
-        if "csrf" in self.enabled_checks:
-            findings.extend(self._detect_csrf(ip))
-        if "session-fixation" in self.enabled_checks:
-            findings.extend(self._detect_session_fixation(ip))
-        if "security-headers" in self.enabled_checks:
-            findings.extend(self._detect_security_headers(ip))
-        if "idor" in self.enabled_checks:
-            findings.extend(self._detect_idor(ip))
-        for check, method in (("ssrf", self._detect_ssrf), ("cors", self._detect_cors),
-                              ("crlf", self._detect_crlf), ("host-header", self._detect_host_header),
-                              ("jwt", self._detect_jwt), ("nosqli", self._detect_nosqli),
-                              ("deserialization", self._detect_deserialization),
-                              ("http-smuggling", self._detect_http_smuggling),
-                              ("websocket", self._detect_websocket)):
-            if check in self.enabled_checks:
+        # Mỗi check tự cô lập lỗi HTTP: một request hỏng (vd RemoteProtocolError dai
+        # dẳng sau khi đã retry) chỉ làm bỏ check đó, KHÔNG vứt các candidate đã tìm
+        # được ở những check trước (trước đây lỗi ở xxe làm mất cả finding sqli).
+        # EmergencyStopError / OutOfScopeError không phải httpx.HTTPError → vẫn nổi lên.
+        for check, method in (
+            ("sqli", self._detect_sqli), ("xss", self._detect_xss),
+            ("cmdi", self._detect_cmdi), ("ssti", self._detect_ssti),
+            ("path-traversal", self._detect_path_traversal), ("lfi", self._detect_lfi),
+            ("xxe", self._detect_xxe), ("rfi", self._detect_rfi),
+            ("open-redirect", self._detect_open_redirect), ("csrf", self._detect_csrf),
+            ("session-fixation", self._detect_session_fixation),
+            ("security-headers", self._detect_security_headers), ("idor", self._detect_idor),
+            ("ssrf", self._detect_ssrf), ("cors", self._detect_cors),
+            ("crlf", self._detect_crlf), ("host-header", self._detect_host_header),
+            ("jwt", self._detect_jwt), ("nosqli", self._detect_nosqli),
+            ("deserialization", self._detect_deserialization),
+            ("http-smuggling", self._detect_http_smuggling),
+            ("websocket", self._detect_websocket),
+        ):
+            if check not in self.enabled_checks:
+                continue
+            # Check mức-endpoint: bỏ qua nếu đã chạy cho (check, method, url) này rồi.
+            if check in self._ENDPOINT_LEVEL_CHECKS:
+                key = (check, ip.method.upper(), ip.url)
+                if key in self._endpoint_check_cache:
+                    continue
+                self._endpoint_check_cache.add(key)
+            try:
                 findings.extend(method(ip))
+            except httpx.HTTPError as e:
+                logger.warning("  check %s tại %s param=%s → bỏ qua check (lỗi HTTP: %s)",
+                               check, ip.url[:50], ip.param, type(e).__name__)
         # Anomaly detection — khi đủ baseline stats, tìm bất thường về size/status
         profile = self._profiles.get(ip.url)
         if profile and profile.sample_count >= 5:
@@ -676,7 +726,15 @@ class Detector:
         return []
 
     def _baseline(self, ip: InjectionPoint) -> httpx.Response:
-        resp = self._request(ip, ip.params.get(ip.param, ""))
+        # Cache baseline theo (method, url, param): nhiều detector gọi _baseline cho
+        # cùng một điểm chèn → chỉ gửi 1 request thật, các lần sau dùng lại response.
+        key = (ip.method.upper(), ip.url, ip.param)
+        cached = self._baseline_cache.get(key)
+        if cached is not None:
+            resp = cached
+        else:
+            resp = self._request(ip, ip.params.get(ip.param, ""))
+            self._baseline_cache[key] = resp
         profile = self._profiles.get(ip.url)
         if profile is None:
             profile = ResponseProfile()
@@ -723,7 +781,97 @@ class Detector:
             )
             # Một ứng viên cho mỗi điểm là đủ. Verifier sẽ thử oracle theo thứ tự.
             break
+
+        # Error-based/diff không thấy gì → thử oracle boolean-blind (blind SQLi khi
+        # lỗi bị chặn: addslashes/real_escape ở security level cao, hoặc trang ẩn lỗi).
+        if not findings:
+            findings.extend(self._detect_sqli_boolean(ip, baseline))
         return findings
+
+    def _detect_sqli_boolean(
+        self, ip: InjectionPoint, baseline: httpx.Response
+    ) -> list[Finding]:
+        """Oracle boolean-blind: so cặp điều kiện luôn-đúng / luôn-sai.
+
+        Nguyên tắc: nếu tham số injectable, ``... AND 1=1`` giữ trang ~ như bình thường
+        còn ``... AND 1=2`` làm kết quả khác đi. Ngưỡng *thích nghi theo nhiễu*: gửi
+        TRUE hai lần để đo nhiễu nội tại của trang, chỉ báo khi FALSE lệch khỏi TRUE
+        nhiều hơn hẳn mức nhiễu đó → nhạy với khác biệt nhỏ (1 dòng/0 dòng) mà vẫn
+        ít dương tính giả.
+        """
+        if baseline.status_code == 0 or baseline.status_code >= 500:
+            return []
+        base_val = (ip.params.get(ip.param) or "1").strip() or "1"
+        base_body = _body(baseline)
+
+        for true_tpl, false_tpl in _SQL_BOOLEAN_PAIRS:
+            true_payload = true_tpl.format(v=base_val)
+            false_payload = false_tpl.format(v=base_val)
+
+            rt1 = self._request(ip, true_payload)
+            if rt1.status_code == 0 or rt1.status_code >= 500:
+                continue
+            bt1 = _body(rt1)
+            # TRUE (điều kiện luôn-đúng) phải giữ trang gần như baseline; nếu lệch nhiều
+            # nghĩa là payload phá cú pháp / sai ngữ cảnh (vd nháy bị escape) → bỏ cặp này.
+            sim_true_base = _body_similarity(base_body, bt1)
+            if sim_true_base < 0.90:
+                continue
+
+            rf1 = self._request(ip, false_payload)
+            if rf1.status_code == 0:
+                continue
+            bf1 = _body(rf1)
+            # Lặp lại lần 2 để tách nhiễu khỏi tín hiệu thật.
+            bt2 = _body(self._request(ip, true_payload))
+            bf2 = _body(self._request(ip, false_payload))
+
+            # Nhiễu nội tại trong từng lớp (2 request giống hệt nhau).
+            noise = max(1.0 - _body_similarity(bt1, bt2),
+                        1.0 - _body_similarity(bf1, bf2))
+            # Khác biệt giữa lớp TRUE và lớp FALSE, đo 2 lần để kiểm tra lặp lại.
+            inter1 = 1.0 - _body_similarity(bt1, bf1)
+            inter2 = 1.0 - _body_similarity(bt2, bf2)
+            inter = (inter1 + inter2) / 2.0
+            repeatable = abs(inter1 - inter2) <= max(noise, 0.002)
+
+            # Tín hiệu độ dài: hai lớp tách biệt ổn định về kích thước (bắt tốt
+            # trường hợp còn/mất 1 dòng kết quả — chênh lệch nhỏ mà difflib ratio
+            # trên trang lớn hay làm "chìm").
+            len_t = (len(bt1) + len(bt2)) / 2.0
+            len_f = (len(bf1) + len(bf2)) / 2.0
+            len_jitter = max(abs(len(bt1) - len(bt2)), abs(len(bf1) - len(bf2)))
+            len_signal = abs(len_t - len_f) > max(len_jitter * 2, 20)
+
+            status_differs = rt1.status_code != rf1.status_code
+            # Tín hiệu ratio: TRUE/FALSE tách thành 2 cụm ổn định, khác nhau rõ hơn nhiễu.
+            ratio_signal = repeatable and inter > noise and inter >= 0.004
+
+            if status_differs or ratio_signal or (len_signal and repeatable):
+                evidence = (
+                    f"boolean-blind: TRUE≈baseline (sim={sim_true_base:.3f}); "
+                    f"TRUE vs FALSE khác biệt lặp lại (inter={inter:.4f}, "
+                    f"nhiễu={noise:.4f}, Δlen={abs(len_t - len_f):.0f}B)"
+                    + (f"; status {rt1.status_code}->{rf1.status_code}"
+                       if status_differs else "")
+                )
+                return [
+                    Finding(
+                        vuln_type="SQL Injection",
+                        subtype="boolean-based",
+                        check_id="sqli",
+                        url=ip.url,
+                        method=ip.method.upper(),
+                        param=ip.param,
+                        payload=f"{true_payload}  ‖  {false_payload}",
+                        status="suspected",
+                        severity="",
+                        evidence=evidence,
+                        source="script",
+                        detected_at=_now(),
+                    )
+                ]
+        return []
 
     def _detect_xss(self, ip: InjectionPoint) -> list[Finding]:
         marker = f"WPXSS_{self._xss_marker_factory(8)}"
