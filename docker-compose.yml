@@ -1,5 +1,14 @@
 # WebProof + ZAP — scanning stack
 # DVWA (target) chạy riêng: docker compose -f docker-compose.dvwa.yml up -d
+#
+# CHIA TÀI NGUYÊN (23/12/2026, sau khi đo được nguyên nhân quét chậm; chỉnh
+# lại 24/12/2026 khi chuyển sang chạy test trên máy PC ở nhà):
+# Đây là TRẦN, không phải phần đặt trước — container chỉ lấy đúng phần nó cần.
+# Mục đích chính là chặn Ollama: khi nạp gemma2:9b nó từng chiếm 3,94 GB RAM
+# và 712% CPU, đẩy swap của máy ảo lên đầy 99,6% và làm scanner chậm 53 lần.
+# Mọi trần CPU đều <= 10 vì ~/.wslconfig trên máy PC cấp 10 nhân: đặt trần
+# cao hơn số nhân máy ảo có thì Docker TỪ CHỐI khởi động container
+# ("Range of CPUs is from 0.01 to 10.00"), cả stack không lên được.
 services:
   zap:
     image: ghcr.io/zaproxy/zaproxy:stable
@@ -18,8 +27,16 @@ services:
     # bị gắn cờ unhealthy dù API vẫn trả lời bình thường. Trỏ đúng cổng.
     environment:
       ZAP_PORT: "8090"
+      # ZAP là Java: không giới hạn heap thì JVM tự lấy 1/4 RAM máy ảo và
+      # giữ luôn. Ghim 1 GB cho khớp với trần 1,5 GB bên dưới.
+      JAVA_OPTS: "-Xmx1g"
     ports: ["8090:8090"]
     networks: [webproof-net]
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 1536M
 
   ollama:
     image: ollama/ollama:latest
@@ -29,17 +46,49 @@ services:
       - ./scripts/ollama-entrypoint.sh:/entrypoint.sh
     entrypoint: ["/bin/bash", "/entrypoint.sh"]
     environment:
-      OLLAMA_MODEL: gemma2:9b
+      # Đổi model: sửa dòng này + llm_model trong config.*.yaml +
+      # DEFAULT_LLM_MODEL trong webproof/models.py (chỗ cuối là nguồn cho
+      # mọi chữ hiện trên giao diện — quên nó thì UI khoe tên model cũ).
+      # Entrypoint tự `ollama pull`, healthcheck bên dưới tự bám theo.
+      # qwen2.5:3b nặng 1,9 GB → nằm trọn trong 6 GB VRAM của GTX 1660S,
+      # khác hẳn gemma2:9b (5,4 GB) phải đẩy bớt layer xuống CPU.
+      OLLAMA_MODEL: qwen2.5:3b
+      # Ngữ cảnh 4096 là thừa: prompt thật của WebProof đo được 443-471 token.
+      # Mỗi nửa ngữ cảnh cắt đi là bớt ~600 MB KV cache trong VRAM, tức thêm
+      # vài lớp model được chạy trên GPU thay vì CPU. Quan trọng với card 6 GB.
+      OLLAMA_CONTEXT_LENGTH: "2048"
+      # Giữ model trong VRAM/RAM giữa các lần gọi. Trước đây model bị nhả ra
+      # rồi nạp lại liên tục trong một lần quét — mỗi lần nạp lại là một đợt
+      # ngốn RAM + CPU, đúng lúc scanner đang chạy. Nạp một lần rồi giữ.
+      OLLAMA_KEEP_ALIVE: "2h"
+      # Mỗi lần chỉ phục vụ 1 yêu cầu và giữ đúng 1 model. WebProof gọi LLM
+      # tuần tự nên không cần hơn, mà mỗi slot song song lại nhân đôi KV cache.
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      # Giữ chặn số luồng CPU phòng khi model không nạp trọn lên GPU (máy
+      # không có card, hoặc driver lỗi). Không chặn thì llama.cpp lấy hết
+      # số nhân thấy được — đo được 712% khi còn dùng gemma2:9b.
+      OLLAMA_NUM_THREADS: "4"
     networks: [webproof-net]
     deploy:
       resources:
+        limits:
+          # Model 3B nạp trọn lên GPU nên CPU gần như rảnh. Trước đây cấp 10
+          # nhân cho gemma2:9b vì nửa model phải chạy bằng CPU; giữ nguyên
+          # con số đó trên máy PC (WSL chỉ có 10 nhân) là bóp chết scanner.
+          cpus: "4"
+          memory: 4G
         reservations:
           devices:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
     healthcheck:
-      test: ["CMD-SHELL", "ollama list | grep -q gemma2 || exit 1"]
+      # Bám theo OLLAMA_MODEL thay vì ghi cứng "gemma2": đổi model mà quên sửa
+      # dòng này thì healthcheck fail vĩnh viễn, và vì webproof khai báo
+      # depends_on: service_healthy nên CẢ STACK không bao giờ lên.
+      # $$ để compose không nuốt mất biến khi đọc YAML.
+      test: ["CMD-SHELL", "ollama list | grep -q \"$$OLLAMA_MODEL\" || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 60
@@ -54,6 +103,14 @@ services:
       WEBPROOF_OOB_HOST: webproof
     volumes: ["./output:/app/output"]
     networks: [webproof-net]
+    # 16 nhân: quét là đa luồng, nhưng GIL của Python chặn phần tính toán
+    # thuần ở khoảng 1-2 nhân. Phần vượt lên là I/O mạng và thư viện C
+    # (regex, parse, nén) vốn nhả GIL. Để rộng cho chúng dùng.
+    deploy:
+      resources:
+        limits:
+          cpus: "8"
+          memory: 2G
     depends_on:
       zap:
         condition: service_started

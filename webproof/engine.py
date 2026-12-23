@@ -71,10 +71,16 @@ _MODE_MAX_PROBES = {
     "passive": 30, "safe": 40, "moderate": 25, "full": 60, "aggressive": 120,
 }
 
-_DETECT_CONCURRENCY = 4  # số injection point quét song song (khớp max_concurrency của ScopeGuard)
-# Hạ từ 10 → 4: target thật như bWAPP (Apache/PHP đơn luồng, trang chạy ping/bcrypt/SQL
-# nặng) không chịu nổi 10 request đồng thời → xếp hàng server-side → ReadTimeout/disconnect
-# hàng loạt, mỗi lỗi đốt tới 10s×retry nên quét CÀNG CHẬM. 4 luồng giữ server theo kịp.
+_DETECT_CONCURRENCY = 8  # số injection point quét song song (truyền thẳng vào ScopeGuard)
+# Lịch sử: từng là 10, hạ xuống 4 vì target thật như bWAPP (Apache/PHP đơn luồng, trang
+# chạy ping/bcrypt/SQL nặng) không chịu nổi 10 request đồng thời → xếp hàng server-side →
+# ReadTimeout/disconnect hàng loạt, mỗi lỗi đốt tới 10s×retry nên quét CÀNG CHẬM.
+#
+# Nâng lại 4 → 8 (23/12/2026), có đo đạc: bWAPP trả lời 1,9 ms/request và chỉ dùng 0,09%
+# CPU ngay khi scanner chạy hết công suất — nó KHÔNG phải nút thắt. Nút thắt thật là
+# Ollama tranh RAM/CPU (xem ~/.wslconfig và docker-compose.yml), đã chặn bằng giới hạn
+# tài nguyên. Dừng ở 8 chứ không quay lại 10: cảnh báo cũ vẫn đúng với các trang nặng,
+# và 8 luồng đã thừa sức chạm trần rate_limit (đo được 48 req/s chỉ với 4 luồng).
 
 
 class ConsentRequiredError(RuntimeError):
@@ -251,6 +257,9 @@ class Engine:
         login_fn=login,
         consent_fn=confirm_scan,
         checkpoint_path: str | Path | None = None,
+        # Thư mục chứa ảnh chụp. None = không chụp — mặc định tắt để test và
+        # lần chạy không có trình duyệt không bị kéo Chromium vào.
+        screenshot_dir: str | Path | None = None,
         progress_fn: Callable | None = None,
     ):
         self.cfg = cfg
@@ -261,7 +270,27 @@ class Engine:
         self.login_fn = login_fn
         self.consent_fn = consent_fn
         self.checkpoint_path = Path(checkpoint_path) if checkpoint_path else None
+        self.screenshot_dir = Path(screenshot_dir) if screenshot_dir else None
         self._progress = progress_fn or (lambda phase, detail, **kw: None)
+        # Người dùng bấm "Dừng". Khác với guard.halted (target chặn ta, hoặc
+        # target quá tải) — đây là ý muốn của người, không phải sự cố.
+        self._stop_event = threading.Event()
+
+
+    def request_stop(self) -> None:
+        """Yêu cầu dừng quét từ bên ngoài (người dùng bấm Dừng trên dashboard).
+
+        Không giết luồng: mỗi luồng đang xử lý một điểm chèn sẽ làm nốt điểm
+        đó rồi thôi, các điểm còn lại bị bỏ qua. Nhờ vậy báo cáo vẫn được dựng
+        từ những gì đã tìm được thay vì mất trắng công sức hàng giờ.
+
+        An toàn khi gọi nhiều lần, và khi gọi lúc chưa chạy.
+        """
+        self._stop_event.set()
+
+    @property
+    def stop_requested(self) -> bool:
+        return self._stop_event.is_set()
 
     def run(self) -> ScanResult:
         if not self.consent_fn(self.cfg):
@@ -275,6 +304,10 @@ class Engine:
         guard = self.guard or ScopeGuard(
             self.cfg.scope_hosts, self.cfg.rate_limit,
             simulate_traffic=use_traffic_sim,
+            # Truyền thẳng thay vì tin vào giá trị mặc định của ScopeGuard: trước đây
+            # cả hai cùng là 4 nên trùng nhau một cách tình cờ. Nếu lệch, semaphore của
+            # guard sẽ bóp số luồng thật xuống mà không có dấu hiệu nào trong log.
+            max_concurrency=_DETECT_CONCURRENCY,
         )
         oob = None
         recon_summary: dict = {}
@@ -491,7 +524,12 @@ class Engine:
             progress_state = {"done": 0}
 
             def _process_point(point):
-                if guard.halted:
+                # Hai lý do bỏ điểm chèn này: target đang chặn/quá tải
+                # (guard.halted), hoặc người dùng bấm Dừng (_stop_event).
+                # Trả về êm thay vì ném: pool.map chạy hết danh sách rồi kết
+                # thúc bình thường, nên phần sau vẫn dựng được báo cáo từ
+                # những gì đã tìm được — dừng giữa chừng không mất trắng.
+                if guard.halted or self._stop_event.is_set():
                     return
                 try:
                     candidates = detector.find_candidates(point)
@@ -553,6 +591,22 @@ class Engine:
                         f"Recon: {f.vuln_type} — {f.evidence[:60]}", finding=f)
                 findings.extend(recon_findings)
                 logger.info("Recon findings: %d (TLS, ports, cookies, HSTS)", len(recon_findings))
+
+            # Ảnh chụp cho phát hiện đã chứng minh. Đặt sau khi findings đã đủ
+            # (gồm cả alert ZAP và recon) nhưng trước khi dựng báo cáo.
+            # Chromium tự mở kết nối, KHÔNG qua ScopeGuard — nên truyền guard
+            # vào để kiểm phạm vi, và chỉ chạy khi có thư mục đích.
+            if self.screenshot_dir is not None:
+                try:
+                    from webproof.screenshot import capture_verified
+                    self._progress("screenshot", "Chụp ảnh phát hiện đã xác minh...")
+                    taken = capture_verified(
+                        findings, self.screenshot_dir, guard=guard,
+                        cookies=dict(session.cookies) if session.cookies else None)
+                    if taken:
+                        self._progress("screenshot_done", f"Đã chụp {taken} ảnh")
+                except Exception as e:
+                    logger.warning("Chụp ảnh lỗi (bỏ qua, không ảnh hưởng kết quả): %s", e)
 
             if guard.waf_detected:
                 self._progress("waf_detected",
@@ -631,6 +685,9 @@ class Engine:
                     "halted": guard.halted,
                     "halt_reason": guard.halt_reason,
                     "stopped_by_block": guard.halt_blocked,
+                    # Người dùng bấm Dừng. Báo cáo phải nói rõ nó chưa chạy
+                    # hết, nếu không người đọc sẽ tưởng độ phủ này là đầy đủ.
+                    "stopped_by_user": self._stop_event.is_set(),
                     "block_notification": block_notification,
                     "coverage_warning": coverage_warning,
                     # Độ phủ dạng DANH SÁCH, không chỉ con số: báo cáo phải nói rõ

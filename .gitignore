@@ -25,6 +25,14 @@ output/results*.json
 output/results*.html
 output/checkpoint.json
 output/screenshots/
+# Ảnh chụp bằng chứng: sinh ra từ mỗi lần quét, có thể rất nhiều.
+output/evidence/
+# SQLite: dữ liệu quét của từng máy. -wal và -shm là file phụ của chế độ WAL,
+# chúng luôn đi kèm file .db nên phải bỏ qua cả ba, không thì git status bẩn
+# mỗi lần dashboard mở DB.
+output/webproof.db
+output/webproof.db-wal
+output/webproof.db-shm
 
 # Environment & secrets
 .env

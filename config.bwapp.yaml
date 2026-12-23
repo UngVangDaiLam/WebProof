@@ -9,8 +9,9 @@ rate_limit: 50          # lab nội bộ; back-off tự giảm tốc nếu bWAPP
 scan_mode: "moderate"   # nhẹ hơn full (không bung fuzzer) — nghiệm thu nhanh sau fix delivery
 use_llm: true
 llm_url: "http://ollama:11434"
-llm_model: "gemma2:9b"
+llm_model: "qwen2.5:3b"
 llm_timeout: 360
+llm_lang: "vi"    # ngôn ngữ LLM viết impact/remediation; ghi vào báo cáo
 enabled_checks:
   - "sqli"
   - "xss"

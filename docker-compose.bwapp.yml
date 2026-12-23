@@ -18,6 +18,16 @@ services:
     # 8080 đã dành cho DVWA → bWAPP dùng 8081 ở host. Trong mạng docker vẫn là bwapp:80.
     ports: ["8081:80"]
     networks: [webproof-net]
+    # Apache prefork + PHP, trang chỉ vài KB: đo được 1,9 ms/request và CPU 0,09%
+    # khi scanner chạy hết công suất. 4 nhân là rộng rãi so với nhu cầu đó, nhưng
+    # scanner đã nâng lên 8 luồng song song và vài trang bWAPP chạy việc nặng thật
+    # (ping.php gọi ping, trang login dùng bcrypt) nên để dư, tránh biến chính
+    # target thành nút thắt mới. Vẫn có trần để nó không giành tài nguyên scanner.
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 768M
 
 networks:
   webproof-net:

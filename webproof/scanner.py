@@ -18,6 +18,7 @@ from typing import Iterable
 
 import httpx
 
+from webproof.evidence_capture import capture as _capture
 from webproof.http_client import ScopeGuard
 from webproof.models import Finding, InjectionPoint, Session
 from webproof.payloads import load as load_payloads, safety_filter
@@ -363,11 +364,20 @@ class Detector:
         return findings
 
     def _finding(self, ip: InjectionPoint, check_id: str, vuln_type: str, subtype: str,
-                 payload: str, evidence: str, *, status: str = "suspected") -> Finding:
+                 payload: str, evidence: str, *, status: str = "suspected",
+                 response=None, baseline=None, marker: str = "") -> Finding:
+        """Dựng một Finding.
+
+        `response` phải là ĐÚNG response đã dẫn tới kết luận này. Không truyền
+        thì `exchange` để None — thà không có bằng chứng còn hơn gắn nhầm
+        response của check khác. (Năm detector không gọi `_request` ngay trước
+        khi dựng Finding, nên "lấy request gần nhất" cho kết quả sai.)
+        """
         return Finding(
             vuln_type=vuln_type, subtype=subtype, check_id=check_id,
             url=ip.url, method=ip.method.upper(), param=ip.param, payload=payload,
             status=status, severity="", evidence=evidence, source="script", detected_at=_now(),
+            exchange=_capture(response, baseline, marker=marker),
         )
 
     def _detect_with_llm(self, ip: InjectionPoint) -> list[Finding]:
@@ -398,7 +408,7 @@ class Detector:
                         ip, check_id, f"LLM-detected {check_id}",
                         "llm-suggested", payload,
                         f"LLM-suggested payload changed response (check_id={check_id})",
-                    )]
+                    response=response, baseline=baseline)]
         return []
 
     def _detect_heuristics(self, ip: InjectionPoint) -> list[Finding]:
@@ -415,57 +425,69 @@ class Detector:
             findings.append(self._finding(
                 ip, "heuristic", "Information Disclosure",
                 issue["type"], "", issue["detail"], status="observed",
-            ))
+            response=response))
         return findings
 
     def _detect_cmdi(self, ip: InjectionPoint) -> list[Finding]:
-        baseline = decode_response(_body(self._baseline(ip))).lower()
+        baseline_resp = self._baseline(ip)
+        baseline = decode_response(_body(baseline_resp)).lower()
         all_sigs = (*_CMD_SIGNATURES, *_CMD_SIGNATURES_PING, *_CMD_SIGNATURES_EXTRA)
         for probe in self.cmdi_probes:
-            text = decode_response(_body(self._request(ip, probe))).lower()
+            response = self._request(ip, probe)
+            text = decode_response(_body(response)).lower()
             for signature in all_sigs:
                 if signature in text and signature not in baseline:
                     return [self._finding(ip, "cmdi", "Command Injection", "os-command", probe,
-                                           f"command output signature='{signature}' found in response")]
+                                           f"command output signature='{signature}' found in response",
+                                           response=response, baseline=baseline_resp, marker=signature)]
             if probe.lower().startswith("echo wp_safe_"):
                 marker = probe.split()[-1].lower()
                 if marker in text and marker not in baseline:
                     return [self._finding(ip, "cmdi", "Command Injection", "os-command", probe,
-                                           f"echo marker '{marker}' reflected — command executed")]
+                                           f"echo marker '{marker}' reflected — command executed",
+                                           response=response, baseline=baseline_resp, marker=marker)]
         return []
 
     _SSTI_EXPECT = {"49", "7777777"}
 
     def _detect_ssti(self, ip: InjectionPoint) -> list[Finding]:
-        baseline = _body(self._baseline(ip))
+        baseline_resp = self._baseline(ip)
+        baseline = _body(baseline_resp)
         for probe in self.ssti_probes:
             if "7*7" not in probe and "7*'7'" not in probe:
                 continue
             expected = "7777777" if "7*'7'" in probe else "49"
             if expected in baseline:
                 continue
-            text = _body(self._request(ip, probe))
+            response = self._request(ip, probe)
+            text = _body(response)
             if expected in text:
                 return [self._finding(ip, "ssti", "Server-Side Template Injection", "expression", probe,
-                                       f"template expression '{probe}' evaluated to '{expected}'")]
+                                       f"template expression '{probe}' evaluated to '{expected}'",
+                                       response=response, baseline=baseline_resp, marker=expected)]
         return []
 
     def _detect_path_traversal(self, ip: InjectionPoint) -> list[Finding]:
-        baseline = decode_response(_body(self._baseline(ip))).lower()
+        baseline_resp = self._baseline(ip)
+        baseline = decode_response(_body(baseline_resp)).lower()
         for probe in self.path_traversal_probes:
-            text = decode_response(_body(self._request(ip, probe))).lower()
+            response = self._request(ip, probe)
+            text = decode_response(_body(response)).lower()
             for signature in _FILE_SIGNATURES:
                 if signature.lower() in text and signature.lower() not in baseline:
                     return [self._finding(ip, "path-traversal", "Directory Traversal", "file-read", probe,
-                                           f"file content signature='{signature}' in response after path traversal")]
+                                           f"file content signature='{signature}' in response after path traversal",
+                                           response=response, baseline=baseline_resp, marker=signature)]
         return []
 
     def _detect_lfi(self, ip: InjectionPoint) -> list[Finding]:
-        raw_baseline = _body(self._baseline(ip)).lower()
+        baseline_resp = self._baseline(ip)
+        raw_baseline = _body(baseline_resp).lower()
         decoded_baseline = decode_response(raw_baseline)
         base64_pattern = re.compile(r"[A-Za-z0-9+/]{50,}={0,2}")
         for probe in self.lfi_probes:
-            raw_text = _body(self._request(ip, probe)).lower()
+            response = self._request(ip, probe)
+            raw_text = _body(response).lower()
             decoded_text = decode_response(raw_text)
             signature = next((s for s in _FILE_SIGNATURES if s.lower() in decoded_text and s.lower() not in decoded_baseline), None)
             if signature:
@@ -474,7 +496,10 @@ class Detector:
                 detail = "base64 file content"
             else:
                 continue
-            return [self._finding(ip, "lfi", "Local File Inclusion", "file-read", probe, f"LFI indicator: {detail}")]
+            return [self._finding(ip, "lfi", "Local File Inclusion", "file-read", probe,
+                                   f"LFI indicator: {detail}",
+                                   response=response, baseline=baseline_resp,
+                                   marker=signature or "")]
         return []
 
     def _detect_xxe(self, ip: InjectionPoint) -> list[Finding]:
@@ -492,10 +517,10 @@ class Detector:
             signature = next((s for s in _FILE_SIGNATURES if s.lower() in text and s.lower() not in baseline), None)
             if signature:
                 return [self._finding(ip, "xxe", "XML External Entity", "file-read", probe,
-                                       f"XXE response contains '{signature}' indicating file read")]
+                                       f"XXE response contains '{signature}' indicating file read", response=response, baseline=baseline_response)]
             if response.status_code >= 400 and response.status_code != baseline_response.status_code:
                 return [self._finding(ip, "xxe", "XML External Entity", "xml-error", probe,
-                                       "XXE probe changed the XML parser response")]
+                                       "XXE probe changed the XML parser response", response=response, baseline=baseline_response)]
         return []
 
     def _detect_rfi(self, ip: InjectionPoint) -> list[Finding]:
@@ -506,10 +531,12 @@ class Detector:
             text = _body(response)
             if "example domain" in text.lower() or "illustrative examples" in text.lower():
                 return [self._finding(ip, "rfi", "Remote File Inclusion", "remote-content", probe,
-                                       f"remote content from '{probe}' included in response")]
+                                       f"remote content from '{probe}' included in response",
+                                  response=response, baseline=baseline, marker=probe)]
             if response.status_code == 200 and _response_changed(baseline, response):
                 return [self._finding(ip, "rfi", "Remote File Inclusion", "remote-content", probe,
-                                       f"remote content from '{probe}' changed response")]
+                                       f"remote content from '{probe}' changed response",
+                                  response=response, baseline=baseline, marker=probe)]
         return []
 
     def _detect_open_redirect(self, ip: InjectionPoint) -> list[Finding]:
@@ -518,10 +545,12 @@ class Detector:
             location = response.headers.get("location", "")
             if 300 <= response.status_code < 400 and "example.com" in location.lower():
                 return [self._finding(ip, "open-redirect", "Open Redirect", "external-redirect", probe,
-                                       f"redirect to external domain 'example.com' via {ip.method.upper()}")]
+                                       f"redirect to external domain 'example.com' via {ip.method.upper()}",
+                                  response=response)]
             if "<meta" in _body(response).lower() and "example.com" in _body(response).lower():
                 return [self._finding(ip, "open-redirect", "Open Redirect", "meta-refresh", probe,
-                                       "response contains meta refresh to external domain 'example.com'")]
+                                       "response contains meta refresh to external domain 'example.com'",
+                                  response=response)]
         return []
 
     _CSRF_TOKEN_NAMES = frozenset({
@@ -541,7 +570,8 @@ class Detector:
         inputs = re.findall(r"<input\b[^>]*\bname\s*=\s*['\"]([^'\"]+)", text, re.I)
         if not any(name.lower() in self._CSRF_TOKEN_NAMES for name in inputs):
             return [self._finding(ip, "csrf", "Cross-Site Request Forgery", "missing-token", "",
-                                   f"POST form at {ip.url} has no CSRF token field")]
+                                   f"POST form at {ip.url} has no CSRF token field",
+                                  response=response)]
         return []
 
     def _detect_session_fixation(self, ip: InjectionPoint) -> list[Finding]:
@@ -557,7 +587,8 @@ class Detector:
             set_cookie = response.headers.get("set-cookie", "")
             if f"{name}={value}".lower() in set_cookie.lower():
                 return [self._finding(ip, "session-fixation", "Session Fixation", "fixed-session", value,
-                                       f"server accepted attacker-supplied session ID '{name}={value}'")]
+                                       f"server accepted attacker-supplied session ID '{name}={value}'",
+                                  response=response)]
         return []
 
     def _detect_security_headers(self, ip: InjectionPoint) -> list[Finding]:
@@ -574,7 +605,8 @@ class Detector:
         for header in required:
             if header not in headers:
                 return [self._finding(ip, "security-headers", "Security Headers", "missing-header", header,
-                                       f"missing security header: {header}", status="observed")]
+                                       f"missing security header: {header}", status="observed",
+                                  response=response, marker=header)]
         return []
 
     def _detect_idor(self, ip: InjectionPoint) -> list[Finding]:
@@ -588,17 +620,22 @@ class Detector:
             response = self._request(ip, probe)
             if response.status_code == 200 and _body(response) != _body(baseline):
                 return [self._finding(ip, "idor", "Insecure Direct Object Reference", "object-reference", probe,
-                                       f"param '{ip.param}' changed from '{original}' to '{probe}' returned different valid response")]
+                                       f"param '{ip.param}' changed from '{original}' to '{probe}' returned different valid response",
+                                  response=response, baseline=baseline)]
         return []
 
     def _detect_ssrf(self, ip: InjectionPoint) -> list[Finding]:
-        baseline = _body(self._baseline(ip))
+        baseline_resp = self._baseline(ip)
+        baseline = _body(baseline_resp)
         signatures = ("ami-id", "instance-id", "iam/security-credentials", "computemetadata", "redis_version", "mongodb", "ssh-2.0", "root:")
         for probe in self.ssrf_probes:
-            text = _body(self._request(ip, probe)).lower()
+            response = self._request(ip, probe)
+            text = _body(response).lower()
             hit = next((s for s in signatures if s in text and s not in baseline.lower()), None)
             if hit:
-                return [self._finding(ip, "ssrf", "Server-Side Request Forgery", "internal-response", probe, f"SSRF signature '{hit}' returned")]
+                return [self._finding(ip, "ssrf", "Server-Side Request Forgery", "internal-response", probe,
+                                       f"SSRF signature '{hit}' returned",
+                                       response=response, baseline=baseline_resp, marker=hit)]
         return []
 
     def _detect_cors(self, ip: InjectionPoint) -> list[Finding]:
@@ -613,7 +650,8 @@ class Detector:
                 continue
             acao = response.headers.get("access-control-allow-origin", "")
             if acao == origin or acao == "*":
-                return [self._finding(ip, "cors", "CORS Misconfiguration", "reflected-origin", origin, f"ACAO={acao}")]
+                return [self._finding(ip, "cors", "CORS Misconfiguration", "reflected-origin", origin, f"ACAO={acao}",
+                                  response=response, marker=acao)]
         return []
 
     _CRLF_SIGNATURES = ("x-injected", "crlftest", "injected-header")
@@ -623,13 +661,15 @@ class Detector:
             response = self._request(ip, probe)
             hdrs = str(response.headers).lower()
             if any(sig in hdrs for sig in self._CRLF_SIGNATURES):
-                return [self._finding(ip, "crlf", "CRLF Injection", "header-injection", probe, "CRLF injected header reflected")]
+                return [self._finding(ip, "crlf", "CRLF Injection", "header-injection", probe, "CRLF injected header reflected",
+                                  response=response)]
         marker = f"X-CRLF-{secrets.token_hex(4)}"
         for prefix in ("%0d%0a", "%0a", "%E5%98%8A%E5%98%8D", "%250d%250a"):
             probe = f"{prefix}{marker}:true"
             response = self._request(ip, probe)
             if marker.lower() in str(response.headers).lower():
-                return [self._finding(ip, "crlf", "CRLF Injection", "header-injection", probe, f"Injected header {marker} reflected")]
+                return [self._finding(ip, "crlf", "CRLF Injection", "header-injection", probe, f"Injected header {marker} reflected",
+                                  response=response)]
         return []
 
     _HOST_HEADER_NAMES = ("X-Forwarded-Host", "X-Host", "X-Forwarded-Server", "Host")
@@ -645,9 +685,11 @@ class Detector:
             body = _body(response)
             location = response.headers.get("location", "")
             if marker in body and marker not in baseline:
-                return [self._finding(ip, "host-header", "Host Header Injection", "host-override", marker, f"{name} reflected in body")]
+                return [self._finding(ip, "host-header", "Host Header Injection", "host-override", marker, f"{name} reflected in body",
+                                  response=response, marker=marker)]
             if marker in location:
-                return [self._finding(ip, "host-header", "Host Header Injection", "host-override", marker, f"{name} reflected in Location header")]
+                return [self._finding(ip, "host-header", "Host Header Injection", "host-override", marker, f"{name} reflected in Location header",
+                                  response=response, marker=marker)]
         for host_val in self.host_header_probes:
             for name in ("X-Forwarded-Host", "Host"):
                 headers = {name: host_val}
@@ -657,9 +699,11 @@ class Detector:
                 body = _body(response)
                 location = response.headers.get("location", "")
                 if host_val in body and host_val not in baseline:
-                    return [self._finding(ip, "host-header", "Host Header Injection", "host-override", host_val, f"{name}={host_val} reflected in body")]
+                    return [self._finding(ip, "host-header", "Host Header Injection", "host-override", host_val, f"{name}={host_val} reflected in body",
+                                  response=response, marker=marker)]
                 if host_val in location and host_val not in baseline:
-                    return [self._finding(ip, "host-header", "Host Header Injection", "host-override", host_val, f"{name}={host_val} reflected in Location")]
+                    return [self._finding(ip, "host-header", "Host Header Injection", "host-override", host_val, f"{name}={host_val} reflected in Location",
+                                  response=response, marker=marker)]
         return []
 
     def _detect_jwt(self, ip: InjectionPoint) -> list[Finding]:
@@ -672,11 +716,11 @@ class Detector:
         forged = "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0." + parts[1] + "."
         candidate = self._request(ip, forged)
         if candidate.status_code < 400:
-            return [self._finding(ip, "jwt", "JWT Vulnerability", "none-algorithm", forged, "JWT alg=none accepted")]
+            return [self._finding(ip, "jwt", "JWT Vulnerability", "none-algorithm", forged, "JWT alg=none accepted", response=candidate, baseline=response)]
         for probe in self.jwt_probes:
             candidate = self._request(ip, probe)
             if candidate.status_code < 400 and _response_changed(response, candidate):
-                return [self._finding(ip, "jwt", "JWT Vulnerability", "malformed-token", probe, "malformed JWT accepted")]
+                return [self._finding(ip, "jwt", "JWT Vulnerability", "malformed-token", probe, "malformed JWT accepted", response=candidate, baseline=response)]
         return []
 
     def _detect_nosqli(self, ip: InjectionPoint) -> list[Finding]:
@@ -684,17 +728,22 @@ class Detector:
         for probe in self.nosqli_probes:
             response = self._request(ip, probe)
             if response.status_code < 400 and _response_changed(baseline, response):
-                return [self._finding(ip, "nosqli", "NoSQL Injection", "operator-injection", probe, "NoSQL operator changed response")]
+                return [self._finding(ip, "nosqli", "NoSQL Injection", "operator-injection", probe, "NoSQL operator changed response",
+                                  response=response, baseline=baseline)]
         return []
 
     def _detect_deserialization(self, ip: InjectionPoint) -> list[Finding]:
-        baseline = _body(self._baseline(ip))
+        baseline_resp = self._baseline(ip)
+        baseline = _body(baseline_resp)
         signatures = ("objectinputstream", "unserialize()", "pickle.loads", "classnotfoundexception", "unpicklingerror")
         for probe in self.deserialization_probes:
-            text = _body(self._request(ip, probe)).lower()
+            response = self._request(ip, probe)
+            text = _body(response).lower()
             hit = next((s for s in signatures if s in text and s not in baseline.lower()), None)
             if hit:
-                return [self._finding(ip, "deserialization", "Insecure Deserialization", "error-disclosure", probe, f"deserialization signature '{hit}'")]
+                return [self._finding(ip, "deserialization", "Insecure Deserialization", "error-disclosure", probe,
+                                       f"deserialization signature '{hit}'",
+                                       response=response, baseline=baseline_resp, marker=hit)]
         return []
 
     def _detect_http_smuggling(self, ip: InjectionPoint) -> list[Finding]:
@@ -703,7 +752,8 @@ class Detector:
             response = self.guard.request("POST", ip.url, content=b"0\r\n\r\n",
                                            headers={"Content-Length": "0", "Transfer-Encoding": "chunked"}, cookies=cookies)
             if response.status_code >= 500:
-                return [self._finding(ip, "http-smuggling", "HTTP Request Smuggling", "parser-differential", "CL.TE probe", "ambiguous framing caused server error")]
+                return [self._finding(ip, "http-smuggling", "HTTP Request Smuggling", "parser-differential", "CL.TE probe", "ambiguous framing caused server error",
+                                  response=response)]
         except Exception:
             pass
         te_variants = [p for p in self.smuggling_probes if p.lower().startswith("transfer-encoding")]
@@ -713,7 +763,8 @@ class Detector:
                 response = self.guard.request("POST", ip.url, content=b"0\r\n\r\n",
                                                headers={"Content-Length": "0", "Transfer-Encoding": te_header}, cookies=cookies)
                 if response.status_code >= 500:
-                    return [self._finding(ip, "http-smuggling", "HTTP Request Smuggling", "te-obfuscation", te_val, f"TE.TE obfuscation '{te_header}' caused server error")]
+                    return [self._finding(ip, "http-smuggling", "HTTP Request Smuggling", "te-obfuscation", te_val, f"TE.TE obfuscation '{te_header}' caused server error",
+                                  response=response)]
             except Exception:
                 continue
         return []
@@ -722,7 +773,8 @@ class Detector:
         headers = {"Upgrade": "websocket", "Connection": "Upgrade", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": base64.b64encode(secrets.token_bytes(16)).decode()}
         response = self.guard.request("GET", ip.url, headers=headers, cookies=self.session.cookies if self.session else None)
         if response.status_code == 101:
-            return [self._finding(ip, "websocket", "WebSocket Vulnerability", "ws-endpoint", "Upgrade: websocket", "WebSocket endpoint detected", status="observed")]
+            return [self._finding(ip, "websocket", "WebSocket Vulnerability", "ws-endpoint", "Upgrade: websocket", "WebSocket endpoint detected", status="observed",
+                                  response=response)]
         return []
 
     def _baseline(self, ip: InjectionPoint) -> httpx.Response:
@@ -777,6 +829,10 @@ class Detector:
                     evidence="; ".join(reasons),
                     source="script",
                     detected_at=_now(),
+                    # Dấu hiệu lỗi CSDL là chỗ cần tô trong response; không có
+                    # dấu hiệu (chỉ khác baseline) thì để trống, trang chi tiết
+                    # vẫn hiện bảng so sánh.
+                    exchange=_capture(response, baseline, marker=signature or ""),
                 )
             )
             # Một ứng viên cho mỗi điểm là đủ. Verifier sẽ thử oracle theo thứ tự.
@@ -869,6 +925,9 @@ class Detector:
                         evidence=evidence,
                         source="script",
                         detected_at=_now(),
+                        # Oracle boolean so lớp TRUE với lớp FALSE, nên bằng
+                        # chứng là cặp đó, không phải baseline vô hại.
+                        exchange=_capture(rf1, rt1),
                     )
                 ]
         return []
@@ -897,6 +956,7 @@ class Detector:
                 ),
                 source="script",
                 detected_at=_now(),
+                exchange=_capture(response, marker=marker),
             )
         ]
 

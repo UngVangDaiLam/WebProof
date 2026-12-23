@@ -1,7 +1,183 @@
 {% extends "base.html" %}
 {% block title %}{{ t('about.title') }}{% endblock %}
 {% block content %}
-<header class="hero"><div><h1>{{ t('about.heading') }}</h1><p class="lead">{{ t('about.lead') }}</p></div></header>
-<section class="pipeline panel"><div class="pipeline-step"><span class="step-id">01</span><strong>{{ t('about.s1') }}</strong><small>{{ t('about.s1d') }}</small></div><div class="pipeline-step"><span class="step-id">02</span><strong>{{ t('about.s2') }}</strong><small>{{ t('about.s2d') }}</small></div><div class="pipeline-step"><span class="step-id">03</span><strong>{{ t('about.s3') }}</strong><small>{{ t('about.s3d') }}</small></div><div class="pipeline-step featured"><span class="step-id">04</span><strong>{{ t('about.s4') }}</strong><small>{{ t('about.s4d') }}</small></div><div class="pipeline-step"><span class="step-id">05</span><strong>{{ t('about.s5') }}</strong><small>{{ t('about.s5d') }}</small></div></section>
-<div class="about-grid"><section class="panel about-copy"><h2>{{ t('about.responsible') }}</h2><p>{{ t('about.responsible_body') }}</p><h2>{{ t('about.capabilities') }}</h2><div class="capability-list"><span>{{ t('about.c1') }}</span><span>{{ t('about.c2') }}</span><span>{{ t('about.c3') }}</span><span>{{ t('about.c4') }}</span></div></section><section class="panel about-copy"><h2>{{ t('about.coverage') }}</h2><p>{{ t('about.coverage_body') }}</p><p class="muted">{{ t('about.warning') }}</p></section></div>
+
+<header class="hero">
+  <div>
+    <h1>{{ t('about.heading') }}</h1>
+    <p class="lead">{{ t('about.lead') }}</p>
+  </div>
+</header>
+
+{# --- 1. Sơ đồ khối tổng thể ------------------------------------------- #}
+{# Khối nối nhau bằng một đường dọc CÓ NHÃN: nhãn nói dữ liệu gì chảy qua,
+   không có nhãn thì mũi tên chỉ là trang trí. #}
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{{ t('arch.overview') }}</h2>
+    <span class="panel-caption">{{ t('arch.overview_cap') }}</span>
+  </div>
+  <div class="arch-stack">
+    {% for layer in layers %}
+    <div class="arch-layer{% if layer.accent %} arch-layer-accent{% endif %}">
+      <span class="arch-tag">{{ ap(layer.tag) }}</span>
+      <div class="arch-nodes">
+        {% for node in layer.nodes %}
+        <div class="arch-node">
+          <strong>{{ node.name }}</strong>
+          <span class="arch-meta mono">{{ ap(node.meta) }}</span>
+          <span class="arch-desc">{{ ap(node.desc) }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% if layer.link %}
+    <div class="arch-link{% if layer.link_strong %} arch-link-strong{% endif %}">
+      <span>{{ ap(layer.link) }}</span>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+</section>
+
+{# --- 2. Luồng một lần quét -------------------------------------------- #}
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{{ t('arch.pipeline') }}</h2>
+    <span class="panel-caption">{{ t('arch.pipeline_cap') }}</span>
+  </div>
+  <ol class="flow-list">
+    {% for step in pipeline %}
+    <li class="flow-step">
+      <span class="flow-num">{{ '%02d'|format(loop.index) }}</span>
+      <div class="flow-body">
+        <h3>{{ ap(step.name) }}</h3>
+        <div class="flow-io">
+          <span class="io-pill"><span class="io-key">{{ t('arch.in') }}</span> {{ ap(step.io_in) }}</span>
+          <span class="io-pill"><span class="io-key">{{ t('arch.out') }}</span> {{ ap(step.io_out) }}</span>
+        </div>
+        <p class="flow-note">{{ ap(step.note) }}</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+
+{# --- 3. Chi tiết từng khối -------------------------------------------- #}
+<section class="panel">
+  <div class="panel-heading"><h2>{{ t('arch.blocks') }}</h2></div>
+  <div class="block-list">
+    {% for block in blocks %}
+    <article class="arch-block{% if block.accent %} arch-block-accent{% endif %}">
+      <header class="block-head">
+        <h3>{{ ap(block.name) }}</h3>
+        <code class="block-file">{{ block.file }}</code>
+      </header>
+      <p class="block-role">{{ ap(block.role) }}</p>
+      <ul class="block-facts">
+        {% for fact in block.facts %}
+        <li class="md-body">{{ ap(fact)|markdown }}</li>
+        {% endfor %}
+      </ul>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+{# --- 4. Danh sách 22 check -------------------------------------------- #}
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{{ t('arch.checks') }}</h2>
+    <span class="panel-caption">{{ t('arch.checks_cap') }}</span>
+  </div>
+  <div class="check-grid">
+    {% for check_id, name in checks %}
+    <div class="check-cell">
+      <code>{{ check_id }}</code>
+      <span>{{ ap(name) }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{# --- 5. Bảng chế độ quét ---------------------------------------------- #}
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{{ t('arch.modes') }}</h2>
+    <span class="panel-caption">{{ t('arch.modes_cap') }}</span>
+  </div>
+  <div class="table-shell">
+    <table class="plain-table mode-table">
+      <thead>
+        <tr>
+          <th>{{ t('arch.mode') }}</th>
+          {% for key, label in mode_flags %}<th>{{ ap(label) }}</th>{% endfor %}
+          <th>{{ t('arch.probes') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in modes %}
+        <tr>
+          <td><strong class="mono">{{ row.name }}</strong></td>
+          {% for key, label in mode_flags %}
+          <td class="flag-cell">{% if row.flags[key] %}<span class="flag-on">✓</span>{% else %}<span class="flag-off">—</span>{% endif %}</td>
+          {% endfor %}
+          <td><strong>{{ row.probes }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="mode-notes">
+    {% for row in modes %}
+    <p><strong class="mono">{{ row.name }}</strong> — {{ ap(row.note) }}</p>
+    <div class="chip-row">
+      {% for key, label in mode_depths %}<span class="chip">{{ ap(label) }}: {{ row.depths[key] }}</span>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{# --- 6. Trạng thái phát hiện ------------------------------------------ #}
+<section class="panel">
+  <div class="panel-heading"><h2>{{ t('arch.statuses') }}</h2></div>
+  <div class="status-list">
+    {% for item in statuses %}
+    <div class="status-row">
+      <span class="badge status-{{ item.key }}">{{ ap(item.label) }}</span>
+      <p>{{ ap(item.desc) }}</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+{# --- 7. Ranh giới an toàn --------------------------------------------- #}
+<section class="panel">
+  <div class="panel-heading"><h2>{{ t('arch.safety') }}</h2></div>
+  <div class="safety-grid">
+    {% for item in safety %}
+    <div class="safety-cell">
+      <h4>{{ ap(item.title) }}</h4>
+      <div class="md-body">{{ ap(item.body)|markdown }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="note-line">{{ t('about.warning') }}</p>
+</section>
+
+{# --- 8. Hạ tầng ------------------------------------------------------- #}
+<section class="panel">
+  <div class="panel-heading"><h2>{{ t('arch.stack') }}</h2></div>
+  <table class="plain-table">
+    <tbody>
+      {% for item in stack %}
+      <tr>
+        <td><strong class="mono">{{ item.name }}</strong></td>
+        <td class="mono">:{{ item.port }}</td>
+        <td>{{ ap(item.desc) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
 {% endblock %}

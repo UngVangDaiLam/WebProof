@@ -18,6 +18,8 @@ from flask import Flask, render_template, abort, request, jsonify, redirect, url
 from markupsafe import Markup
 
 from dashboard import i18n
+from dashboard import architecture as arch
+from webproof import db
 from webproof import evidence as evidence_i18n
 
 logging.basicConfig(
@@ -33,10 +35,21 @@ OUTPUT_DIR = Path("output")
 REPORT_PATH = OUTPUT_DIR / "results.json"
 CHECKPOINT_PATH = OUTPUT_DIR / "checkpoint.json"
 CONFIG_PATH = Path("config.yaml")
+# SQLite: nơi tra cứu và so sánh giữa các lần quét. Chỉ giữ phần có cấu trúc —
+# request/response và ảnh chụp vẫn nằm ở file JSON và output/evidence/.
+DB_PATH = OUTPUT_DIR / "webproof.db"
 
 # Archived scans are written as results_YYYYMMDD_HHMMSS.json next to results.json.
-# The pattern is strict so a ?scan= value can never walk out of output/.
+# Mẫu tên file mà một lần quét từ dashboard sinh ra. Dùng để GLOB thư mục, nên
+# phải hẹp: nới ra là checkpoint.json và các file lạc chỗ lọt vào trang lịch sử.
 _ARCHIVE_RE = re.compile(r"^results_\d{8}_\d{6}\.json$")
+
+# Mẫu tên file được phép mở qua ?scan=. Rộng hơn _ARCHIVE_RE vì DB có cả những
+# lần quét chạy từ CLI với tên tự đặt (bwapp.json, m2.json) — chúng vẫn phải mở
+# được. Vẫn an toàn: lớp ký tự này không chứa dấu phân cách đường dẫn nào, nên
+# không thể viết ".." hay "/" để đi ra khỏi output/, và _resolve_archive còn
+# kiểm tra lại đường dẫn sau khi resolve.
+_SAFE_JSON_RE = re.compile(r"^[A-Za-z0-9._-]+\.json$")
 
 
 def _resolve_archive(name: str | None) -> Path | None:
@@ -44,7 +57,7 @@ def _resolve_archive(name: str | None) -> Path | None:
 
     Rejects anything that is not an exact archive filename, then confirms the
     resolved path really sits inside output/ before it is read."""
-    if not name or not _ARCHIVE_RE.match(name):
+    if not name or not _SAFE_JSON_RE.match(name):
         return None
     path = OUTPUT_DIR / name
     try:
@@ -108,6 +121,9 @@ _scan_state: dict = {
     "error": None,
     "started_at": None,
     "config": None,
+    # Engine của lần quét đang chạy, để /api/scan/stop bảo được nó dừng.
+    # None khi không có lần quét nào.
+    "engine": None,
 }
 
 
@@ -126,7 +142,31 @@ def load_report(path: str | Path | None = None) -> dict:
                 "by_status": {}, "by_severity": {}, "by_type": {},
             },
         }
-    return json.loads(p.read_text(encoding="utf-8"))
+    return _read_report_cached(p)
+
+
+# Báo cáo mang theo request/response của từng phát hiện nên có thể lên vài chục
+# MB; parse lại ở mỗi lượt xem trang là lãng phí. Khoá cache theo (mtime, size)
+# để lần quét mới ghi đè file là cache tự hết hiệu lực.
+_REPORT_CACHE: dict[str, tuple[tuple[int, int], dict]] = {}
+_REPORT_CACHE_LOCK = threading.Lock()
+
+
+def _read_report_cached(p: Path) -> dict:
+    stat = p.stat()
+    key = str(p.resolve())
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    with _REPORT_CACHE_LOCK:
+        hit = _REPORT_CACHE.get(key)
+        if hit and hit[0] == stamp:
+            return hit[1]
+    data = json.loads(p.read_text(encoding="utf-8"))
+    with _REPORT_CACHE_LOCK:
+        # Giữ tối đa 4 báo cáo: bản mới nhất cộng vài bản lưu trữ đang so sánh.
+        if len(_REPORT_CACHE) >= 4:
+            _REPORT_CACHE.clear()
+        _REPORT_CACHE[key] = (stamp, data)
+    return data
 
 
 def load_checkpoint() -> dict | None:
@@ -255,6 +295,46 @@ def render_markdown(text) -> Markup:
     return Markup("".join(parts))
 
 
+def evidence_snippet(exchange, radius: int = 200) -> Markup:
+    """Đoạn response quanh chỗ khớp dấu hiệu, dấu hiệu được tô.
+
+    Bắt người đọc dò một trang HTML 14 KB để tìm chuỗi đánh dấu là vô nghĩa.
+    Escape TRƯỚC rồi mới chèn thẻ <mark>, nếu không nội dung của mục tiêu —
+    vốn là dữ liệu không tin cậy — chạy được script ngay trong báo cáo.
+    """
+    if not exchange:
+        return Markup("")
+    body = ((exchange.get("response") or {}).get("body") or "")
+    marker = exchange.get("marker") or ""
+    if not body:
+        return Markup("")
+    if not marker:
+        return Markup(_html.escape(body[: radius * 2], quote=False))
+    at = body.lower().find(str(marker).lower())
+    if at < 0:
+        return Markup(_html.escape(body[: radius * 2], quote=False))
+    start, end = max(0, at - radius), min(len(body), at + len(marker) + radius)
+    before = _html.escape(body[start:at], quote=False)
+    hit = _html.escape(body[at:at + len(marker)], quote=False)
+    after = _html.escape(body[at + len(marker):end], quote=False)
+    lead = "…" if start > 0 else ""
+    tail = "…" if end < len(body) else ""
+    return Markup(f"{lead}{before}<mark>{hit}</mark>{after}{tail}")
+
+
+def size_text(num) -> str:
+    """Kích thước dạng người đọc được; 14238 byte không nói lên điều gì."""
+    try:
+        value = float(num or 0)
+    except (TypeError, ValueError):
+        return "—"
+    if value < 1024:
+        return f"{int(value)} B"
+    if value < 1024 * 1024:
+        return f"{value / 1024:.1f} KB"
+    return f"{value / (1024 * 1024):.1f} MB"
+
+
 app.jinja_env.filters["markdown"] = render_markdown
 
 
@@ -274,6 +354,15 @@ def inject_i18n():
         "td": lambda value: format_time(value, lang),
         "td_full": format_time_full,
         "dur": format_duration,
+        # Vector CVSS tách thành cặp đã dịch; "AV:N" một mình thì phải tra bảng.
+        "cvssp": lambda vector: i18n.cvss_parts(vector, lang),
+        # Link tra cứu CWE/WSTG; không nhận ra thì trả rỗng và template in chữ.
+        "refurl": i18n.ref_url,
+        # Trích đoạn response quanh dấu hiệu, đã escape và đã tô.
+        "snip": evidence_snippet,
+        "sz": size_text,
+        # Nội dung trang Kiến trúc: mỗi trường là dict {"vi": …, "en": …}.
+        "ap": lambda value: arch.pick(value, lang),
     }
 
 
@@ -370,7 +459,15 @@ def history_page():
 
 @app.route("/about")
 def about():
-    return render_template("about.html")
+    # Bảng chế độ sinh từ _MODE_FLAGS của engine ngay lúc dựng trang, nên
+    # không thể lệch với hành vi quét thật.
+    return render_template(
+        "about.html",
+        layers=arch.LAYERS, pipeline=arch.PIPELINE, blocks=arch.BLOCKS,
+        checks=arch.CHECKS, modes=arch.mode_rows(),
+        mode_flags=arch.MODE_FLAG_LABELS, mode_depths=arch.MODE_DEPTH_LABELS,
+        statuses=arch.STATUSES, safety=arch.SAFETY, stack=arch.STACK,
+    )
 
 
 @app.route("/output/<path:filename>")
@@ -394,7 +491,16 @@ def scan_page():
 
 @app.route("/api/scan/start", methods=["POST"])
 def api_scan_start():
-    if _scan_state["running"]:
+    # Kiểm tra LUỒNG còn sống, không chỉ cờ running: trước đây /api/scan/stop
+    # hạ cờ xuống ngay trong khi luồng vẫn chạy, nên bấm "Quét mới" lúc đó sẽ
+    # tạo lần quét thứ hai chạy song song trên cùng target.
+    thread = _scan_state.get("thread")
+    if _scan_state["running"] or (thread is not None and thread.is_alive()):
+        engine = _scan_state.get("engine")
+        if engine is not None and getattr(engine, "stop_requested", False):
+            return jsonify({
+                "error": "Lần quét trước đang dừng dở, chờ nó kết thúc rồi bấm lại"
+            }), 409
         return jsonify({"error": "Scan đang chạy, chờ hoàn thành hoặc dừng trước"}), 409
 
     data = request.get_json(silent=True) or {}
@@ -503,7 +609,45 @@ def compare_page():
 
 
 def _list_scan_history() -> list[dict]:
-    """Archived scans, newest first.
+    """Các lần quét đã lưu, mới nhất trước — đọc từ SQLite.
+
+    Trước đây hàm này mở và parse TẤT CẢ file JSON trong output/ mỗi lần có
+    người bấm vào trang lịch sử. Với 21 lần quét đã là vài MB; từ khi mỗi phát
+    hiện mang theo cặp request/response thì một file có thể hàng trăm MB và
+    trang lịch sử sẽ đứng hình. DB chỉ giữ phần tóm tắt nên truy vấn tức thì.
+
+    Khi DB trống hoặc lỗi thì quay về đọc file, để trang lịch sử không bao giờ
+    trắng trơn chỉ vì thiếu mỗi file .db.
+    """
+    try:
+        with db.open_db(DB_PATH) as conn:
+            rows = db.list_scans(conn, limit=500)
+    except Exception as e:
+        logger.warning("Đọc DB lỗi, quay về đọc file JSON: %s", e)
+        rows = []
+    if not rows:
+        return _scan_history_from_files()
+    history = []
+    for r in rows:
+        name = Path(r["report_path"]).name if r["report_path"] else ""
+        history.append({
+            # Rỗng = results.json, tức lần quét đang hiển thị ở trang chủ.
+            # Tên khác phải qua _SAFE_JSON_RE vì nó đi thẳng vào ?scan= trên URL.
+            "file": "" if name == REPORT_PATH.name or not _SAFE_JSON_RE.match(name) else name,
+            "target": r["target"] or "?",
+            "started_at": r["started_at"] or "?",
+            "scan_mode": r["scan_mode"] or "?",
+            "total_findings": r["total_findings"],
+            "verified": r["verified_findings"],
+            "duration_sec": r["duration_sec"],
+            "requests_sent": r["requests_sent"],
+            "urls_crawled": r["urls_crawled"],
+        })
+    return history
+
+
+def _scan_history_from_files() -> list[dict]:
+    """Đường lui khi chưa có DB: đọc thẳng các file lưu trữ.
 
     Only the timestamped archives are listed: every scan also writes
     results.json, so globbing results*.json listed the newest scan twice."""
@@ -691,7 +835,7 @@ def _run_scan(scan_config: dict) -> None:
     try:
         from webproof.config_loader import load_config
         from webproof.engine import Engine
-        from webproof.models import ScanConfig
+        from webproof.models import ScanConfig, DEFAULT_LLM_MODEL
         from webproof.reporter import write_report, write_html_report, result_to_dict
         from webproof.llm_interface import create_adapter
 
@@ -765,7 +909,7 @@ def _run_scan(scan_config: dict) -> None:
             zap=zap_cfg,
             auth=auth_cfg,
             llm_url=os.environ.get("WEBPROOF_LLM_URL") or disk.get("llm_url") or "http://localhost:11434",
-            llm_model=os.environ.get("WEBPROOF_LLM_MODEL") or disk.get("llm_model") or "gemma2:9b",
+            llm_model=os.environ.get("WEBPROOF_LLM_MODEL") or disk.get("llm_model") or DEFAULT_LLM_MODEL,
             llm_timeout=float(os.environ.get("WEBPROOF_LLM_TIMEOUT") or disk.get("llm_timeout") or 60.0),
             llm_lang=scan_config.get("llm_lang", i18n.DEFAULT_LANG),
         )
@@ -795,7 +939,14 @@ def _run_scan(scan_config: dict) -> None:
             consent_fn=lambda _: True,
             checkpoint_path=CHECKPOINT_PATH,
             progress_fn=on_progress,
+            # Ảnh nằm dưới output/ nên route /output/<path> phục vụ được luôn,
+            # không cần thêm route riêng.
+            screenshot_dir=Path("output") / "evidence",
         )
+        # Ghi lại TRƯỚC khi chạy: /api/scan/stop cần tham chiếu này để bảo
+        # engine dừng. Đặt sau engine.run() thì suốt cả lần quét sẽ không dừng
+        # được — mà run() chính là phần chạy hàng giờ.
+        _scan_state["engine"] = engine
 
         result = engine.run()
 
@@ -820,7 +971,22 @@ def _run_scan(scan_config: dict) -> None:
         write_report(result, REPORT_PATH, report=report)
         write_html_report(result, REPORT_PATH.with_suffix(".html"), report=report)
         ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        write_report(result, REPORT_PATH.parent / f"results_{ts}.json", report=report)
+        archive_path = REPORT_PATH.parent / f"results_{ts}.json"
+        write_report(result, archive_path, report=report)
+
+        # Lưu vào SQLite. report_path trỏ vào BẢN LƯU TRỮ chứ không phải
+        # results.json: results.json sẽ bị lần quét sau ghi đè, còn bản lưu trữ
+        # thì không — mà đó mới là nơi giữ request/response và ảnh chụp mà DB
+        # cố ý không chứa.
+        try:
+            with db.open_db(DB_PATH) as conn:
+                scan_id = db.save_report(conn, report, report_path=str(archive_path))
+            logger.info("Đã lưu vào DB: scan_id=%d", scan_id)
+        except Exception as e:
+            # Báo cáo JSON đã ghi xong và đầy đủ. Hỏng DB thì mất chỗ tra cứu,
+            # KHÔNG được làm hỏng cả lần quét vừa chạy hàng giờ.
+            logger.warning("Lưu DB lỗi (bỏ qua, báo cáo JSON vẫn đủ): %s", e)
+
         logger.info("Scan completed: %d findings", len(result.findings))
 
         event_bus.publish("scan_completed", {
@@ -835,6 +1001,7 @@ def _run_scan(scan_config: dict) -> None:
     finally:
         _scan_state["running"] = False
         _scan_state["thread"] = None
+        _scan_state["engine"] = None
 
 
 @app.route("/api/scan/status")
@@ -850,11 +1017,34 @@ def api_scan_status():
 
 @app.route("/api/scan/stop", methods=["POST"])
 def api_scan_stop():
-    if not _scan_state["running"]:
+    """Yêu cầu dừng lần quét đang chạy.
+
+    KHÔNG hạ cờ running ở đây. Trước đây hàm này chỉ đặt running=False rồi
+    báo SSE, trong khi luồng quét không hề biết và vẫn chạy tiếp hàng chục
+    phút — giao diện nói "đã dừng" còn máy thì vẫn đang bắn request. Giờ nó
+    báo cho engine, và cờ running chỉ hạ khi luồng thật sự kết thúc (ở khối
+    finally của _run_scan).
+    """
+    thread = _scan_state.get("thread")
+    if not _scan_state["running"] and not (thread is not None and thread.is_alive()):
         return jsonify({"status": "not_running"})
-    _scan_state["running"] = False
+
+    engine = _scan_state.get("engine")
+    if engine is None:
+        # Luồng đã khởi động nhưng chưa dựng xong engine (còn ở bước trinh
+        # sát hoặc đăng nhập). Nói thật thay vì báo đã dừng.
+        return jsonify({
+            "status": "not_ready",
+            "detail": "Lần quét chưa tới giai đoạn dừng được, thử lại sau vài giây",
+        }), 409
+
+    engine.request_stop()
     event_bus.publish("scan_stopped", {"reason": "user_requested"})
-    return jsonify({"status": "stop_requested"})
+    return jsonify({
+        "status": "stop_requested",
+        "detail": "Đang dừng: các điểm chèn đang dở sẽ làm nốt rồi kết thúc, "
+                  "báo cáo vẫn được dựng từ những gì đã tìm được.",
+    })
 
 
 # --- SSE Endpoint ---

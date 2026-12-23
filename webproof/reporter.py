@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from webproof import evidence as _evidence
+from webproof import evidence_capture as _capture
 from webproof.models import Finding, ScanResult
 
 
@@ -205,7 +206,21 @@ def _remediation(finding: Finding) -> str:
 
 
 def _poc(finding: Finding) -> dict[str, Any]:
-    return {"method": finding.method, "url": finding.url, "headers": {}, "body": None}
+    """Request tái lập được.
+
+    Trước đây hàm này trả headers={} và body=None cho mọi phát hiện, nên ô
+    "Request minh chứng" chỉ có đúng một dòng "POST <url>" — không tái lập được
+    gì. Giờ dựng từ request đã thật sự gửi, kèm lệnh curl tương ứng.
+    """
+    exchange = finding.exchange or {}
+    request = exchange.get("request") or {}
+    return {
+        "method": request.get("method") or finding.method,
+        "url": request.get("url") or finding.url,
+        "headers": request.get("headers") or {},
+        "body": request.get("body") or None,
+        "curl": _capture.curl(exchange) if exchange else "",
+    }
 
 
 def finding_to_dict(finding: Finding, llm=None, progress_fn=None) -> dict[str, Any]:
@@ -221,6 +236,10 @@ def finding_to_dict(finding: Finding, llm=None, progress_fn=None) -> dict[str, A
         "status": finding.status,
         "evidence": finding.evidence,
         "verification": finding.verification,
+        # Cặp request/response tại thời điểm phát hiện. None = không ghi lại
+        # được (báo cáo cũ, hoặc check không đi qua một response cụ thể).
+        "exchange": finding.exchange,
+        "screenshot": finding.screenshot,
         "source": finding.source,
         "detected_at": finding.detected_at,
     }

@@ -3,7 +3,242 @@
 {% block content %}
 {% set qs = '?scan=' ~ archived if archived else '' %}
 <div class="detail-top"><a class="back-link" href="/{{ qs }}">{{ t('finding.back') }}</a><nav class="finding-nav"><a href="/finding/{{ idx - 1 }}{{ qs }}" class="btn btn-ghost{% if idx == 0 %} disabled{% endif %}" {% if idx == 0 %}aria-disabled="true"{% endif %}>{{ t('finding.previous') }}</a><span class="finding-counter">{{ idx + 1 }} / {{ total }}</span><a href="/finding/{{ idx + 1 }}{{ qs }}" class="btn btn-ghost{% if idx >= total - 1 %} disabled{% endif %}" {% if idx >= total - 1 %}aria-disabled="true"{% endif %}>{{ t('finding.next') }}</a></nav></div>
-<header class="finding-header"><div><p class="finding-ref">{{ t('finding.ref', n='%03d'|format(idx + 1)) }}</p><h1>{{ finding.vuln_type }} <span class="muted">/ {{ finding.subtype }}</span></h1><div><span class="badge status-{{ finding.status }}">{{ t('common.' ~ finding.status) }}</span>{% if finding.cvss %}<span class="badge sev-{{ finding.cvss.severity }}">{{ t('sev.' ~ finding.cvss.severity) }} · {{ finding.cvss.score }}</span>{% endif %}</div></div>{% if finding.cvss %}<div class="gauge" style="--score: {{ (finding.cvss.score / 10 * 360)|round|int }}deg"><div><strong>{{ finding.cvss.score }}</strong><small>CVSS 3.1</small></div></div>{% endif %}</header>
-{% if finding.cvss and finding.cvss.vector %}<section class="panel cvss-breakdown"><h3>{{ t('finding.cvss_vector') }}</h3><div>{% for part in finding.cvss.vector.split('/')[1:] %}<span class="cvss-metric">{{ part }}</span>{% endfor %}</div></section>{% endif %}
-<div class="detail-grid"><div><section class="detail-section"><h3>{{ t('finding.location') }}</h3><dl class="facts"><dt>URL</dt><dd class="mono">{{ finding.url }}</dd><dt>{{ t('common.method') }}</dt><dd>{{ finding.method }}</dd><dt>{{ t('common.param') }}</dt><dd class="mono">{{ finding.param }}</dd><dt>{{ t('finding.detected') }}</dt><dd><span title="{{ td_full(finding.detected_at) }}">{{ td(finding.detected_at) }}</span></dd></dl></section><section class="detail-section"><h3>{{ t('finding.evidence') }}</h3><p>{{ te(finding.evidence) }}</p></section>{% if finding.verification %}<section class="detail-section"><h3>{{ t('finding.oracle') }}</h3><table class="kv-table">{% for key, val in finding.verification.items() %}<tr><td>{{ tv(key) }}</td><td>{{ val }}</td></tr>{% endfor %}</table></section>{% endif %}</div><aside><section class="detail-section"><h3>{{ t('finding.impact') }}</h3><div class="md-body">{{ finding.impact|markdown }}</div></section><section class="detail-section"><h3>{{ t('finding.remediation') }}</h3><div class="md-body">{{ finding.remediation|markdown }}</div></section>{% if finding.poc %}<section class="detail-section"><div class="section-heading"><h3>{{ t('finding.poc') }}</h3><button class="btn btn-ghost copy-btn" data-copy-target="poc-block">{{ t('finding.copy') }}</button></div><pre id="poc-block" class="code-block"><code>{{ finding.poc.method }} {{ finding.poc.url }}&#10;{{ finding.poc.body or '' }}</code></pre></section>{% endif %}{% if finding.refs %}<section class="detail-section"><h3>{{ t('finding.refs') }}</h3>{% for key, val in finding.refs.items() %}<span class="ref-tag">{{ key }}: {{ val }}</span>{% endfor %}</section>{% endif %}</aside></div>
+
+<header class="finding-header">
+  <div>
+    <p class="finding-ref">{{ t('finding.ref', n='%03d'|format(idx + 1)) }}</p>
+    <h1>{{ finding.vuln_type }} <span class="muted">/ {{ finding.subtype }}</span></h1>
+    <div class="badge-row">
+      <span class="badge status-{{ finding.status }}">{{ t('common.' ~ finding.status) }}</span>
+      {% if finding.cvss %}<span class="badge sev-{{ finding.cvss.severity }}">{{ t('sev.' ~ finding.cvss.severity) }} · {{ finding.cvss.score }}</span>{% endif %}
+      {# Nguồn: phát hiện do bộ dò nội bộ, ZAP hay recon sinh ra. Trước đây
+         không hiện, nên 96 cảnh báo ZAP trông y hệt phát hiện của ta. #}
+      {% if finding.source %}<span class="badge badge-plain">{{ t('fsrc.' ~ finding.source) }}</span>{% endif %}
+      <span class="badge badge-plain mono">{{ finding.check_id }}</span>
+    </div>
+  </div>
+  {% if finding.cvss %}<div class="gauge" style="--score: {{ (finding.cvss.score / 10 * 360)|round|int }}deg"><div><strong>{{ finding.cvss.score }}</strong><small>CVSS 3.1</small></div></div>{% endif %}
+</header>
+
+{# Xác minh lên đầu: với phát hiện đã chứng minh, đây là thứ đáng đọc nhất,
+   trước đây nó nằm cuối cột trái sau tác động và khắc phục. #}
+{% if finding.verification %}
+<section class="panel proof-panel">
+  <div class="panel-heading"><h2>{{ t('finding.oracle') }}</h2></div>
+  <table class="kv-table">
+    {% for key, val in finding.verification.items() %}
+    <tr><td>{{ tv(key) }}</td><td class="mono">{{ val }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+
+<div class="detail-grid">
+  <div>
+    <section class="detail-section">
+      <h3>{{ t('finding.location') }}</h3>
+      <dl class="facts">
+        <dt>URL</dt><dd class="mono">{{ finding.url }}</dd>
+        <dt>{{ t('common.method') }}</dt><dd>{{ finding.method }}</dd>
+        <dt>{{ t('common.param') }}</dt><dd class="mono">{{ finding.param or '—' }}</dd>
+        <dt>{{ t('fd.source') }}</dt><dd>{{ t('fsrc.' ~ finding.source) if finding.source else '—' }}</dd>
+        <dt>{{ t('finding.detected') }}</dt><dd><span title="{{ td_full(finding.detected_at) }}">{{ td(finding.detected_at) }}</span></dd>
+      </dl>
+    </section>
+
+    {# Payload đã nằm sẵn trong báo cáo từ đầu nhưng chưa bao giờ được in ra —
+       mà đây chính là thứ người đọc cần để tự tiêm lại. #}
+    <section class="detail-section">
+      <div class="section-heading">
+        <h3>{{ t('fd.payload') }}</h3>
+        {% if finding.payload %}<button class="btn btn-ghost copy-btn" data-copy-target="payload-block">{{ t('finding.copy') }}</button>{% endif %}
+      </div>
+      {% if finding.payload %}
+      <pre id="payload-block" class="code-block"><code>{{ finding.payload }}</code></pre>
+      {% else %}
+      <p class="note-line">{{ t('fd.payload_none') }}</p>
+      {% endif %}
+    </section>
+
+    <section class="detail-section">
+      <h3>{{ t('finding.evidence') }}</h3>
+      <p>{{ te(finding.evidence) }}</p>
+    </section>
+  </div>
+
+  <aside>
+    <section class="detail-section">
+      <h3>{{ t('finding.impact') }}</h3>
+      {# te() dịch câu mẫu của reporter; văn do LLM viết không khớp mẫu nào
+         nên đi qua nguyên vẹn. #}
+      <div class="md-body">{{ te(finding.impact)|markdown }}</div>
+    </section>
+    <section class="detail-section">
+      <h3>{{ t('finding.remediation') }}</h3>
+      <div class="md-body">{{ te(finding.remediation)|markdown }}</div>
+    </section>
+    {# Khối "Request đã gửi" phía dưới đã in đúng request thật kèm header và
+       lệnh curl. Giữ ô này khi có nó là hiện hai lần cùng một thứ. #}
+    {% if finding.poc and not finding.exchange %}
+    <section class="detail-section">
+      <div class="section-heading">
+        <h3>{{ t('finding.poc') }}</h3>
+        <button class="btn btn-ghost copy-btn" data-copy-target="poc-block">{{ t('finding.copy') }}</button>
+      </div>
+      <pre id="poc-block" class="code-block"><code>{{ finding.poc.method }} {{ finding.poc.url }}&#10;{{ finding.poc.body or '' }}</code></pre>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+
+{% if finding.screenshot %}
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{{ t('fd.screenshot') }}</h2>
+    <span class="panel-caption">{{ t('fd.screenshot_note') }}</span>
+  </div>
+  <a class="shot-link" href="/{{ finding.screenshot }}" target="_blank" rel="noopener noreferrer">
+    <img class="shot" src="/{{ finding.screenshot }}" alt="{{ t('fd.screenshot') }}: {{ finding.url }}" loading="lazy">
+  </a>
+</section>
+{% endif %}
+
+{# Cặp request/response thật. `exchange` là None khi không ghi lại được —
+   nói rõ chứ không hiện khối rỗng để người đọc tự đoán. #}
+{% set ex = finding.exchange %}
+<section class="panel">
+  <div class="panel-heading">
+    <h2>{{ t('fd.exchange') }}</h2>
+    {% if ex %}<span class="panel-caption">{{ t('fd.redacted_note') }}</span>{% endif %}
+  </div>
+
+  {% if not ex %}
+  <p class="note-line">{{ t('fd.no_exchange') }}</p>
+  {% else %}
+  {% set rq = ex.request or {} %}
+  {% set rs = ex.response or {} %}
+
+  <div class="exchange-grid">
+    <div class="recon-block">
+      <h4>{{ t('fd.request') }}</h4>
+      <pre class="code-block"><code>{{ rq.method }} {{ rq.url }}</code></pre>
+      {% if rq.headers %}
+      <table class="plain-table">
+        <thead><tr><th>{{ t('fd.headers') }}</th><th></th></tr></thead>
+        <tbody>
+        {% for k, v in rq.headers.items() %}<tr><td class="mono">{{ k }}</td><td class="mono">{{ v }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% if rq.body %}<pre class="code-block"><code>{{ rq.body }}</code></pre>{% endif %}
+    </div>
+
+    <div class="recon-block">
+      <h4>{{ t('fd.response') }}</h4>
+      <div class="chip-row">
+        <span class="chip"><span class="status-code s{{ (rs.status // 100) if rs.status else 0 }}">{{ rs.status or '—' }}</span></span>
+        <span class="chip">{{ t('fd.size') }}: {{ sz(rs.size) }}</span>
+        {% if rs.elapsed_ms %}<span class="chip">{{ t('fd.time') }}: {{ rs.elapsed_ms }} ms</span>{% endif %}
+      </div>
+      {% if rs.headers %}
+      <table class="plain-table">
+        <thead><tr><th>{{ t('fd.headers') }}</th><th></th></tr></thead>
+        <tbody>
+        {% for k, v in rs.headers.items() %}<tr><td class="mono">{{ k }}</td><td class="mono">{{ v }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Bảng so sánh: đây mới là thứ làm câu "response differs from baseline"
+     kiểm chứng được, thay vì bắt tin lời công cụ. #}
+  {% if ex.baseline %}
+  <div class="recon-block wide">
+    <h4>{{ t('fd.baseline_cmp') }}</h4>
+    <table class="plain-table compare-table">
+      <thead><tr><th></th><th>{{ t('fd.baseline') }}</th><th>{{ t('fd.with_payload') }}</th><th>{{ t('fd.delta') }}</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>{{ t('fd.status') }}</td>
+          <td><span class="status-code s{{ (ex.baseline.status // 100) if ex.baseline.status else 0 }}">{{ ex.baseline.status or '—' }}</span></td>
+          <td><span class="status-code s{{ (rs.status // 100) if rs.status else 0 }}">{{ rs.status or '—' }}</span></td>
+          <td>{% if ex.baseline.status != rs.status %}<span class="chip chip-warn">{{ ex.baseline.status }} → {{ rs.status }}</span>{% else %}—{% endif %}</td>
+        </tr>
+        <tr>
+          <td>{{ t('fd.size') }}</td>
+          <td>{{ sz(ex.baseline.size) }}</td>
+          <td>{{ sz(rs.size) }}</td>
+          <td>{% set d = (rs.size or 0) - (ex.baseline.size or 0) %}{% if d %}{{ '+' if d > 0 else '' }}{{ d }} B{% else %}—{% endif %}</td>
+        </tr>
+        {% if ex.baseline.similarity is not none %}
+        <tr>
+          <td>{{ t('fd.similarity') }}</td>
+          <td>—</td>
+          <td>{{ ex.baseline.similarity }}</td>
+          <td>—</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% if rs.body %}
+  <div class="recon-block wide">
+    <h4>{{ t('fd.snippet') }}</h4>
+    <pre class="code-block snippet-block"><code>{{ snip(ex) }}</code></pre>
+    {% if rs.body_clipped %}<p class="note-line">{{ t('fd.clipped').replace('{n}', sz(262144)) }}</p>{% endif %}
+    <details class="full-body">
+      <summary>{{ t('fd.full_body') }} ({{ sz(rs.size) }})</summary>
+      <pre class="code-block body-block"><code>{{ rs.body }}</code></pre>
+    </details>
+  </div>
+  {% endif %}
+
+  {% if finding.poc and finding.poc.curl %}
+  <div class="recon-block wide">
+    <div class="section-heading">
+      <h4>{{ t('fd.curl') }}</h4>
+      <button class="btn btn-ghost copy-btn" data-copy-target="curl-block">{{ t('finding.copy') }}</button>
+    </div>
+    <pre id="curl-block" class="code-block"><code>{{ finding.poc.curl }}</code></pre>
+  </div>
+  {% endif %}
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-heading"><h2>{{ t('fd.cvss_vector') }}</h2></div>
+  {% if finding.cvss and finding.cvss.vector %}
+  <p class="vector-raw mono">{{ finding.cvss.vector }}</p>
+  <div class="cvss-grid">
+    {% for part in cvssp(finding.cvss.vector) %}
+    <div class="cvss-cell{% if not part.known %} cvss-unknown{% endif %}">
+      <span class="cvss-code mono">{{ part.code }}</span>
+      <span class="cvss-name">{{ part.name }}</span>
+      <strong class="cvss-value">{{ part.value }}</strong>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="note-line">{{ t('fd.no_cvss') }}</p>
+  {% endif %}
+
+  {% if finding.refs %}
+  <div class="recon-block wide">
+    <h4>{{ t('finding.refs') }} <span class="count-tag">{{ t('fd.refs_hint') }}</span></h4>
+    <div class="chip-row">
+      {% for key, val in finding.refs.items() %}
+        {% set url = refurl(key, val) %}
+        {% if url %}
+        <a class="chip chip-link" href="{{ url }}" target="_blank" rel="noopener noreferrer">{{ key|upper }} {{ val }}</a>
+        {% else %}
+        <span class="chip">{{ key|upper }} {{ val }}</span>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

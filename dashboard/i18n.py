@@ -9,6 +9,8 @@ hỏng kiểu nhìn thấy ngay trên màn hình, không ném exception giữa l
 
 from __future__ import annotations
 
+from webproof.models import DEFAULT_LLM_MODEL
+
 LANGUAGES = ("vi", "en")
 DEFAULT_LANG = "vi"
 LANG_NAMES = {"vi": "Tiếng Việt", "en": "English"}
@@ -50,6 +52,72 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "recon.perf_p95": {"vi": "P95", "en": "P95"},
     "recon.perf_speed": {"vi": "Tốc độ tải", "en": "Download speed"},
     "recon.perf_samples": {"vi": "Số mẫu đo", "en": "Samples"},
+    # --- Trang Kiến trúc ---
+    "arch.overview": {"vi": "Sơ đồ khối tổng thể", "en": "System block diagram"},
+    "arch.overview_cap": {"vi": "Dữ liệu chảy từ trên xuống", "en": "Data flows top to bottom"},
+    "arch.pipeline": {"vi": "Luồng một lần quét", "en": "What one scan does"},
+    "arch.pipeline_cap": {"vi": "Chín giai đoạn, vào gì ra gì",
+                          "en": "Nine phases, with inputs and outputs"},
+    "arch.in": {"vi": "Vào", "en": "In"},
+    "arch.out": {"vi": "Ra", "en": "Out"},
+    "arch.blocks": {"vi": "Chi tiết từng khối", "en": "Each block in detail"},
+    "arch.checks": {"vi": "22 bộ dò", "en": "The 22 checks"},
+    "arch.checks_cap": {"vi": "Mã check dùng trong cấu hình và trong báo cáo",
+                        "en": "The check ids used in config and in reports"},
+    "arch.modes": {"vi": "Năm chế độ quét", "en": "The five scan modes"},
+    "arch.modes_cap": {"vi": "Bảng này đọc thẳng từ mã nguồn, không chép tay",
+                       "en": "Read straight from the source, not copied by hand"},
+    "arch.mode": {"vi": "Chế độ", "en": "Mode"},
+    "arch.probes": {"vi": "Payload tối đa mỗi check", "en": "Max payloads per check"},
+    "arch.statuses": {"vi": "Năm trạng thái của một phát hiện",
+                      "en": "The five states of a finding"},
+    "arch.safety": {"vi": "Ranh giới an toàn", "en": "Safety boundaries"},
+    "arch.stack": {"vi": "Hạ tầng", "en": "Infrastructure"},
+    "arch.file": {"vi": "Mã nguồn", "en": "Source"},
+
+    # --- Trang chi tiết phát hiện ---
+    "fd.payload": {"vi": "Payload đã tiêm", "en": "Payload injected"},
+    "fd.payload_none": {"vi": "Check này không tiêm payload nào vào tham số.",
+                        "en": "This check injects no payload into a parameter."},
+    "fd.source": {"vi": "Nguồn phát hiện", "en": "Found by"},
+    "fd.cvss_vector": {"vi": "Phân tích vector CVSS 3.1", "en": "CVSS 3.1 vector breakdown"},
+    "fd.no_cvss": {"vi": "Loại phát hiện này chưa có mẫu CVSS nên không chấm điểm.",
+                   "en": "This finding type has no CVSS template, so it carries no score."},
+    "fd.refs_hint": {"vi": "Mở trang gốc để đọc mô tả đầy đủ",
+                     "en": "Open the source page for the full description"},
+    "fd.screenshot": {"vi": "Ảnh chụp trang", "en": "Page screenshot"},
+    "fd.screenshot_note": {
+        "vi": "Chụp sau khi oracle đã chứng minh, bằng trình duyệt thật với phiên đăng nhập của lần quét. Ảnh cho thấy trang trông ra sao; thứ kiểm chứng được vẫn là cặp request/response ở trên.",
+        "en": "Taken after the oracle proved the finding, in a real browser using the scan's session. The image shows how the page looked; the verifiable evidence is still the request/response pair above."},
+    "fd.exchange": {"vi": "Request đã gửi và response nhận về",
+                    "en": "Request sent and response received"},
+    "fd.request": {"vi": "Request đã gửi", "en": "Request sent"},
+    "fd.response": {"vi": "Response nhận về", "en": "Response received"},
+    "fd.headers": {"vi": "Header", "en": "Headers"},
+    "fd.body": {"vi": "Nội dung", "en": "Body"},
+    "fd.status": {"vi": "Mã trạng thái", "en": "Status"},
+    "fd.size": {"vi": "Kích thước", "en": "Size"},
+    "fd.time": {"vi": "Thời gian", "en": "Time"},
+    "fd.baseline_cmp": {"vi": "So với baseline", "en": "Compared with baseline"},
+    "fd.baseline": {"vi": "Baseline", "en": "Baseline"},
+    "fd.with_payload": {"vi": "Có payload", "en": "With payload"},
+    "fd.similarity": {"vi": "Độ giống nhau", "en": "Similarity"},
+    "fd.delta": {"vi": "Chênh lệch", "en": "Difference"},
+    "fd.snippet": {"vi": "Trích đoạn quanh dấu hiệu", "en": "Excerpt around the match"},
+    "fd.full_body": {"vi": "Xem toàn bộ nội dung response",
+                     "en": "View the full response body"},
+    "fd.clipped": {"vi": "Đã cắt bớt: chỉ lưu {n} đầu tiên.",
+                   "en": "Clipped: only the first {n} was stored."},
+    "fd.curl": {"vi": "Tái lập bằng curl", "en": "Reproduce with curl"},
+    "fd.redacted_note": {
+        "vi": "Giá trị cookie phiên và header xác thực bị ẩn trong báo cáo. Lệnh curl để chỗ trống, phải tự điền thì mới chạy lại được.",
+        "en": "Session cookie and auth header values are hidden in the report. The curl command leaves a placeholder you must fill in before it will run."},
+    "fd.no_exchange": {
+        "vi": "Lần quét này không ghi lại được request và response cho phát hiện trên. Báo cáo lưu trước khi có tính năng đó, hoặc check này không đi qua một response cụ thể nào. Quét lại sẽ có.",
+        "en": "This scan recorded no request or response for the finding above. Either the report predates the feature, or the check does not go through one specific response. A re-scan will capture it."},
+    "fsrc.script": {"vi": "Bộ dò nội bộ", "en": "Built-in detector"},
+    "fsrc.zap-alert": {"vi": "Cảnh báo ZAP", "en": "ZAP alert"},
+    "fsrc.recon": {"vi": "Trinh sát", "en": "Recon"},
     # --- Độ phủ quét & công cụ (panel "Phạm vi đã quét") ---
     "cov.title": {"vi": "Phạm vi đã quét", "en": "Scan coverage"},
     "cov.caption": {"vi": "Công cụ nào chạm tới đâu", "en": "Which tool reached what"},
@@ -181,8 +249,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "index.html_report": {"vi": "Báo cáo HTML", "en": "HTML report"},
     "index.exec_summary": {"vi": "Tóm tắt điều hành", "en": "Executive summary"},
     "index.exec_caption": {
-        "vi": "do LLM chạy cục bộ sinh (gemma2:9b)",
-        "en": "generated by local LLM (gemma2:9b)",
+        "vi": f"do LLM chạy cục bộ sinh ({DEFAULT_LLM_MODEL})",
+        "en": f"generated by local LLM ({DEFAULT_LLM_MODEL})",
     },
     "index.urls_crawled": {"vi": "URL đã duyệt", "en": "URLs crawled"},
     "index.injection_points": {"vi": "Điểm tiêm", "en": "Injection points"},
@@ -359,8 +427,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "scan.rate_limit": {"vi": "Giới hạn tốc độ (req/giây)", "en": "Rate limit (req/s)"},
     "scan.llm_enrich": {"vi": "LLM phân tích bổ sung", "en": "LLM enrichment"},
     "scan.llm_hint": {
-        "vi": "LLM chạy bằng Ollama ngay trên máy (gemma2:9b). Dữ liệu quét không rời khỏi máy bạn.",
-        "en": "LLM uses Ollama locally (gemma2:9b). No scan data leaves your machine.",
+        "vi": f"LLM chạy bằng Ollama ngay trên máy ({DEFAULT_LLM_MODEL}). Dữ liệu quét không rời khỏi máy bạn.",
+        "en": f"LLM uses Ollama locally ({DEFAULT_LLM_MODEL}). No scan data leaves your machine.",
     },
     "scan.checks": {"vi": "Hạng mục kiểm tra", "en": "Checks to run"},
     "scan.select_all": {"vi": "Chọn hết", "en": "Select all"},
@@ -420,33 +488,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "vi": "WebProof kết hợp khám phá diện rộng với bước xác minh thận trọng bằng oracle, nhằm giảm dương tính giả.",
         "en": "WebProof combines broad discovery with conservative, oracle-based verification to reduce false positives.",
     },
-    "about.s1": {"vi": "Chặn phạm vi", "en": "Scope guard"},
-    "about.s1d": {"vi": "Chỉ host trong danh sách cho phép", "en": "Allowlisted hosts only"},
-    "about.s2": {"vi": "Dò URL", "en": "Crawler"},
-    "about.s2d": {"vi": "URL và điểm tiêm", "en": "URLs & injection points"},
-    "about.s3": {"vi": "Bộ phát hiện", "en": "Detectors"},
-    "about.s3d": {"vi": "Thăm dò chỉ đọc", "en": "Read-only probes"},
-    "about.s4": {"vi": "Bộ xác minh", "en": "Verifiers"},
-    "about.s4d": {"vi": "Chứng minh hoặc bác bỏ", "en": "Proof or refutation"},
-    "about.s5": {"vi": "Báo cáo", "en": "Report"},
-    "about.s5d": {"vi": "Bằng chứng hành động được", "en": "Actionable evidence"},
-    "about.responsible": {
-        "vi": "Thiết kế cho kiểm thử có trách nhiệm", "en": "Designed for responsible testing",
-    },
-    "about.responsible_body": {
-        "vi": "Mọi request đi ra đều qua bộ chặn phạm vi. Secret lấy từ biến môi trường, payload chỉ đọc, và phát hiện được tách thành các trạng thái đã xác minh, nghi ngờ, ghi nhận hoặc đã bác bỏ.",
-        "en": "Every outbound request passes through the scope guard. Secrets come from the environment, payloads remain read-only, and findings are separated into verified, suspected, observed, or refuted states.",
-    },
-    "about.capabilities": {"vi": "Năng lực", "en": "Capabilities"},
-    "about.c1": {"vi": "23 bộ phát hiện", "en": "23 detectors"},
-    "about.c2": {"vi": "23 oracle xác minh", "en": "23 verification oracles"},
-    "about.c3": {"vi": "Chấm điểm CVSS 3.1", "en": "CVSS 3.1 scoring"},
-    "about.c4": {"vi": "Sẵn sàng tích hợp Ollama", "en": "Ollama-ready enrichment"},
-    "about.coverage": {"vi": "Phạm vi hỗ trợ", "en": "Supported coverage"},
-    "about.coverage_body": {
-        "vi": "SQL injection, XSS, command injection, SSTI, XXE, path traversal, LFI, RFI, open redirect, IDOR, CSRF, session fixation, security headers, SSRF, CORS, CRLF, host header injection, JWT, NoSQL injection, insecure deserialization, HTTP request smuggling, WebSocket.",
-        "en": "SQL injection, XSS, command injection, SSTI, XXE, path traversal, LFI, RFI, open redirect, IDOR, CSRF, session fixation, security headers, SSRF, CORS, CRLF, host header injection, JWT, NoSQL injection, insecure deserialization, HTTP request smuggling, WebSocket.",
-    },
     "about.warning": {
         "vi": "Chỉ dùng trên lab huấn luyện nội bộ hoặc hệ thống có văn bản cho phép.",
         "en": "Use only against local training labs or systems covered by written authorization.",
@@ -479,3 +520,84 @@ def verif_label(key: str, lang: str) -> str:
     if entry is None:
         return key
     return entry.get(lang) or entry.get(DEFAULT_LANG) or key
+
+
+# --- Vector CVSS 3.1 ---------------------------------------------------------
+# Trang chi tiết in vector dạng "AV:N" thì người đọc phải tra bảng mới hiểu.
+# Bảng này đổi từng cặp metric:value thành chữ đọc được ở cả hai ngôn ngữ.
+CVSS_METRICS: dict[str, dict] = {
+    "AV": {"name": {"vi": "Vectơ tấn công", "en": "Attack vector"},
+           "values": {"N": {"vi": "Qua mạng", "en": "Network"},
+                      "A": {"vi": "Mạng kề", "en": "Adjacent"},
+                      "L": {"vi": "Cục bộ", "en": "Local"},
+                      "P": {"vi": "Vật lý", "en": "Physical"}}},
+    "AC": {"name": {"vi": "Độ phức tạp", "en": "Attack complexity"},
+           "values": {"L": {"vi": "Thấp", "en": "Low"},
+                      "H": {"vi": "Cao", "en": "High"}}},
+    "PR": {"name": {"vi": "Quyền cần có", "en": "Privileges required"},
+           "values": {"N": {"vi": "Không cần", "en": "None"},
+                      "L": {"vi": "Thấp", "en": "Low"},
+                      "H": {"vi": "Cao", "en": "High"}}},
+    "UI": {"name": {"vi": "Tương tác người dùng", "en": "User interaction"},
+           "values": {"N": {"vi": "Không cần", "en": "None"},
+                      "R": {"vi": "Cần", "en": "Required"}}},
+    "S": {"name": {"vi": "Phạm vi ảnh hưởng", "en": "Scope"},
+          "values": {"U": {"vi": "Không đổi", "en": "Unchanged"},
+                     "C": {"vi": "Lan sang hệ khác", "en": "Changed"}}},
+    "C": {"name": {"vi": "Tính bí mật", "en": "Confidentiality"},
+          "values": {"H": {"vi": "Cao", "en": "High"},
+                     "L": {"vi": "Thấp", "en": "Low"},
+                     "N": {"vi": "Không ảnh hưởng", "en": "None"}}},
+    "I": {"name": {"vi": "Tính toàn vẹn", "en": "Integrity"},
+          "values": {"H": {"vi": "Cao", "en": "High"},
+                     "L": {"vi": "Thấp", "en": "Low"},
+                     "N": {"vi": "Không ảnh hưởng", "en": "None"}}},
+    "A": {"name": {"vi": "Tính sẵn sàng", "en": "Availability"},
+          "values": {"H": {"vi": "Cao", "en": "High"},
+                     "L": {"vi": "Thấp", "en": "Low"},
+                     "N": {"vi": "Không ảnh hưởng", "en": "None"}}},
+}
+
+
+def cvss_parts(vector: str, lang: str = DEFAULT_LANG) -> list[dict]:
+    """Tách "CVSS:3.1/AV:N/AC:L/..." thành danh sách cặp đã dịch.
+
+    Metric lạ (CVSS phiên bản khác, hoặc metric môi trường) vẫn được trả về
+    nguyên dạng thay vì bị bỏ im lặng — người đọc thấy có thứ chưa giải nghĩa
+    còn hơn tưởng vector chỉ có bấy nhiêu.
+    """
+    out: list[dict] = []
+    if not vector:
+        return out
+    for chunk in str(vector).split("/"):
+        if ":" not in chunk:
+            continue
+        key, _, val = chunk.partition(":")
+        if key == "CVSS":
+            continue
+        spec = CVSS_METRICS.get(key)
+        if spec is None:
+            out.append({"code": chunk, "name": key, "value": val, "known": False})
+            continue
+        value = spec["values"].get(val)
+        out.append({
+            "code": chunk,
+            "name": spec["name"].get(lang) or spec["name"][DEFAULT_LANG],
+            "value": (value.get(lang) or value[DEFAULT_LANG]) if value else val,
+            "known": value is not None,
+        })
+    return out
+
+
+# --- Link tra cứu tham chiếu -------------------------------------------------
+# CWE-89 / WSTG-INPV-05 in ra dạng chữ thì phải tự đi tìm. Dựng link thẳng.
+def ref_url(key: str, value: str) -> str:
+    """URL tra cứu cho một tham chiếu; không nhận ra thì trả chuỗi rỗng."""
+    raw = str(value or "").strip()
+    low = str(key or "").strip().lower()
+    if low == "cwe" and raw.upper().startswith("CWE-") and raw[4:].isdigit():
+        return f"https://cwe.mitre.org/data/definitions/{raw[4:]}.html"
+    if low == "wstg" and raw:
+        return ("https://owasp.org/www-project-web-security-testing-guide/"
+                f"stable/4-Web_Application_Security_Testing/#{raw.lower()}")
+    return ""

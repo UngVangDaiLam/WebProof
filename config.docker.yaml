@@ -4,7 +4,7 @@ rate_limit: 100
 scan_mode: "full"
 use_llm: true
 llm_url: "http://ollama:11434"
-llm_model: "gemma2:9b"
+llm_model: "qwen2.5:3b"
 llm_timeout: 240
 enabled_checks:
   - "sqli"

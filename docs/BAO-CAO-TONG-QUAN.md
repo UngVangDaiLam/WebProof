@@ -43,7 +43,7 @@ Phép kiểm tra độc lập đó gọi là **oracle**. Ví dụ với XSS: Det
 |---|---|
 | `webproof` | Bộ não: giao diện web và toàn bộ logic quét |
 | `zap` | OWASP ZAP, dùng để tìm trang và lấy cảnh báo bề mặt |
-| `ollama` | Chạy mô hình `gemma2:9b` ngay trên máy, dữ liệu không ra ngoài |
+| `ollama` | Chạy mô hình `qwen2.5:3b` ngay trên máy, dữ liệu không ra ngoài |
 | `dvwa` | Website tập luyện, là mục tiêu quét |
 
 ## 3. Luồng đi từ đầu đến kết quả

@@ -91,7 +91,7 @@ Quét → Phát hiện → Xác minh → Chấm điểm (CVSS 3.1) → Báo cáo
 │  ┌──────────────┐ ┌──────────┐ ┌───────────────┐                  │
 │  │   Reporter   │ │   LLM    │ │   Dashboard   │                  │
 │  │ JSON + HTML  │ │  Ollama  │ │  Flask + JS   │                  │
-│  │ + CVSS 3.1   │ │ gemma2:9b│ │  Chart.js     │                  │
+│  │ + CVSS 3.1   │ │qwen2.5:3b│ │  Chart.js     │                  │
 │  └──────────────┘ └──────────┘ └───────────────┘                  │
 │                                                                     │
 │  ════════════════════════════════════════════════════════════════   │
@@ -889,7 +889,7 @@ Chỉ bật khi `scan_mode: "full"`.
 │                                                        │
 │  NullLLM (fallback)      OllamaLLM (production)       │
 │  → trả "" cho mọi call  → Ollama local API            │
-│  → reporter dùng template  model: gemma2:9b            │
+│  → reporter dùng template  model: qwen2.5:3b            │
 │                             temperature: 0.3            │
 │                             timeout: 60s                │
 └───────────────────────────────────────────────────────┘

@@ -2,7 +2,7 @@ import os
 import re
 import yaml
 from webproof.http_client import ScopeGuard
-from webproof.models import AuthConfig, ScanConfig
+from webproof.models import AuthConfig, ScanConfig, DEFAULT_LLM_MODEL
 
 _ENV_PATTERN = re.compile(r"^\$\{([^}]+)\}$")
 
@@ -103,7 +103,7 @@ def load_config(path: str) -> ScanConfig:
     if not isinstance(use_llm, bool):
         raise ValueError("use_llm phải là boolean YAML true/false")
 
-    llm_model = raw.get("llm_model", "gemma2:9b")
+    llm_model = raw.get("llm_model", DEFAULT_LLM_MODEL)
     if not isinstance(llm_model, str):
         raise ValueError("llm_model phải là chuỗi")
     llm_url = raw.get("llm_url", "http://localhost:11434")

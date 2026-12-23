@@ -3,6 +3,14 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 
+# Tên model LLM mặc định — NGUỒN DUY NHẤT. Trước đây chuỗi này nằm rải rác
+# 14 chỗ (config loader, llm_interface, dashboard, i18n, trang kiến trúc),
+# nên đổi model là giao diện vẫn khoe tên model cũ cho người đọc báo cáo.
+# Đổi model: sửa ở đây + OLLAMA_MODEL trong docker-compose.yml + llm_model
+# trong config.*.yaml (ba chỗ đó là cấu hình hạ tầng, phải ghi tường minh).
+DEFAULT_LLM_MODEL = "qwen2.5:3b"
+
+
 @dataclass
 class AuthConfig:
     login_url: str
@@ -56,7 +64,7 @@ class ScanConfig:
     exclude_url_patterns: list[str] = field(default_factory=list)
     zap: dict = field(default_factory=dict)
     auth: Optional[AuthConfig] = None
-    llm_model: str = "gemma2:9b"
+    llm_model: str = DEFAULT_LLM_MODEL
     llm_url: str = "http://localhost:11434"
     llm_timeout: float = 60.0
     llm_lang: str = "vi"          # ngôn ngữ LLM viết báo cáo: "vi" | "en"
@@ -96,6 +104,12 @@ class Finding:
     source: str
     detected_at: str
     verification: Optional[dict] = None
+    # Request đã gửi và response nhận về tại đúng thời điểm phát hiện.
+    # None nghĩa là KHÔNG ghi lại được, không phải "không có" — trang chi tiết
+    # nói rõ hai thứ đó khác nhau, để không ai tưởng công cụ gửi request rỗng.
+    exchange: Optional[dict] = None
+    # Đường dẫn ảnh chụp trang, chỉ có với phát hiện đã xác minh.
+    screenshot: Optional[str] = None
 
 
 @dataclass

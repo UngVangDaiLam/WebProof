@@ -141,6 +141,192 @@ h3 { font: 600 0.9rem/1.3 var(--font-display); margin: 0 0 12px; letter-spacing:
   background: var(--surface); padding-top: 10px; padding-bottom: 8px;
 }
 
+/* --- Trang chi tiết phát hiện ------------------------------------------- */
+.badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.badge-plain { background: var(--surface-3); color: var(--text-2); }
+.badge-plain.mono { font-family: var(--font-mono); font-size: 0.68rem; }
+
+/* Khối xác minh đứng trên cùng: viền trái màu proof để mắt bắt ngay. */
+.proof-panel { border-left: 3px solid var(--accent); }
+
+.vector-raw {
+  color: var(--text-3); font-size: 0.8rem; margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.cvss-grid {
+  display: grid; gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.cvss-cell {
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 9px 11px;
+}
+.cvss-code { color: var(--text-3); font-size: 0.68rem; }
+.cvss-name { color: var(--text-3); font-size: 0.74rem; }
+.cvss-value { color: var(--text); font-size: 0.92rem; font-weight: 600; }
+/* Metric chưa có trong bảng giải nghĩa: vẫn hiện, nhưng nói rõ là chưa dịch. */
+.cvss-unknown { border-style: dashed; }
+.cvss-unknown .cvss-value { color: var(--text-2); font-family: var(--font-mono); }
+
+/* --- Trang Kiến trúc ---------------------------------------------------- */
+.arch-stack { display: flex; flex-direction: column; }
+.arch-layer {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px 16px 16px;
+}
+/* Lớp ScopeGuard: viền proof vì đây là khối mọi request bắt buộc đi qua. */
+.arch-layer-accent { border-color: var(--accent); background: var(--accent-dim); }
+.arch-tag {
+  display: block; color: var(--text-3); font-size: 0.72rem;
+  font-weight: 600; margin-bottom: 10px;
+}
+.arch-nodes {
+  display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.arch-node {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 10px 12px;
+}
+.arch-node strong { color: var(--text); font-size: 0.9rem; }
+.arch-meta { color: var(--text-3); font-size: 0.7rem; overflow-wrap: anywhere; }
+.arch-desc { color: var(--text-2); font-size: 0.8rem; line-height: 1.45; }
+
+/* Đường nối giữa hai lớp, mang nhãn cho biết dữ liệu gì chảy qua. */
+.arch-link {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 0 8px 22px; position: relative;
+}
+.arch-link::before {
+  content: ""; position: absolute; left: 24px; top: 0; bottom: 0;
+  width: 1px; background: var(--border-active);
+}
+.arch-link > span {
+  color: var(--text-3); font-size: 0.78rem; padding-left: 14px;
+}
+.arch-link-strong::before { background: var(--accent); width: 2px; }
+.arch-link-strong > span { color: var(--accent); }
+
+/* Luồng quét: số thứ tự ở đây là thứ tự THẬT của các giai đoạn, không phải
+   trang trí — giai đoạn 5 không chạy trước giai đoạn 3 được. */
+.flow-list { list-style: none; margin: 0; padding: 0; }
+.flow-step { display: flex; gap: 16px; padding: 14px 0; border-top: 1px solid var(--border); }
+.flow-step:first-child { border-top: 0; padding-top: 0; }
+.flow-num {
+  flex: none; width: 2.1rem; color: var(--accent);
+  font: 600 0.9rem var(--font-mono); padding-top: 2px;
+}
+.flow-body { min-width: 0; }
+.flow-body h3 { margin: 0 0 7px; font-size: 0.98rem; color: var(--text); }
+.flow-io { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.io-pill {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 5px; padding: 3px 9px; font-size: 0.76rem; color: var(--text-2);
+}
+.io-key { color: var(--text-3); margin-right: 5px; }
+.flow-note { margin: 0; color: var(--text-2); font-size: 0.86rem; line-height: 1.6; max-width: 72ch; }
+
+.block-list { display: flex; flex-direction: column; gap: 20px; }
+.arch-block {
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 16px 18px; background: var(--surface-2);
+}
+.arch-block-accent { border-left: 3px solid var(--accent); }
+.block-head {
+  display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 6px;
+}
+.block-head h3 { margin: 0; font-size: 1rem; }
+.block-file { color: var(--text-3); font-family: var(--font-mono); font-size: 0.74rem; }
+.block-role { margin: 0 0 12px; color: var(--accent); font-size: 0.85rem; }
+.block-facts { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 9px; }
+.block-facts li { color: var(--text-2); font-size: 0.86rem; line-height: 1.6; max-width: 76ch; }
+.block-facts .md-body p { margin: 0; }
+
+.check-grid {
+  display: grid; gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
+.check-cell {
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 8px 11px;
+}
+.check-cell code { color: var(--accent); font-size: 0.76rem; }
+.check-cell span { color: var(--text-2); font-size: 0.82rem; }
+
+.mode-table th { white-space: normal; min-width: 4.5rem; }
+.flag-cell { text-align: center; }
+.mode-notes { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
+.mode-notes p { margin: 10px 0 2px; color: var(--text-2); font-size: 0.85rem; max-width: 76ch; }
+
+.status-list { display: flex; flex-direction: column; gap: 14px; }
+.status-row { display: flex; gap: 14px; align-items: flex-start; }
+.status-row > .badge { flex: none; margin-top: 2px; min-width: 7.5rem; text-align: center; }
+.status-row p { margin: 0; color: var(--text-2); font-size: 0.86rem; line-height: 1.6; max-width: 74ch; }
+
+.safety-grid {
+  display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+}
+.safety-cell {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 13px 15px;
+}
+.safety-cell h4 { margin: 0 0 6px; font-size: 0.88rem; color: var(--text); }
+.safety-cell .md-body { color: var(--text-2); font-size: 0.83rem; line-height: 1.6; }
+.safety-cell .md-body p { margin: 0; }
+
+@media (max-width: 640px) {
+  .status-row { flex-direction: column; gap: 6px; }
+  .flow-step { gap: 10px; }
+}
+
+.shot-link { display: block; }
+.shot {
+  display: block; width: 100%; height: auto;
+  border: 1px solid var(--border); border-radius: 6px; background: #fff;
+}
+
+/* Cặp request/response: hai cột trên màn rộng, xếp dọc trên màn hẹp. */
+.exchange-grid {
+  display: grid; gap: 18px;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}
+.exchange-grid .recon-block { min-width: 0; }
+/* URL đã gắn payload dài hơn cột: phải xuống dòng, nếu không đuôi payload —
+   đúng phần người đọc cần — bị cắt mất bên phải. */
+.exchange-grid .code-block {
+  margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.exchange-grid .plain-table td { word-break: break-word; }
+
+/* Trích đoạn: chỗ khớp dấu hiệu phải nhảy ra khỏi nền, nếu không người đọc
+   vẫn phải dò bằng mắt — đúng cái việc mà trích đoạn sinh ra để khỏi phải làm. */
+.snippet-block { white-space: pre-wrap; overflow-wrap: anywhere; }
+.snippet-block mark {
+  background: var(--accent-dim); color: var(--accent);
+  border-bottom: 1px solid var(--accent); padding: 0 2px; border-radius: 2px;
+}
+
+/* Toàn bộ body có thể là hàng chục nghìn ký tự: gập lại, mở ra thì chặn chiều cao. */
+.full-body { margin-top: 10px; }
+.full-body > summary {
+  cursor: pointer; color: var(--text-2); font-size: 0.82rem;
+  padding: 6px 0; list-style-position: inside;
+}
+.full-body > summary:hover { color: var(--text); }
+.body-block {
+  max-height: 420px; overflow: auto;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+.compare-table td:first-child { color: var(--text-3); }
+
+a.chip-link { text-decoration: none; }
+a.chip-link:hover { border-color: var(--border-active); color: var(--text); }
+
 /* Mã trạng thái HTTP: màu theo lớp 2xx/3xx/4xx/5xx. */
 .status-code {
   font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600;

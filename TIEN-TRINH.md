@@ -18,7 +18,7 @@ Config → Recon → Auth → Crawler → Detector + ZAP → Verifier → Report
 - **Ngôn ngữ**: Python 3.12+
 - **HTTP**: httpx (HTTP/2), Selenium headless
 - **Scanner tích hợp**: OWASP ZAP (zapv2)
-- **LLM**: Ollama local với gemma2:9b (timeout 60s)
+- **LLM**: Ollama local với qwen2.5:3b (timeout 60s, đổi 24/12/2026 từ gemma2:9b)
 - **Dashboard**: Flask + Jinja2, Chart.js, dark theme
 - **Docker**: DVWA + ZAP + WebProof compose stack
 - **22 loại lỗ hổng** được kiểm tra (sqli, xss, cmdi, ssti, path-traversal, lfi, xxe, rfi, open-redirect, csrf, session-fixation, security-headers, idor, ssrf, cors, crlf, host-header, jwt, nosqli, deserialization, http-smuggling, websocket)

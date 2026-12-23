@@ -24,6 +24,8 @@
 | **11-auth** | Đăng nhập, quản lý phiên, 2 phiên cho IDOR, ca DVWA/Juice Shop | code Auth |
 | **12-tu-lab-ra-thuc-te** | Yêu cầu để dùng trong engagement thật: scope, non-destructive, auth nâng cao, báo cáo, deploy | hướng dài hạn |
 | **13-reporter-va-cvss** | Reporter: chấm CVSS v3.1 chuẩn (thay công thức tự chế Kaya), chỉ chấm verified, LLM viết impact + cách sửa, định dạng xuất, schema results.json | code Reporter |
+| **15-co-so-du-lieu** | SQLite: vì sao cần, ranh giới cái gì vào DB cái gì ở file, sơ đồ quan hệ 5 bảng, script nhập báo cáo cũ, dashboard dùng tới đâu | code DB |
+| **16-thiet-lap-may-pc-o-nha** | Dựng WebProof trên máy PC ở nhà: cần tải gì, chia RAM/CPU cho WSL2, GPU 6 GB và chọn model LLM, remote desktop qua Tailscale, luồng laptop→PC | khi đổi máy chạy |
 | **so-do-kien-truc.png** | Sơ đồ kiến trúc 4 tầng (nguồn: `.src.html`) | nhìn tổng thể |
 
 **Người mới vào đọc:** 00 → 02 → 09 là đủ để bắt đầu. Cần chi tiết mục nào thì mở 04/07/08.

@@ -423,5 +423,7 @@
   <div id="pagination" class="pagination"></div>
 </section>
 
-<script>window.WEBPROOF_REPORT={{ report|tojson }};</script>
+{# Biểu đồ chỉ đọc report.summary. Nhúng cả report vào đây là bơm toàn bộ
+   findings — kèm request/response về sau — vào mã nguồn trang chủ. #}
+<script>window.WEBPROOF_REPORT={"summary": {{ (report.summary or {})|tojson }}};</script>
 {% endblock %}

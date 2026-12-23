@@ -13,6 +13,7 @@ from typing import Protocol
 
 import httpx
 
+from webproof.models import DEFAULT_LLM_MODEL
 from webproof.payloads import safety_filter
 
 logger = logging.getLogger("webproof.llm_interface")
@@ -224,7 +225,7 @@ class OllamaLLM:
 
     def __init__(
         self,
-        model: str = "gemma2:9b",
+        model: str = DEFAULT_LLM_MODEL,
         base_url: str = "http://localhost:11434",
         timeout: float = 60.0,
         lang: str = DEFAULT_LANG,
@@ -716,7 +717,7 @@ def create_adapter(config: dict) -> LLMAdapter:
     """Tạo adapter từ config dict. Trả NullLLM nếu use_llm=false hoặc Ollama không kết nối được."""
     if not config.get("use_llm", False):
         return NullLLM()
-    model = config.get("llm_model", "gemma2:9b")
+    model = config.get("llm_model", DEFAULT_LLM_MODEL)
     base_url = config.get("llm_url", "http://localhost:11434")
     timeout = config.get("llm_timeout", 60.0)
     lang = _norm_lang(config.get("llm_lang"))

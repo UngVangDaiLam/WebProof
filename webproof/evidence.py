@@ -1,9 +1,15 @@
-"""Dịch chuỗi `evidence` sang ngôn ngữ hiển thị.
+"""Dịch chuỗi `evidence`, `impact` và `remediation` sang ngôn ngữ hiển thị.
 
 Vì sao làm ở tầng hiển thị chứ không sửa engine: evidence được sinh ở 56 điểm
 rải khắp scanner/verifier/anomaly/engine, và quan trọng hơn — nó đã nằm sẵn
 trong các báo cáo cũ dưới dạng chuỗi. Dịch lúc hiển thị giúp báo cáo lưu từ
 trước cũng đổi ngôn ngữ theo nút VI/EN, không phải quét lại.
+
+`impact` / `remediation` dùng chung bộ máy này vì cùng một bài toán: câu mẫu có
+chỗ trống, đã nằm sẵn trong báo cáo cũ dưới dạng chuỗi tiếng Anh. Mẫu gốc ở
+`webproof/reporter.py`; LLM chỉ viết lại cho phát hiện `verified`, nên 409/427
+phát hiện của một lần quét thật vẫn là chuỗi mẫu — không dịch ở đây thì người
+dùng chọn tiếng Việt vẫn đọc tiếng Anh.
 
 KHÔNG dịch evidence của ZAP (`source="zap-alert"`): đó không phải câu văn mà là
 đoạn trích nguyên văn từ response của mục tiêu (`Set-Cookie: PHPSESSID`,
@@ -159,6 +165,109 @@ CATALOG: list[dict[str, str]] = [
      "vi": "SQLi time-based tạo độ trễ ổn định theo payload"},
     {"en": "JavaScript executed and wrote the correct nonce into window",
      "vi": "JavaScript thực thi và ghi đúng nonce vào window"},
+
+    # --- reporter.py: câu mô tả TÁC ĐỘNG theo loại lỗ hổng ---------------
+    # Chỉ phát hiện `verified` mới được LLM viết lại; phần còn lại dùng
+    # đúng các câu mẫu này, nên không dịch ở đây là người dùng chọn
+    # tiếng Việt vẫn đọc tiếng Anh.
+    {"en": "An attacker can inject SQL queries via the '{param}' parameter at {url}, potentially reading, modifying or deleting database contents including user credentials and sensitive records.",
+     "vi": "Kẻ tấn công có thể chèn câu lệnh SQL qua tham số '{param}' tại {url}, từ đó đọc, sửa hoặc xoá dữ liệu trong cơ sở dữ liệu, kể cả thông tin đăng nhập và hồ sơ nhạy cảm."},
+    {"en": "An attacker can inject malicious scripts via the '{param}' parameter at {url}, enabling session hijacking, credential theft, and defacement for any user visiting the affected page.",
+     "vi": "Kẻ tấn công có thể chèn mã script qua tham số '{param}' tại {url}, dẫn tới chiếm phiên đăng nhập, lấy cắp thông tin đăng nhập và thay đổi nội dung trang đối với mọi người dùng truy cập."},
+    {"en": "An attacker can execute arbitrary operating system commands via the '{param}' parameter at {url}, potentially gaining full control of the server.",
+     "vi": "Kẻ tấn công có thể thực thi lệnh hệ điều hành tuỳ ý qua tham số '{param}' tại {url}, từ đó chiếm toàn quyền máy chủ."},
+    {"en": "An attacker can inject template expressions via the '{param}' parameter at {url}, potentially achieving remote code execution on the server.",
+     "vi": "Kẻ tấn công có thể chèn biểu thức template qua tham số '{param}' tại {url}, từ đó thực thi mã từ xa trên máy chủ."},
+    {"en": 'An attacker can read server-side files and potentially perform SSRF via XML entity injection at {url}, exposing sensitive configuration files and internal services.',
+     "vi": 'Kẻ tấn công có thể đọc file trên máy chủ và thực hiện SSRF bằng cách chèn thực thể XML tại {url}, làm lộ file cấu hình nhạy cảm và các dịch vụ nội bộ.'},
+    {"en": "An attacker can read arbitrary files from the server via the '{param}' parameter at {url}, exposing source code, configuration files, and credentials.",
+     "vi": "Kẻ tấn công có thể đọc file bất kỳ trên máy chủ qua tham số '{param}' tại {url}, làm lộ mã nguồn, file cấu hình và thông tin đăng nhập."},
+    {"en": "An attacker can include local files via the '{param}' parameter at {url}, potentially reading sensitive files or achieving code execution through log poisoning.",
+     "vi": "Kẻ tấn công có thể nhúng file cục bộ qua tham số '{param}' tại {url}, từ đó đọc file nhạy cảm hoặc thực thi mã bằng cách đầu độc log."},
+    {"en": "An attacker can include remote files via the '{param}' parameter at {url}, enabling remote code execution on the server.",
+     "vi": "Kẻ tấn công có thể nhúng file từ xa qua tham số '{param}' tại {url}, dẫn tới thực thi mã từ xa trên máy chủ."},
+    {"en": "An attacker can redirect users to malicious sites via the '{param}' parameter at {url}, facilitating phishing attacks and credential theft.",
+     "vi": "Kẻ tấn công có thể chuyển hướng người dùng sang trang độc hại qua tham số '{param}' tại {url}, tạo điều kiện cho tấn công lừa đảo và lấy cắp thông tin đăng nhập."},
+    {"en": "An attacker can access other users' resources by manipulating the '{param}' parameter at {url}, bypassing authorization controls.",
+     "vi": "Kẻ tấn công có thể truy cập tài nguyên của người dùng khác bằng cách sửa tham số '{param}' tại {url}, vượt qua kiểm soát phân quyền."},
+    {"en": 'An attacker can forge requests on behalf of authenticated users at {url}, performing unauthorized state-changing actions such as password changes or fund transfers.',
+     "vi": 'Kẻ tấn công có thể giả mạo request nhân danh người dùng đã đăng nhập tại {url}, thực hiện các thao tác thay đổi trạng thái trái phép như đổi mật khẩu hoặc chuyển tiền.'},
+    {"en": 'An attacker can fixate session identifiers at {url}, hijacking user sessions after authentication to gain unauthorized access.',
+     "vi": 'Kẻ tấn công có thể ấn định trước mã phiên tại {url}, rồi chiếm phiên của người dùng sau khi họ đăng nhập để truy cập trái phép.'},
+    {"en": 'Missing security headers at {url} leave users vulnerable to clickjacking, MIME type confusion, and other client-side attacks.',
+     "vi": 'Thiếu security header tại {url} khiến người dùng phơi nhiễm trước clickjacking, nhầm lẫn kiểu MIME và các tấn công phía trình duyệt khác.'},
+    {"en": "An attacker can make the server issue requests to internal services via the '{param}' parameter at {url}, potentially accessing cloud metadata, internal APIs, and sensitive infrastructure.",
+     "vi": "Kẻ tấn công có thể khiến máy chủ tự gửi request tới dịch vụ nội bộ qua tham số '{param}' tại {url}, từ đó chạm tới metadata đám mây, API nội bộ và hạ tầng nhạy cảm."},
+    {"en": 'Misconfigured CORS at {url} allows unauthorized origins to read sensitive API responses, enabling cross-origin data theft from authenticated users.',
+     "vi": 'Cấu hình CORS sai tại {url} cho phép nguồn gốc trái phép đọc được response API nhạy cảm, dẫn tới đánh cắp dữ liệu liên nguồn gốc từ người dùng đã đăng nhập.'},
+    {"en": "An attacker can inject HTTP headers via the '{param}' parameter at {url}, enabling response splitting, cache poisoning, and session fixation.",
+     "vi": "Kẻ tấn công có thể chèn header HTTP qua tham số '{param}' tại {url}, dẫn tới tách response, đầu độc bộ đệm và cố định phiên."},
+    {"en": 'An attacker can manipulate the Host header at {url} to poison password reset links, cache entries, or redirect users to malicious sites.',
+     "vi": 'Kẻ tấn công có thể thao túng header Host tại {url} để đầu độc link đặt lại mật khẩu, đầu độc bộ đệm, hoặc chuyển hướng người dùng sang trang độc hại.'},
+    {"en": "The JWT implementation at {url} accepts tokens with the 'none' algorithm or malformed signatures, allowing an attacker to forge authentication tokens and impersonate any user.",
+     "vi": "Phần xử lý JWT tại {url} chấp nhận token dùng thuật toán 'none' hoặc chữ ký sai định dạng, cho phép kẻ tấn công giả mạo token xác thực và mạo danh bất kỳ người dùng nào."},
+    {"en": "An attacker can inject NoSQL operators via the '{param}' parameter at {url}, potentially bypassing authentication or extracting database contents.",
+     "vi": "Kẻ tấn công có thể chèn toán tử NoSQL qua tham số '{param}' tại {url}, từ đó vượt qua xác thực hoặc moi dữ liệu trong cơ sở dữ liệu."},
+    {"en": "An attacker can supply malicious serialized data via the '{param}' parameter at {url}, potentially achieving remote code execution through unsafe deserialization.",
+     "vi": "Kẻ tấn công có thể đưa dữ liệu tuần tự hoá độc hại qua tham số '{param}' tại {url}, dẫn tới thực thi mã từ xa do giải tuần tự hoá không an toàn."},
+    {"en": 'HTTP request smuggling is possible at {url} due to parsing discrepancies, enabling request hijacking, cache poisoning, and bypassing security controls.',
+     "vi": 'Có thể lén lút request HTTP tại {url} do khác biệt cách phân tích request, cho phép chiếm quyền request, đầu độc bộ đệm và vượt qua kiểm soát an ninh.'},
+    {"en": 'A WebSocket endpoint was detected at {url}. Without proper origin validation and input sanitization, it may be vulnerable to cross-site WebSocket hijacking and injection attacks.',
+     "vi": 'Phát hiện một điểm cuối WebSocket tại {url}. Nếu không kiểm tra origin và làm sạch dữ liệu đầu vào đúng cách, nó có thể bị chiếm quyền WebSocket liên trang và bị chèn dữ liệu độc hại.'},
+
+    # --- reporter.py: câu KHẮC PHỤC theo loại lỗ hổng ---------------------
+    {"en": 'Use prepared statements or parameterized queries and validate input types.',
+     "vi": 'Dùng prepared statement hoặc truy vấn tham số hoá, và kiểm tra kiểu dữ liệu đầu vào.'},
+    {"en": 'Encode output for its context and apply an appropriate Content Security Policy.',
+     "vi": 'Mã hoá dữ liệu đầu ra theo đúng ngữ cảnh và áp dụng Content Security Policy phù hợp.'},
+    {"en": 'Use safe API calls instead of shell commands. Validate and whitelist allowed input.',
+     "vi": 'Dùng lời gọi API an toàn thay cho lệnh shell. Kiểm tra và chỉ cho phép đầu vào trong danh sách trắng.'},
+    {"en": 'Avoid passing user input into template engines. Use sandboxed templates.',
+     "vi": 'Không đưa dữ liệu người dùng vào template engine. Dùng template chạy trong môi trường cách ly.'},
+    {"en": 'Disable external entity processing in XML parsers. Use JSON instead of XML where possible.',
+     "vi": 'Tắt xử lý thực thể ngoài trong bộ phân tích XML. Dùng JSON thay XML ở những chỗ có thể.'},
+    {"en": 'Validate and canonicalize file paths. Use a whitelist of allowed directories.',
+     "vi": 'Kiểm tra và chuẩn hoá đường dẫn file. Dùng danh sách trắng các thư mục được phép.'},
+    {"en": 'Avoid file inclusion based on user input. Use a whitelist of allowed files.',
+     "vi": 'Không nhúng file dựa trên dữ liệu người dùng. Dùng danh sách trắng các file được phép.'},
+    {"en": 'Disable remote file inclusion in PHP (allow_url_include=Off). Validate input strictly.',
+     "vi": 'Tắt nhúng file từ xa trong PHP (allow_url_include=Off). Kiểm tra đầu vào chặt chẽ.'},
+    {"en": 'Validate redirect URLs against a whitelist of allowed domains.',
+     "vi": 'Kiểm tra URL chuyển hướng theo danh sách trắng các tên miền được phép.'},
+    {"en": 'Implement proper authorization checks for every object access. Use indirect references.',
+     "vi": 'Kiểm tra phân quyền cho mọi lượt truy cập đối tượng. Dùng tham chiếu gián tiếp.'},
+    {"en": 'Implement anti-CSRF tokens for all state-changing operations.',
+     "vi": 'Áp dụng anti-CSRF token cho mọi thao tác làm thay đổi trạng thái.'},
+    {"en": 'Regenerate session ID after authentication. Use secure cookie attributes.',
+     "vi": 'Sinh lại mã phiên sau khi xác thực. Dùng thuộc tính cookie an toàn.'},
+    {"en": 'Add recommended security headers: CSP, X-Frame-Options, HSTS, X-Content-Type-Options.',
+     "vi": 'Thêm các security header được khuyến nghị: CSP, X-Frame-Options, HSTS, X-Content-Type-Options.'},
+    {"en": 'Validate and whitelist allowed URLs/domains. Block internal IP ranges and cloud metadata endpoints.',
+     "vi": 'Kiểm tra và chỉ cho phép URL/tên miền trong danh sách trắng. Chặn dải IP nội bộ và điểm cuối metadata đám mây.'},
+    {"en": 'Whitelist trusted origins and never combine credentials with a wildcard origin.',
+     "vi": 'Chỉ cho phép các origin tin cậy, và tuyệt đối không kết hợp credentials với origin ký tự đại diện.'},
+    {"en": 'Strip or encode CR/LF characters before including user input in HTTP headers.',
+     "vi": 'Loại bỏ hoặc mã hoá ký tự CR/LF trước khi đưa dữ liệu người dùng vào header HTTP.'},
+    {"en": 'Use a server-side canonical hostname and ignore untrusted Host overrides.',
+     "vi": 'Dùng tên máy chủ chuẩn cố định ở phía máy chủ và bỏ qua Host do bên ngoài ghi đè.'},
+    {"en": 'Verify JWT signatures server-side and reject the none algorithm.',
+     "vi": 'Xác thực chữ ký JWT ở phía máy chủ và từ chối thuật toán none.'},
+    {"en": 'Use parameterized NoSQL queries and validate operator characters.',
+     "vi": 'Dùng truy vấn NoSQL tham số hoá và kiểm tra các ký tự toán tử.'},
+    {"en": 'Avoid deserializing untrusted data; use safe formats such as JSON.',
+     "vi": 'Không giải tuần tự hoá dữ liệu không tin cậy; dùng định dạng an toàn như JSON.'},
+    {"en": 'Normalize request parsing between front-end and back-end servers.',
+     "vi": 'Chuẩn hoá cách phân tích request giữa máy chủ đầu vào và máy chủ xử lý.'},
+    {"en": 'Validate WebSocket origins, authenticate connections, and sanitize frame data.',
+     "vi": 'Kiểm tra origin của WebSocket, xác thực kết nối, và làm sạch dữ liệu trong từng khung truyền.'},
+
+    # --- reporter.py: câu dự phòng khi không khớp mẫu nào ----------------
+    {"en": "Finding is not fully verified and requires manual review to confirm exploitability.",
+     "vi": "Phát hiện chưa được xác minh đầy đủ, cần người kiểm lại để khẳng định có khai thác được hay không."},
+    {"en": "Apply remediation appropriate to the recorded CWE.",
+     "vi": "Áp dụng biện pháp khắc phục phù hợp với mã CWE đã ghi nhận."},
+    {"en": "{vuln} was confirmed at {url} via the '{param}' parameter.",
+     "vi": "Đã xác nhận {vuln} tại {url} qua tham số '{param}'."},
 ]
 
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
