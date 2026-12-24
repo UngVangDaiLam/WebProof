@@ -311,6 +311,7 @@
 var T = {
   confirm: {{ t('scan.confirm', target='__TARGET__')|tojson }},
   done: {{ t('scan.done_msg')|tojson }},
+  stopping: {{ t('scan.stopping')|tojson }},
   errorPrefix: {{ t('scan.error_prefix')|tojson }},
   failed: {{ t('scan.failed')|tojson }},
   feature: {{ t('scan.feature')|tojson }},
@@ -479,7 +480,18 @@ var T = {
   });
 
   stopBtn.addEventListener('click', function(){
-    fetch('/api/scan/stop', {method:'POST'}).then(function(){ stopPolling(); });
+    // Giữ nguyên polling và SSE: engine còn làm nốt rồi dựng báo cáo. Ngắt ở
+    // đây thì trang đứng hình, nút Quét bị khoá và không thấy kết quả.
+    stopBtn.disabled = true;
+    fetch('/api/scan/stop', {method:'POST'}).then(function(r){ return r.json(); }).then(function(data){
+      if(data.status === 'stop_requested'){
+        document.getElementById('prog-detail').textContent = T.stopping;
+        document.getElementById('scan-progress-text').textContent = T.stopping;
+      } else {
+        stopBtn.disabled = false;
+        if(data.detail) alert(data.detail);
+      }
+    }).catch(function(){ stopBtn.disabled = false; });
   });
 
   document.getElementById('select-all-checks').addEventListener('click', function(){
@@ -545,6 +557,7 @@ var T = {
         banner.classList.remove('active');
         banner.style.display = 'none';
         launchBtn.disabled = false;
+        stopBtn.disabled = false;
         document.getElementById('prog-bar').classList.remove('active');
         if(data.error){
           alert(T.failed + ' ' + data.error);
@@ -634,7 +647,6 @@ var T = {
   }
 
   form.addEventListener('submit', function(){ setTimeout(startSSE, 500); }, true);
-  stopBtn.addEventListener('click', function(){ setTimeout(stopSSE, 1000); });
 
   {% if scan_state.running %}startPolling(); detail.style.display=''; startSSE();{% endif %}
 })();

@@ -1,0 +1,4 @@
+# File .sh được mount thẳng vào container Linux. Git for Windows mặc định đổi
+# LF thành CRLF khi checkout, và bash trong container hỏng vì ký tự \r thừa.
+*.sh text eol=lf
+Dockerfile text eol=lf

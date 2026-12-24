@@ -10,6 +10,7 @@ from typing import Any
 from webproof import evidence as _evidence
 from webproof import evidence_capture as _capture
 from webproof.models import Finding, ScanResult
+from webproof.partial import incomplete_notice
 
 
 # Vector là template khởi điểm. Điểm luôn được tính từ vector bằng thư viện cvss.
@@ -403,6 +404,65 @@ def _scan_features_html(metadata: dict | None) -> str:
     return f'<table><tr><th>Feature</th><th>Status</th></tr>{rows}{extra}</table>{coverage}'
 
 
+_COV_TEXT = {
+    "vi": {"title": "Phạm vi quét", "urls": "Danh sách URL", "points": "Danh sách điểm chèn",
+           "method": "Phương thức", "param": "Tham số", "source": "Nguồn", "status": "Trạng thái",
+           "zap_yes": "Có chạy ZAP", "zap_no": "Không dùng ZAP", "spider": "URL do Spider tìm",
+           "alerts": "Cảnh báo ZAP", "scanned": "Đã quét", "partial": "Dở dang",
+           "pending": "Chưa quét"},
+    "en": {"title": "Scan coverage", "urls": "URL list", "points": "Injection point list",
+           "method": "Method", "param": "Parameter", "source": "Source", "status": "Status",
+           "zap_yes": "ZAP ran", "zap_no": "ZAP not used", "spider": "URLs found by Spider",
+           "alerts": "ZAP alerts", "scanned": "Scanned", "partial": "Partial",
+           "pending": "Not scanned"},
+}
+
+
+def _coverage_html(metadata: dict | None, lang: str) -> str:
+    """URL, điểm chèn và ZAP — để người đọc file HTML tự kiểm chứng phạm vi."""
+    meta = metadata or {}
+    cov = meta.get("coverage")
+    if not cov:
+        return ""      # báo cáo bản cũ không lưu danh sách
+    L = _COV_TEXT["en" if lang == "en" else "vi"]
+    zap = meta.get("zap") or {}
+    facts = [L["zap_yes"] + (f" {zap['version']}" if zap.get("version") else "")
+             if zap.get("used") else L["zap_no"]]
+    if zap.get("used"):
+        facts.append(f"{L['spider']}: {zap.get('spider_urls_found', 0)}")
+        if zap.get("alerts_surfaced") is not None:
+            facts.append(f"{L['alerts']}: {zap['alerts_surfaced']}")
+    url_status = cov.get("url_status") or {}
+
+    def state(value):
+        return _h(L.get(value, "—"))
+
+    urls = "".join(
+        f'<tr><td class="mono">{_h(u)}</td><td>{state(url_status.get(u))}</td></tr>'
+        for u in cov.get("crawled_urls") or [])
+    points = "".join(
+        f'<tr><td>{_h(p.get("method", ""))}</td><td class="mono">{_h(p.get("param") or "—")}</td>'
+        f'<td class="mono">{_h(p.get("url", ""))}</td><td>{_h(p.get("source") or "—")}</td>'
+        f'<td>{state(p.get("status"))}</td></tr>'
+        for p in cov.get("injection_points") or [])
+    return (
+        f'<h2 id="coverage">{L["title"]}</h2><p>{_h("; ".join(facts))}</p>'
+        f'<details><summary>{L["urls"]} ({len(cov.get("crawled_urls") or [])})</summary>'
+        f'<table><tr><th>URL</th><th>{L["status"]}</th></tr>{urls}</table></details>'
+        f'<details><summary>{L["points"]} ({len(cov.get("injection_points") or [])})</summary>'
+        f'<table><tr><th>{L["method"]}</th><th>{L["param"]}</th><th>URL</th>'
+        f'<th>{L["source"]}</th><th>{L["status"]}</th></tr>{points}</table></details>'
+    )
+
+
+def _incomplete_html(metadata: dict | None, lang: str) -> str:
+    text = incomplete_notice(metadata, lang)
+    return (
+        '<div style="margin:1rem 0;padding:1rem;border-radius:8px;'
+        f'background:#422006;border:1px solid #d97706;color:#fde68a">{_h(text)}</div>'
+    ) if text else ""
+
+
 def _waf_block_html(metadata: dict | None) -> str:
     """Banner cảnh báo khi phát hiện WAF hoặc nghi target chặn (kết quả có thể thiếu)."""
     if not metadata:
@@ -588,6 +648,7 @@ footer{{margin-top:3rem;padding-top:1rem;border-top:1px solid #334155;color:#647
 <p class="risk" id="risk-badge">Risk profile · evaluating</p>
 <p>Target: <strong class="mono">{_h(report["target"])}</strong> | Started: {_h(report["started_at"])} | Duration: {report["duration_sec"]:.1f}s</p>
 
+{_incomplete_html(report.get("scan_metadata"), lang)}
 <div class="metadata"><div><strong>Target</strong>{_h(report["target"])}</div><div><strong>Finished</strong>{_h(report["finished_at"])}</div><div><strong>Requests</strong>{report["requests_sent"]}</div><div><strong>Scope</strong>guarded</div></div>
 
 <nav class="toc"><strong>Contents</strong> · <a href="#scan-config">Scan configuration</a><a href="#summary">Executive summary</a><a href="#findings">Findings</a><a href="#details">Evidence details</a></nav>
@@ -601,6 +662,7 @@ footer{{margin-top:3rem;padding-top:1rem;border-top:1px solid #334155;color:#647
 </div>
 {_scan_features_html(report.get("scan_metadata"))}
 {_waf_block_html(report.get("scan_metadata"))}
+{_coverage_html(report.get("scan_metadata"), lang)}
 
 <h2 id="summary">Executive Summary</h2>
 {_llm_report_html(report.get("executive_summary", ""))}

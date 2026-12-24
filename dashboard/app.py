@@ -5,6 +5,7 @@ from __future__ import annotations
 import html as _html
 import json
 import logging
+import os
 import queue
 import re
 import threading
@@ -21,6 +22,7 @@ from dashboard import i18n
 from dashboard import architecture as arch
 from webproof import db
 from webproof import evidence as evidence_i18n
+from webproof.partial import incomplete_notice, load_partial
 
 logging.basicConfig(
     level=logging.INFO,
@@ -34,6 +36,9 @@ logger = logging.getLogger("webproof.dashboard")
 OUTPUT_DIR = Path("output")
 REPORT_PATH = OUTPUT_DIR / "results.json"
 CHECKPOINT_PATH = OUTPUT_DIR / "checkpoint.json"
+# Kết quả lưu dần của lần quét đang chạy. Còn file này sau khi khởi động lại
+# nghĩa là lần quét trước bị ngắt đột ngột.
+PARTIAL_PATH = OUTPUT_DIR / "partial.jsonl"
 CONFIG_PATH = Path("config.yaml")
 # SQLite: nơi tra cứu và so sánh giữa các lần quét. Chỉ giữ phần có cấu trúc —
 # request/response và ảnh chụp vẫn nằm ở file JSON và output/evidence/.
@@ -345,6 +350,7 @@ def inject_i18n():
         "lang": lang,
         "languages": i18n.LANGUAGES,
         "t": lambda key, **kw: i18n.translate(key, lang, **kw),
+        "incomplete_notice": lambda meta: incomplete_notice(meta, lang),
         # Nhãn cho khóa máy sinh trong dict `verification`; khóa lạ giữ nguyên.
         "tv": lambda key: i18n.verif_label(key, lang),
         # Chuỗi evidence do engine sinh. Evidence của ZAP là trích nguyên văn
@@ -831,12 +837,53 @@ def _same_host(a: str, b: str) -> bool:
     return bool(ha) and ha == hb
 
 
+def _save_scan(result, report: dict) -> None:
+    """Ghi results.json, bản HTML, bản lưu trữ và DB, rồi bỏ file lưu dần."""
+    from webproof.reporter import write_report, write_html_report
+
+    write_report(result, REPORT_PATH, report=report)
+    write_html_report(result, REPORT_PATH.with_suffix(".html"), report=report)
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    archive_path = REPORT_PATH.parent / f"results_{ts}.json"
+    write_report(result, archive_path, report=report)
+    # Báo cáo đã nằm trên đĩa, từ đây không cần bản lưu dần nữa. Xoá ở đây chứ
+    # không sớm hơn: phần LLM viết báo cáo cũng chạy lâu và có thể bị ngắt.
+    PARTIAL_PATH.unlink(missing_ok=True)
+
+    # report_path trỏ vào BẢN LƯU TRỮ chứ không phải results.json: results.json
+    # sẽ bị lần quét sau ghi đè, còn bản lưu trữ thì không — mà đó mới là nơi
+    # giữ request/response và ảnh chụp mà DB cố ý không chứa.
+    try:
+        with db.open_db(DB_PATH) as conn:
+            scan_id = db.save_report(conn, report, report_path=str(archive_path))
+        logger.info("Đã lưu vào DB: scan_id=%d", scan_id)
+    except Exception as e:
+        # Hỏng DB thì mất chỗ tra cứu, KHÔNG được làm hỏng cả lần quét.
+        logger.warning("Lưu DB lỗi (bỏ qua, báo cáo JSON vẫn đủ): %s", e)
+
+
+def recover_partial_scan() -> bool:
+    """Dựng báo cáo từ lần quét bị ngắt đột ngột, nếu có."""
+    try:
+        result = load_partial(PARTIAL_PATH)
+        if result is None:
+            return False
+        from webproof.reporter import result_to_dict
+        # Không gọi LLM: chạy lúc khởi động, Ollama có thể chưa sẵn sàng.
+        _save_scan(result, result_to_dict(result))
+        logger.info("Đã khôi phục lần quét bị ngắt: %d phát hiện", len(result.findings))
+        return True
+    except Exception as e:
+        logger.warning("Không khôi phục được lần quét bị ngắt: %s", e)
+        return False
+
+
 def _run_scan(scan_config: dict) -> None:
     try:
         from webproof.config_loader import load_config
         from webproof.engine import Engine
         from webproof.models import ScanConfig, DEFAULT_LLM_MODEL
-        from webproof.reporter import write_report, write_html_report, result_to_dict
+        from webproof.reporter import result_to_dict
         from webproof.llm_interface import create_adapter
 
         event_bus.publish("scan_started", {
@@ -938,6 +985,7 @@ def _run_scan(scan_config: dict) -> None:
             cfg,
             consent_fn=lambda _: True,
             checkpoint_path=CHECKPOINT_PATH,
+            partial_path=PARTIAL_PATH,
             progress_fn=on_progress,
             # Ảnh nằm dưới output/ nên route /output/<path> phục vụ được luôn,
             # không cần thêm route riêng.
@@ -958,7 +1006,6 @@ def _run_scan(scan_config: dict) -> None:
             "llm_lang": cfg.llm_lang,
         })
 
-        REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
         event_bus.publish("scan_progress", {
             "phase": "report",
             "detail": "Engine xong — bắt đầu tạo báo cáo (LLM enrichment)...",
@@ -968,24 +1015,7 @@ def _run_scan(scan_config: dict) -> None:
             event_bus.publish("scan_progress", {"phase": phase, "detail": detail})
 
         report = result_to_dict(result, llm=llm, progress_fn=report_progress)
-        write_report(result, REPORT_PATH, report=report)
-        write_html_report(result, REPORT_PATH.with_suffix(".html"), report=report)
-        ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        archive_path = REPORT_PATH.parent / f"results_{ts}.json"
-        write_report(result, archive_path, report=report)
-
-        # Lưu vào SQLite. report_path trỏ vào BẢN LƯU TRỮ chứ không phải
-        # results.json: results.json sẽ bị lần quét sau ghi đè, còn bản lưu trữ
-        # thì không — mà đó mới là nơi giữ request/response và ảnh chụp mà DB
-        # cố ý không chứa.
-        try:
-            with db.open_db(DB_PATH) as conn:
-                scan_id = db.save_report(conn, report, report_path=str(archive_path))
-            logger.info("Đã lưu vào DB: scan_id=%d", scan_id)
-        except Exception as e:
-            # Báo cáo JSON đã ghi xong và đầy đủ. Hỏng DB thì mất chỗ tra cứu,
-            # KHÔNG được làm hỏng cả lần quét vừa chạy hàng giờ.
-            logger.warning("Lưu DB lỗi (bỏ qua, báo cáo JSON vẫn đủ): %s", e)
+        _save_scan(result, report)
 
         logger.info("Scan completed: %d findings", len(result.findings))
 
@@ -996,6 +1026,7 @@ def _run_scan(scan_config: dict) -> None:
 
     except Exception as exc:
         logger.error("Scan failed: %s", exc)
+        recover_partial_scan()      # lỗi giữa chừng vẫn giữ phần đã quét
         _scan_state["error"] = str(exc)
         event_bus.publish("scan_error", {"error": str(exc)})
     finally:
@@ -1078,5 +1109,11 @@ def api_events():
     )
 
 
+# Chỉ khôi phục khi chạy như server, không phải khi test hay script import module.
+if os.environ.get("FLASK_RUN_FROM_CLI") == "true":
+    recover_partial_scan()
+
+
 if __name__ == "__main__":
+    recover_partial_scan()
     app.run(debug=True, port=5001)

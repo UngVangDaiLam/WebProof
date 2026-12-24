@@ -213,7 +213,7 @@ Dọn khi cần:
 ```bash
 docker system prune -a --volumes       # xoá image/volume không dùng. CẨN THẬN:
                                         # --volumes xoá cả ollama-data → phải
-                                        # tải lại model 5,4 GB
+                                        # tải lại model 1,9 GB
 docker system df                        # xem Docker đang chiếm bao nhiêu
 ```
 
@@ -269,7 +269,7 @@ Kiểm tra lại số luồng cho chắc (phải ra 12):
 |---|---|---|
 | `webproof` | `cpus: "8"` | `2G` |
 | `ollama` | `cpus: "4"` | `4G` |
-| `zap` | `cpus: "4"` | `1536M` |
+| `zap` | `cpus: "4"` | `4G` |
 | `bwapp` | `cpus: "4"` | `768M` |
 
 Và `OLLAMA_NUM_THREADS` đã là `"4"`.
@@ -317,13 +317,8 @@ ls docker-compose.yml config.bwapp.yaml webproof/db.py
 
 ### 3.2 Chỉnh cấu hình cho máy PC
 
-Trước khi dựng, sửa ba thứ trong repo cho khớp máy này:
-
-1. **`~/.wslconfig`** — đã làm ở [mục 2](#2-cấu-hình-ramcpu-cho-máy-ảo-wsl2).
-2. **Trần CPU trong `docker-compose.yml`** — [mục 2](#trần-cpu-trong-docker-composeyml-cũng-cần-hạ).
-3. **Model LLM**, nếu định dùng model nhỏ hơn — [mục 4](#đổi-model-sửa-đúng-hai-chỗ).
-
-Làm luôn ở đây để khỏi phải dựng lại stack hai lần.
+Chỉ cần `~/.wslconfig` ở [mục 2](#2-cấu-hình-ramcpu-cho-máy-ảo-wsl2). Trần CPU/RAM
+và model đã đặt sẵn trong repo, không phải sửa file nào.
 
 ### 3.3 Dựng
 
@@ -336,7 +331,7 @@ docker compose -f docker-compose.bwapp.yml up -d
 sleep 10
 curl -s "http://localhost:8081/install.php?install=yes" > /dev/null
 
-# Stack chính. Lần đầu sẽ tải 5,4 GB model — có thể 30-60 phút tuỳ mạng.
+# Stack chính. Lần đầu sẽ tải 1,9 GB model và vài GB image.
 # Lệnh này sẽ "treo" ở dòng ollama Waiting cho tới khi model tải xong.
 docker compose up -d
 ```
@@ -414,10 +409,9 @@ KV cache tốn `608 MiB + 576 MiB` ở ngữ cảnh 4096 — và kết quả là
 phải offload một phần sang CPU**, Ollama ngốn 712% CPU và 3,94 GB RAM. Card 6 GB
 sẽ offload nhiều hơn nữa.
 
-**Đã xử lý sẵn một phần trong repo:** `docker-compose.yml` giờ đặt
-`OLLAMA_CONTEXT_LENGTH: "2048"`. Prompt thật của WebProof đo được 443–471 token,
-nên 4096 là thừa gấp bốn. Cắt còn 2048 tiết kiệm khoảng 600 MB VRAM, đủ để thêm
-vài lớp model chạy trên GPU.
+Với `qwen2.5:3b`, repo đặt `OLLAMA_CONTEXT_LENGTH: "8192"`: prompt báo cáo tổng
+dài hơn 2048 token, để thấp là Ollama lặng lẽ cắt bớt. Nếu quay về `gemma2:9b`
+thì hạ xuống `4096` cho đỡ tốn VRAM.
 
 ### Dùng model nhỏ hơn
 
@@ -531,7 +525,7 @@ git push
 
 ```bash
 git pull
-python -m pytest -q                 # 634 test, khoảng 4 phút
+python -m pytest -q                 # hơn 645 test, khoảng 5 phút
 docker compose build webproof       # BẮT BUỘC nếu code Python đổi
 docker compose up -d webproof
 ```
@@ -549,9 +543,8 @@ docker compose up -d webproof
 
 ### Khi git pull báo conflict ở docker-compose.yml
 
-Máy PC cần trần CPU thấp hơn laptop ([mục 2](#trần-cpu-trong-docker-composeyml-cũng-cần-hạ))
-và có thể cần model khác ([mục 4](#đổi-model-sửa-đúng-hai-chỗ)). Những sửa đổi
-đó nằm trong file mà laptop cũng đụng tới, nên sẽ đụng độ. Hai cách:
+Cấu hình trong repo đã khớp máy PC nên bình thường không có conflict. Chỉ gặp khi
+bạn tự sửa file này trên PC, ví dụ để [đổi model](#đổi-model-sửa-đúng-ba-chỗ). Hai cách:
 
 **Cách nhanh** — tạm cất thay đổi local, kéo về, trả lại:
 
@@ -592,7 +585,9 @@ dựng máy này.
 
 ## 6. Để PC không ngủ giữa lúc quét
 
-Một lần quét bWAPP mất **1–2 tiếng**. PC ngủ là mất trắng.
+Một lần quét bWAPP mất **1–2 tiếng**. PC ngủ là lần quét đứt giữa chừng:
+phần đã quét được lưu dần và dashboard tự dựng lại báo cáo khi khởi động lại, nhưng
+không quét tiếp được, phải chạy lại từ đầu.
 
 ```
 Settings → System → Power & battery → Screen and sleep
@@ -770,7 +765,7 @@ Tất cả xanh thì bấm "Quét mới" trên dashboard là chạy được.
 | Ollama `unhealthy` sau khi **đổi model** | Model chưa tải xong, xem `docker compose logs -f ollama`. Healthcheck đã tự bám theo `OLLAMA_MODEL` nên không phải sửa |
 | LLM viết tiếng Việt cụt, lặp | Model 3B hơi nhỏ cho việc này → thử `qwen2.5:7b` ([mục 4](#dùng-model-nhỏ-hơn)) |
 | Ollama ngốn hàng trăm % CPU dù có GPU | Model to hơn VRAM nên offload một phần → đổi model nhỏ hơn |
-| Ollama `unhealthy` mãi lần đầu dựng | Đang tải 5,4 GB model. Xem `docker compose logs -f ollama` |
+| Ollama `unhealthy` mãi lần đầu dựng | Đang tải 1,9 GB model. Xem `docker compose logs -f ollama` |
 | bWAPP báo `Unknown database` | Chưa chạy `install.php` sau khi container được tạo mới |
 | Dashboard 200 nhưng sửa code không thấy đổi | Quên `docker compose build webproof` |
 | Quét chậm bất thường | Xem swap: `wsl -d docker-desktop -e free -m`. Swap đầy = thiếu RAM |

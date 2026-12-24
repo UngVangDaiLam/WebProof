@@ -255,7 +255,7 @@ def test_metadata_carries_injection_point_details():
     points = _run_with(_SpiderZap()).scan_metadata["coverage"]["injection_points"]
     assert points == [{
         "url": "http://127.0.0.1:8080/search", "method": "GET",
-        "param": "q", "source": "zap-spider",
+        "param": "q", "source": "zap-spider", "status": "scanned",
     }]
 
 

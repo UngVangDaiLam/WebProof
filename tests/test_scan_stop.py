@@ -266,3 +266,13 @@ def test_start_bao_ro_khi_lan_quet_truoc_dang_dung_do(client):
     r = c.post("/api/scan/start", json={"target": "http://127.0.0.1:8080"})
     assert r.status_code == 409
     assert "dừng dở" in r.get_json()["error"]
+
+
+def test_trang_quet_khong_ngat_theo_doi_khi_bam_dung(client):
+    """Engine còn dựng báo cáo sau khi nhận lệnh dừng; trang phải chờ kết quả."""
+    c, _ = client
+    html = c.get("/scan").get_data(as_text=True)
+    handler = html.split("stopBtn.addEventListener('click'", 1)[1].split("});\n\n", 1)[0]
+    assert "stopPolling()" not in handler
+    assert "stopSSE" not in handler
+    assert html.count("stopBtn.addEventListener('click'") == 1

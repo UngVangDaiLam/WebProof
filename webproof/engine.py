@@ -17,6 +17,8 @@ from webproof.auth import login
 from webproof.consent import confirm_scan
 from webproof.http_client import EmergencyStopError, ScopeGuard
 from webproof.models import Finding, ScanConfig, ScanResult, Session
+from webproof.partial import (PARTIAL, PENDING, SCANNED, PartialLog,
+                              build_coverage)
 from webproof.scanner import Detector
 from webproof.verifier import Verifier
 from webproof.zap_client import ZapClient
@@ -257,6 +259,7 @@ class Engine:
         login_fn=login,
         consent_fn=confirm_scan,
         checkpoint_path: str | Path | None = None,
+        partial_path: str | Path | None = None,
         # Thư mục chứa ảnh chụp. None = không chụp — mặc định tắt để test và
         # lần chạy không có trình duyệt không bị kéo Chromium vào.
         screenshot_dir: str | Path | None = None,
@@ -270,6 +273,7 @@ class Engine:
         self.login_fn = login_fn
         self.consent_fn = consent_fn
         self.checkpoint_path = Path(checkpoint_path) if checkpoint_path else None
+        self.partial_path = Path(partial_path) if partial_path else None
         self.screenshot_dir = Path(screenshot_dir) if screenshot_dir else None
         self._progress = progress_fn or (lambda phase, detail, **kw: None)
         # Người dùng bấm "Dừng". Khác với guard.halted (target chặn ta, hoặc
@@ -513,6 +517,49 @@ class Engine:
             refuted: list[dict] = []
 
             total_points = len(points)
+            point_status = [PENDING] * total_points
+            try:
+                spider_urls = sorted(set(getattr(zap, "_last_spider_urls", None) or []))
+            except TypeError:
+                spider_urls = []
+            coverage = build_coverage(points, point_status, spider_urls)
+            zap_info["spider_urls_found"] = len(spider_urls)
+            # Điểm chèn đến từ đâu: "zap-spider"/"zap-client" là công của ZAP,
+            # "script" là của crawler nội bộ. Không ghi thì con số là con số mù.
+            zap_info["points_by_source"] = coverage["points_by_source"]
+            # Phần metadata đã biết trước khi detect, dùng chung cho báo cáo và
+            # file lưu dần (dựng lại báo cáo nếu bị ngắt đột ngột).
+            base_meta = {
+                "scan_mode": self.cfg.scan_mode,
+                # Ngôn ngữ của lần quét: reporter dùng để dịch evidence cho
+                # khớp với phần LLM đã viết, không phải đổi chữ ký hàm.
+                "llm_lang": self.cfg.llm_lang,
+                "enabled_checks": list(self.cfg.enabled_checks),
+                "total_checks_available": 22,
+                "features": {
+                    "evasion": mf["evasion"],
+                    "fuzzer": mf["fuzzer"],
+                    "deep_recon": mf["deep_recon"],
+                    "llm_detect": mf["llm_detect"] and self.cfg.use_llm,
+                    "oob_listener": mf["oob"],
+                    "traffic_simulation": mf["traffic_sim"],
+                    "time_based_blind": mf["time_based"],
+                    "passive_only": mf["passive_only"],
+                },
+                "evasion_depth": mf["evasion_depth"],
+                "fuzzer_depth": mf["fuzzer_depth"],
+                "time_delay": mf["time_delay"],
+            }
+            partial_log = PartialLog(self.partial_path)
+            partial_log.start(result=ScanResult(
+                target=self.cfg.target, started_at=started_at, finished_at=_timestamp(),
+                duration_sec=0.0, urls_crawled=len(coverage["crawled_urls"]),
+                injection_points=total_points, requests_sent=guard.requests_sent,
+                findings=(_findings_from_recon(recon_summary, self.cfg.target)
+                          if recon_summary else []),
+                scan_metadata={**base_meta, "coverage": coverage, "zap": zap_info},
+                recon_summary=recon_summary or {},
+            ))
             workers = max(1, min(_DETECT_CONCURRENCY, total_points))
             logger.info("=== DETECT PHASE: %d points, %d luồng song song, checks=%s, passive_only=%s ===",
                         total_points, workers, list(self.cfg.enabled_checks)[:5], mf["passive_only"])
@@ -523,7 +570,9 @@ class Engine:
             result_lock = threading.Lock()
             progress_state = {"done": 0}
 
-            def _process_point(point):
+            def _process_point(item):
+                index, point = item
+                status = SCANNED
                 # Hai lý do bỏ điểm chèn này: target đang chặn/quá tải
                 # (guard.halted), hoặc người dùng bấm Dừng (_stop_event).
                 # Trả về êm thay vì ném: pool.map chạy hết danh sách rồi kết
@@ -534,22 +583,26 @@ class Engine:
                 try:
                     candidates = detector.find_candidates(point)
                 except EmergencyStopError:
+                    point_status[index] = PARTIAL
                     return
                 except httpx.HTTPError as e:
                     logger.warning("  %s param=%s → bỏ qua (lỗi HTTP: %s)",
                                    point.url[:60], point.param, type(e).__name__)
                     candidates = []
+                    status = PARTIAL
                 local_findings: list[Finding] = []
                 local_refuted: list[dict] = []
                 for candidate in candidates:
                     try:
                         verdict = verifier.verify(candidate, point)
                     except EmergencyStopError:
+                        status = PARTIAL
                         break
                     except httpx.HTTPError as e:
                         logger.warning("    Verify bỏ qua %s tại %s param=%s (lỗi HTTP: %s)",
                                        candidate.vuln_type, candidate.url[:50],
                                        candidate.param, type(e).__name__)
+                        status = PARTIAL
                         continue
                     if verdict == "refuted":
                         local_refuted.append({
@@ -560,7 +613,11 @@ class Engine:
                         })
                     else:
                         local_findings.append(candidate)
+                # Ghi đĩa ngoài result_lock: fsync không được bắt các luồng khác chờ.
+                partial_log.point(index, status, local_findings, local_refuted,
+                                  guard.requests_sent)
                 with result_lock:
+                    point_status[index] = status
                     findings.extend(local_findings)
                     refuted.extend(local_refuted)
                     for candidate in local_findings:
@@ -575,7 +632,7 @@ class Engine:
                     self._write_checkpoint(done, total_points, guard.requests_sent)
 
             with ThreadPoolExecutor(max_workers=workers) as pool:
-                list(pool.map(_process_point, points))
+                list(pool.map(_process_point, enumerate(points)))
 
             if hasattr(zap, "surface_alerts"):
                 surface = zap.surface_alerts(self.cfg.target)
@@ -625,22 +682,10 @@ class Engine:
                     f"Cảnh báo: {guard.blocked_reason}")
                 logger.warning("Target nghi bị chặn: %s", guard.blocked_reason)
 
-            crawled_urls = sorted({point.url for point in points})
-            urls_crawled = len(crawled_urls)
-            try:
-                spider_urls = sorted(set(getattr(zap, "_last_spider_urls", None) or []))
-            except TypeError:
-                spider_urls = []
-            zap_info["spider_urls_found"] = len(spider_urls)
             zap_info["alerts_surfaced"] = sum(
                 1 for f in findings if f.source == "zap-alert")
-            # Điểm chèn đến từ đâu: "zap-spider"/"zap-client" là công của ZAP,
-            # "script" là của crawler nội bộ. Người đọc báo cáo cần biết công cụ
-            # nào đóng góp phần nào, nếu không "145 điểm chèn" là con số mù.
-            by_source: dict[str, int] = {}
-            for pt in points:
-                by_source[pt.source] = by_source.get(pt.source, 0) + 1
-            zap_info["points_by_source"] = by_source
+            coverage = build_coverage(points, point_status, spider_urls)
+            urls_crawled = len(coverage["crawled_urls"])
             coverage_warning = _coverage_warning(
                 urls_crawled, len(points), recon_summary, bool(guard.blocked))
             if coverage_warning:
@@ -660,25 +705,7 @@ class Engine:
                 findings=findings,
                 refuted=refuted,
                 scan_metadata={
-                    "scan_mode": self.cfg.scan_mode,
-                    # Ngôn ngữ của lần quét: reporter dùng để dịch evidence cho
-                    # khớp với phần LLM đã viết, không phải đổi chữ ký hàm.
-                    "llm_lang": self.cfg.llm_lang,
-                    "enabled_checks": list(self.cfg.enabled_checks),
-                    "total_checks_available": 22,
-                    "features": {
-                        "evasion": mf["evasion"],
-                        "fuzzer": mf["fuzzer"],
-                        "deep_recon": mf["deep_recon"],
-                        "llm_detect": mf["llm_detect"] and self.cfg.use_llm,
-                        "oob_listener": mf["oob"],
-                        "traffic_simulation": mf["traffic_sim"],
-                        "time_based_blind": mf["time_based"],
-                        "passive_only": mf["passive_only"],
-                    },
-                    "evasion_depth": mf["evasion_depth"],
-                    "fuzzer_depth": mf["fuzzer_depth"],
-                    "time_delay": mf["time_delay"],
+                    **base_meta,
                     "waf_detected": guard.waf_detected,
                     "blocked": guard.blocked,
                     "blocked_reason": guard.blocked_reason,
@@ -693,16 +720,7 @@ class Engine:
                     # Độ phủ dạng DANH SÁCH, không chỉ con số: báo cáo phải nói rõ
                     # đã chạm tới URL nào và tiêm vào tham số nào, nếu không người
                     # đọc không kiểm chứng được phạm vi quét.
-                    "coverage": {
-                        "crawled_urls": crawled_urls,
-                        "spider_urls": spider_urls,
-                        "injection_points": [
-                            {"url": pt.url, "method": pt.method.upper(),
-                             "param": pt.param, "source": pt.source}
-                            for pt in points
-                        ],
-                        "points_by_source": by_source,
-                    },
+                    "coverage": coverage,
                     "zap": zap_info,
                 },
                 recon_summary=recon_summary,

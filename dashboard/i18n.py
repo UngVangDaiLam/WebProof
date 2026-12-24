@@ -135,10 +135,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "cov.src_zap_client": {"vi": "ZAP AJAX Spider", "en": "ZAP AJAX Spider"},
     "cov.src_zap_alert": {"vi": "Cảnh báo ZAP", "en": "ZAP alert"},
     "cov.src_script": {"vi": "Crawler nội bộ", "en": "Built-in crawler"},
-    "cov.url_list": {"vi": "Danh sách URL đã quét", "en": "Scanned URL list"},
+    "cov.url_list": {"vi": "Danh sách URL", "en": "URL list"},
     "cov.point_list": {"vi": "Danh sách điểm chèn", "en": "Injection point list"},
     "cov.param": {"vi": "Tham số", "en": "Parameter"},
     "cov.source": {"vi": "Nguồn", "en": "Source"},
+    "cov.state": {"vi": "Trạng thái", "en": "Status"},
+    "cov.scanned": {"vi": "Đã quét", "en": "Scanned"},
+    "cov.partial": {"vi": "Dở dang", "en": "Partial"},
+    "cov.pending": {"vi": "Chưa quét", "en": "Not scanned"},
     "cov.url": {"vi": "URL", "en": "URL"},
     "cov.no_data": {
         "vi": "Báo cáo này lưu từ bản cũ nên chỉ có số lượng, chưa có danh sách URL và điểm chèn. Quét lại sẽ ghi đầy đủ.",
@@ -457,6 +461,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "scan.confirm": {
         "vi": "Xác nhận bạn được phép quét {target}?",
         "en": "Confirm authorized scan of {target}?",
+    },
+    "scan.stopping": {
+        "vi": "Đang dừng: làm nốt các điểm đang dở rồi tạo báo cáo...",
+        "en": "Stopping: finishing in-flight points, then building the report...",
     },
     "scan.done_msg": {"vi": "Quét hoàn tất!", "en": "Scan complete!"},
     "scan.error_prefix": {"vi": "Lỗi:", "en": "Error:"},

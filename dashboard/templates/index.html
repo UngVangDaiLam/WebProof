@@ -9,6 +9,9 @@
 </div>
 {% endif %}
 
+{% set incomplete = incomplete_notice(report.scan_metadata) %}
+{% if incomplete %}<div class="archive-bar" role="status"><span>{{ incomplete }}</span></div>{% endif %}
+
 {% set s = report.summary %}
 {% set total = s.get('total', 0) %}
 {% set verified = s.get('verified', 0) %}
@@ -270,6 +273,8 @@
 {% set pts = cov.get('injection_points', []) %}
 {% set by_src = cov.get('points_by_source', {}) %}
 {% set src_names = {'zap-spider': t('cov.src_zap_spider'), 'zap-client': t('cov.src_zap_client'), 'zap-alert': t('cov.src_zap_alert'), 'script': t('cov.src_script')} %}
+{% set url_status = cov.get('url_status', {}) %}
+{% set state_names = {'scanned': t('cov.scanned'), 'partial': t('cov.partial'), 'pending': t('cov.pending')} %}
 {% set ROW_CAP = 500 %}
 <section class="panel">
   <div class="panel-heading">
@@ -287,7 +292,7 @@
         <span class="chip chip-accent">{{ t('cov.zap_used') }}</span>
         {% if zap.get('version') %}<span class="chip">{{ t('cov.zap_version') }} {{ zap.version }}</span>{% endif %}
         <span class="chip">{{ t('cov.spider_urls') }}: {{ zap.get('spider_urls_found', 0) }}</span>
-        <span class="chip">{{ t('cov.alerts') }}: {{ zap.get('alerts_surfaced', 0) }}</span>
+        {% if zap.get('alerts_surfaced') is not none %}<span class="chip">{{ t('cov.alerts') }}: {{ zap.alerts_surfaced }}</span>{% endif %}
         {% else %}
         <span class="chip chip-warn">{{ t('cov.zap_not_used') }}</span>
         {% endif %}
@@ -314,10 +319,10 @@
     <h4>{{ t('cov.url_list') }} <span class="count-tag">{{ crawled|length }}</span></h4>
     <div class="table-shell table-scroll">
       <table class="plain-table">
-        <thead><tr><th style="width:3rem">#</th><th>{{ t('cov.url') }}</th></tr></thead>
+        <thead><tr><th style="width:3rem">#</th><th>{{ t('cov.url') }}</th>{% if url_status %}<th>{{ t('cov.state') }}</th>{% endif %}</tr></thead>
         <tbody>
         {% for u in crawled[:ROW_CAP] %}
-          <tr><td>{{ loop.index }}</td><td><code>{{ u }}</code></td></tr>
+          <tr><td>{{ loop.index }}</td><td><code>{{ u }}</code></td>{% if url_status %}<td>{{ state_names.get(url_status.get(u), '—') }}</td>{% endif %}</tr>
         {% endfor %}
         </tbody>
       </table>
@@ -331,7 +336,7 @@
     <h4>{{ t('cov.point_list') }} <span class="count-tag">{{ pts|length }}</span></h4>
     <div class="table-shell table-scroll">
       <table class="plain-table">
-        <thead><tr><th style="width:3rem">#</th><th>{{ t('common.method') }}</th><th>{{ t('cov.param') }}</th><th>{{ t('cov.url') }}</th><th>{{ t('cov.source') }}</th></tr></thead>
+        <thead><tr><th style="width:3rem">#</th><th>{{ t('common.method') }}</th><th>{{ t('cov.param') }}</th><th>{{ t('cov.url') }}</th><th>{{ t('cov.source') }}</th>{% if url_status %}<th>{{ t('cov.state') }}</th>{% endif %}</tr></thead>
         <tbody>
         {% for pt in pts[:ROW_CAP] %}
           <tr>
@@ -340,6 +345,7 @@
             <td><code>{{ pt.param or '—' }}</code></td>
             <td><code>{{ pt.url }}</code></td>
             <td>{{ src_names.get(pt.source, pt.source or '—') }}</td>
+            {% if url_status %}<td>{{ state_names.get(pt.status, '—') }}</td>{% endif %}
           </tr>
         {% endfor %}
         </tbody>

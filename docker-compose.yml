@@ -17,8 +17,11 @@ services:
     # Nới seccomp để Firefox khởi động được (chỉ dùng trong lab nội bộ).
     security_opt:
       - seccomp=unconfined
+    # -Xmx phải truyền ở đây: zap.sh không đọc JAVA_OPTS. Thiếu nó, zap.sh có thể
+    # lấy 1/4 RAM của cả máy ảo (6 GB trên PC) và bị kill vì vượt trần bên dưới.
+    # Phần trần dư ra dành cho Firefox headless.
     command: >
-      zap.sh -daemon -host 0.0.0.0 -port 8090
+      zap.sh -Xmx2g -daemon -host 0.0.0.0 -port 8090
       -config api.addrs.addr.name=.* -config api.addrs.addr.regex=true
       -config api.disablekey=false -config api.key=${WEBPROOF_ZAP_KEY:-webproof-dev-key}
       -config insights.exitAuto=false
@@ -27,16 +30,13 @@ services:
     # bị gắn cờ unhealthy dù API vẫn trả lời bình thường. Trỏ đúng cổng.
     environment:
       ZAP_PORT: "8090"
-      # ZAP là Java: không giới hạn heap thì JVM tự lấy 1/4 RAM máy ảo và
-      # giữ luôn. Ghim 1 GB cho khớp với trần 1,5 GB bên dưới.
-      JAVA_OPTS: "-Xmx1g"
     ports: ["8090:8090"]
     networks: [webproof-net]
     deploy:
       resources:
         limits:
           cpus: "4"
-          memory: 1536M
+          memory: 4G
 
   ollama:
     image: ollama/ollama:latest
@@ -53,10 +53,10 @@ services:
       # qwen2.5:3b nặng 1,9 GB → nằm trọn trong 6 GB VRAM của GTX 1660S,
       # khác hẳn gemma2:9b (5,4 GB) phải đẩy bớt layer xuống CPU.
       OLLAMA_MODEL: qwen2.5:3b
-      # Ngữ cảnh 4096 là thừa: prompt thật của WebProof đo được 443-471 token.
-      # Mỗi nửa ngữ cảnh cắt đi là bớt ~600 MB KV cache trong VRAM, tức thêm
-      # vài lớp model được chạy trên GPU thay vì CPU. Quan trọng với card 6 GB.
-      OLLAMA_CONTEXT_LENGTH: "2048"
+      # Prompt từng phát hiện chỉ ~450 token, nhưng prompt báo cáo tổng dài cỡ
+      # 6.700 ký tự cộng 900 token đầu ra: 2048 không đủ, Ollama sẽ lặng lẽ cắt.
+      # Model 3B còn dư nhiều VRAM trên card 6 GB nên để rộng.
+      OLLAMA_CONTEXT_LENGTH: "8192"
       # Giữ model trong VRAM/RAM giữa các lần gọi. Trước đây model bị nhả ra
       # rồi nạp lại liên tục trong một lần quét — mỗi lần nạp lại là một đợt
       # ngốn RAM + CPU, đúng lúc scanner đang chạy. Nạp một lần rồi giữ.

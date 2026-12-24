@@ -14,6 +14,7 @@ from typing import Protocol
 import httpx
 
 from webproof.models import DEFAULT_LLM_MODEL
+from webproof.partial import incomplete_notice
 from webproof.payloads import safety_filter
 
 logger = logging.getLogger("webproof.llm_interface")
@@ -659,6 +660,9 @@ Write in professional tone suitable for a CTO or security manager. Be direct —
                                  + "\n".join(f"- {p}" for p in parts))
 
         notes = []
+        incomplete = incomplete_notice(meta, self.lang)
+        if incomplete:
+            notes.append(incomplete)   # để LLM không viết như thể đã quét đủ
         if meta.get("coverage_warning"):
             notes.append(f"{L['coverage']}: {meta['coverage_warning']}")
         if meta.get("waf_detected"):

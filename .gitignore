@@ -24,6 +24,7 @@ htmlcov/
 output/results*.json
 output/results*.html
 output/checkpoint.json
+output/partial*.jsonl
 output/screenshots/
 # Ảnh chụp bằng chứng: sinh ra từ mỗi lần quét, có thể rất nhiều.
 output/evidence/
