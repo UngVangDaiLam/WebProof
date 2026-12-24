@@ -70,6 +70,14 @@ _SYSTEM_PROMPT = (
 LANGUAGES = ("vi", "en")
 DEFAULT_LANG = "vi"
 
+# Trần độ dài đầu ra cho MỌI lần gọi. Không đặt thì Ollama sinh tới khi model tự
+# dừng, mà model 3B hay lặp vô tận: đo ngày 24/12/2026, một lời gọi gợi ý payload
+# sinh hơn 25.000 token tới khi hết giờ 360 giây. Ollama phục vụ từng yêu cầu một
+# nên các luồng quét khác xếp hàng phía sau cũng hết giờ theo.
+_DEFAULT_MAX_TOKENS = 1024
+# 10 payload, mỗi payload một dòng ngắn; bên gọi chỉ dùng 5 cái đầu.
+_PAYLOAD_MAX_TOKENS = 400
+
 
 def _norm_lang(lang: str | None) -> str:
     return lang if lang in LANGUAGES else DEFAULT_LANG
@@ -248,11 +256,12 @@ class OllamaLLM:
         return self._generate(prompt + _LANG_DIRECTIVE[self.lang], **kw)
 
     def _generate(self, prompt: str, *, system: str = _SYSTEM_PROMPT,
-                  json_mode: bool = False, max_tokens: int | None = None,
+                  json_mode: bool = False, max_tokens: int = _DEFAULT_MAX_TOKENS,
                   temperature: float = 0.3) -> str:
-        options = {"temperature": temperature, "top_p": 0.9}
-        if max_tokens:
-            options["num_predict"] = max_tokens  # chặn độ dài output → bounded thời gian
+        options = {
+            "temperature": temperature, "top_p": 0.9,
+            "num_predict": max_tokens,  # chặn độ dài output → bounded thời gian
+        }
         payload = {
             "model": self.model,
             "system": system,
@@ -316,7 +325,7 @@ class OllamaLLM:
 
 Return ONLY the payloads, one per line. No explanations, no numbering, no markdown."""
 
-        raw = self._generate(prompt)
+        raw = self._generate(prompt, max_tokens=_PAYLOAD_MAX_TOKENS)
         return safety_filter(_clean_payload_lines(raw))
 
     def explain_block(self, facts: dict) -> str:

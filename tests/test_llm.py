@@ -69,6 +69,35 @@ class TestOllamaLLM:
         assert result == ""
 
 
+class TestOutputCap:
+    """Mọi lời gọi phải có num_predict: thiếu nó model nhỏ có thể sinh không dừng."""
+
+    @pytest.mark.parametrize("call", [
+        lambda llm: llm.suggest_payloads({"check_id": "sqli"}),
+        lambda llm: llm.describe_impact({"vuln_type": "sqli"}),
+        lambda llm: llm.suggest_remediation({"vuln_type": "sqli"}),
+        lambda llm: llm.explain_block({}),
+        lambda llm: llm.analyze_patterns([{"check_id": "sqli"}]),
+        lambda llm: llm.suggest_exploit_chains([{"check_id": "sqli"}]),
+        lambda llm: llm.correlate_severity([{"check_id": "sqli"}]),
+        lambda llm: llm.executive_summary({}),
+        lambda llm: llm.full_report({}),
+    ])
+    def test_every_call_caps_output(self, call):
+        resp = MagicMock()
+        resp.json.return_value = {"response": "{}"}
+        with patch("webproof.llm_interface.httpx.post", return_value=resp) as mock_post:
+            call(OllamaLLM(model="test-model"))
+        assert 0 < mock_post.call_args.kwargs["json"]["options"]["num_predict"] <= 1024
+
+    def test_payload_suggestion_is_short(self):
+        resp = MagicMock()
+        resp.json.return_value = {"response": "' OR 1=1"}
+        with patch("webproof.llm_interface.httpx.post", return_value=resp) as mock_post:
+            OllamaLLM(model="test-model").suggest_payloads({"check_id": "sqli"})
+        assert mock_post.call_args.kwargs["json"]["options"]["num_predict"] <= 400
+
+
 class TestCreateAdapter:
     def test_use_llm_false_returns_null(self):
         adapter = create_adapter({"use_llm": False})

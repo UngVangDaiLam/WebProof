@@ -61,8 +61,8 @@ def test_missing_payload_says_so_instead_of_blank():
 
 def test_source_is_shown():
     """96/427 phát hiện là cảnh báo ZAP; trước đây trông y hệt phát hiện của ta."""
-    assert "Cảnh báo ZAP" in _render(_finding(source="zap-alert"))
-    assert "Bộ dò nội bộ" in _render(_finding(source="script"))
+    assert "ZAP — quét bề mặt" in _render(_finding(source="zap-alert"))
+    assert "Bộ dò WebProof" in _render(_finding(source="webproof-detector"))
 
 
 def test_check_id_is_shown():

@@ -58,6 +58,11 @@ class ScanConfig:
     rate_limit: float             # req/giây
     scan_mode: str                # "passive" | "safe" | "moderate" | "full" | "aggressive"
     max_pages: int = 0            # 0 = không giới hạn (ZAP Spider tự quyết)
+    # Số injection point quét song song. Luồng chỉ giúp trong lúc CHỜ mạng (Python chỉ
+    # cho một luồng tính toán mỗi lúc), nên giá trị đúng phụ thuộc sức của target chứ
+    # không phải số nhân CPU. Mặc định 4: target nhỏ (Apache/PHP một tiến trình, trang
+    # chạy ping/bcrypt/SQL nặng) đã đuối ở mức cao hơn.
+    detect_concurrency: int = 4
     simulate_traffic: bool = False
     # Bỏ qua injection point có URL khớp 1 trong các pattern (substring, case-insensitive).
     # Vd ["brute", "login.php", "setup.php"] để tránh endpoint chậm/nguy hiểm.
@@ -74,6 +79,10 @@ class ScanConfig:
             raise ValueError(
                 f"scan_mode phải là một trong {SCAN_MODES}, nhận: {self.scan_mode!r}"
             )
+        if not 1 <= self.detect_concurrency <= 32:
+            raise ValueError(
+                f"detect_concurrency phải trong 1..32, nhận: {self.detect_concurrency!r}"
+            )
         if self.llm_lang not in ("vi", "en"):
             raise ValueError(
                 f"llm_lang phải là 'vi' hoặc 'en', nhận: {self.llm_lang!r}"
@@ -86,7 +95,8 @@ class InjectionPoint:
     method: str                   # GET | POST
     param: str
     params: dict[str, str]
-    source: str                   # "zap-spider" | "zap-client" | "zap-alert" | "script"
+    source: str                   # nguồn phát hiện: "webproof-detector" | "zap-alert" | "recon"
+                                  # (điểm chèn dùng nguồn crawl riêng: "zap-spider"/"zap-params"/"form-scrape"…)
 
 
 @dataclass

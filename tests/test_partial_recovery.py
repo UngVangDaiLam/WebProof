@@ -75,7 +75,7 @@ def test_bi_kill_van_dung_lai_duoc_bao_cao(out):
     assert meta["scan_mode"] == "moderate"
     done = meta["coverage"]["points_scanned"]
     assert 0 < done < 40
-    assert len([f for f in report["findings"] if f["source"] == "script"]) == done
+    assert len([f for f in report["findings"] if f["source"] == "webproof-detector"]) == done
     assert (out / "results.html").is_file()
     assert len(list(out.glob("results_*.json"))) == 1
     with db.open_db(out / "webproof.db") as conn:

@@ -123,6 +123,363 @@
 
 ---
 
+## #8 — LLM sinh chữ không dừng, kéo cả lần quét đứng lại ✅
+
+- **Dấu hiệu:** quét full/aggressive gần như đứng yên (đo 24/12/2026: 3/136 điểm sau
+  8 phút); log có `Ollama không phản hồi: timed out` hàng loạt cùng một giây; GPU ~92%.
+- **Nguyên nhân gốc:** `suggest_payloads` không đặt `num_predict`. Model 3B rơi vào lặp,
+  sinh hơn 25.000 token cho tới khi hết `llm_timeout` (360 giây). `OLLAMA_NUM_PARALLEL=1`
+  nên các luồng quét khác xếp hàng phía sau và hết giờ cùng lúc.
+- **Cách sửa:** mọi lời gọi có trần `_DEFAULT_MAX_TOKENS`; gợi ý payload dùng trần ngắn
+  hơn `_PAYLOAD_MAX_TOKENS`.
+- **File:** [webproof/llm_interface.py](../webproof/llm_interface.py) — `_generate`.
+- **Test bảo vệ:** `TestOutputCap` trong [tests/test_llm.py](../tests/test_llm.py).
+
+---
+
+## #9 — Một trang redirect vòng lặp làm chết cả lần quét ✅
+
+- **Dấu hiệu:** quét dừng với lỗi `Quá 5 lần redirect: <url>`.
+- **Nguyên nhân gốc:** `TooManyRedirectsError` kế thừa `Exception`, trong khi scanner và
+  engine chỉ cô lập họ `httpx.HTTPError`, nên lỗi của một trang nổi lên tận engine.
+- **Cách sửa:** cho nó kế thừa `httpx.TooManyRedirects`. Điểm chèn đó được ghi là quét dở.
+- **File:** [webproof/http_client.py](../webproof/http_client.py).
+- **Test bảo vệ:** `test_redirect_loop_on_one_page_does_not_kill_the_scan`.
+
+## #10 — Sai/thiếu dữ liệu trong báo cáo ✅
+
+- SSTI đã xác minh không có điểm CVSS (thiếu mẫu) → thêm mẫu, CWE-1336, WSTG-INPV-18.
+- XSS stored bị chấm bằng mẫu reflected (nhánh stored không bao giờ chạy tới).
+- Host header: dấu hiệu tô bằng chứng ghi nhầm marker ngẫu nhiên thay vì giá trị phản chiếu.
+- **Test bảo vệ:** `test_verified_ssti_is_scored`, `test_every_detector_check_has_cvss_template`,
+  `test_stored_xss_uses_its_own_vector`, `test_host_header_marker_is_the_reflected_value`.
+
+---
+
+## #11 — Bỏ sót phần lớn trang chức năng của bWAPP ✅
+
+- **Dấu hiệu:** quét bWAPP chỉ thấy 34/125 trang trong menu bug (đo 24/12/2026); không có
+  trang nào của nhóm xss, sm, csrf, lfi, ssrf, xxe.
+- **Nguyên nhân gốc:** `discover_authenticated_urls` chỉ thử 40 mục đầu của mỗi menu, mà
+  menu bWAPP có 159 mục. Menu lặp trên mọi trang nên phần ngân sách còn lại bị gửi trùng.
+- **Cách sửa:** nâng trần (300 mục, 400 lần gửi), không gửi lại menu điều hướng đã đi hết,
+  ghi cảnh báo khi chạm trần.
+- **File:** [webproof/recon.py](../webproof/recon.py) — `discover_authenticated_urls`.
+- **Test bảo vệ:** `test_long_menu_is_followed_to_the_end`,
+  `test_same_menu_on_other_pages_is_not_resubmitted`.
+
+---
+
+## #12 — Tìm URL phụ thuộc vào kiểu web lab, bỏ sót trên web khác ✅
+
+Đo trên web mẫu trong bộ nhớ (không phải web thật): trang 5/11 → 11/11, tham số 3/7 → 7/7.
+
+- Cùng tên tham số ở nhiều trang (`/news?id=`, `/user?id=`) bị gộp thành một điểm chèn
+  → lấy tham số theo từng URL, phân biệt cả `index.php?page=a` và `?page=b`.
+- Regex chỉ hiểu thuộc tính có nháy → dùng `html.parser` (không nháy, `&amp;`, `<base>`,
+  iframe, form không đóng, `<button name>`).
+- Web trả 200 cho mọi URL làm recon báo hàng trăm đường dẫn giả → `drop_catch_all`.
+- Hàng nghìn trang cùng dạng (`/product/1..n`) ăn hết ngân sách → chỉ lấy trang đại diện.
+- Đọc thêm: đường dẫn trong JavaScript, sitemap index, sitemap khai trong robots.txt.
+- Target có thư mục con bị ghép sai URL seed → `urljoin`.
+- **An toàn:** crawler và ZAP Spider không ghé link đăng xuất/xoá.
+- **Giới hạn còn lại:** thân request JSON và GraphQL chưa được fuzz.
+- **File:** [webproof/url_discovery.py](../webproof/url_discovery.py), `recon.py`,
+  `zap_client.py`, `engine.py`. **Test:** [tests/test_url_discovery.py](../tests/test_url_discovery.py).
+
+---
+
+## #13 — Form dùng chung bị quét lại trên từng trang; dashboard đọc trúng checkpoint rỗng ✅
+
+- **Dấu hiệu:** bWAPP có 359 điểm chèn nhưng 259 là hai menu `bug` và `security_level`
+  lặp trên mọi trang; log có `JSONDecodeError` ở `/api/scan/status`.
+- **Cách sửa:** form giống hệt nhau có trên ≥ 10 trang và ≥ 30% số trang có form thì chỉ quét
+  3 trang đại diện. Checkpoint ghi qua file tạm rồi đổi tên, dashboard chịu được file hỏng.
+- **Đánh đổi:** trang xử lý riêng form chung khác các trang còn lại có thể bị sót.
+- **File:** `url_discovery.py` (`site_wide_signatures`), `zap_client.py`, `engine.py`,
+  `dashboard/app.py`. **Test:** `test_site_wide_form_is_sampled_but_page_forms_are_all_kept`,
+  `test_unreadable_checkpoint_is_treated_as_missing`.
+
+---
+
+## #14 — 8 luồng quét chỉ dùng được 1 nhân CPU ✅
+
+- **Dấu hiệu:** container webproof đứng ở ~100% CPU (1 nhân), bWAPP và GPU gần như rảnh.
+- **Nguyên nhân gốc:** `_response_changed` dùng `difflib` so từng ký tự cả trang, khoảng 1 giây
+  cho trang 11 KB. Lấy mẫu bằng py-spy: 95% CPU nằm ở đây, chủ yếu do check `nosqli` gọi.
+  Python chỉ cho một luồng tính toán mỗi lúc (GIL) nên các luồng khác phải chờ.
+- Cùng kiểu: SQLi boolean (`_body_similarity`) và `_similarity` của verifier.
+- **Cách sửa:** module `text_compare` bỏ phần đầu/cuối giống nhau, chỉ so kỹ chỗ khác nhau.
+- **File:** [webproof/text_compare.py](../webproof/text_compare.py). **Test:** `tests/test_response_compare.py`.
+
+---
+
+## #15 — Bỏ sót tham số GET nằm trong link trên trang ✅
+
+- **Dấu hiệu:** trang chỉ nhận tham số qua link `?message=...` (không phải form) không được
+  quét; điểm chèn thật bị bỏ nếu ZAP spider không tình cờ ghi lại URL kèm query.
+- **Cách sửa:** khi đọc trang (direct-scrape), trích luôn tham số query từ các link in-scope
+  trên chính trang đó, trừ link đăng xuất/xoá.
+- **File:** [webproof/zap_client.py](../webproof/zap_client.py) — `_direct_scrape_forms`.
+- **Test:** `test_get_param_in_page_link_becomes_injection_point`.
+
+---
+
+## #16 — Các ô khác trong form bị gửi rỗng; nhãn html-escaped luôn sai ✅
+
+- **Dấu hiệu:** các trang XSS cơ bản của bWAPP (`xss_get`, `xss_post`) không ra phát hiện
+  nào; mọi phản chiếu đều bị dán nhãn `context=html-escaped`.
+- **Nguyên nhân gốc 1:** scanner chỉ điền ô đang thử, các ô còn lại gửi rỗng → trang bắt
+  nhập đủ từ chối request trước khi xử lý, nên ô đó coi như chưa kiểm tra.
+- **Nguyên nhân gốc 2:** `_reflection_context` so `html.escape(marker)` với body, mà marker
+  chỉ gồm chữ+số nên bản escape bằng chính nó → điều kiện luôn đúng.
+- **Cách sửa:** `companion_value` sinh giá trị mồi vô hại, đúng định dạng cho các ô còn lại
+  (bỏ qua mật khẩu/file/hidden; `<select>` giữ option thật); verifier cũng điền các ô đó
+  trước khi submit. Bỏ hẳn nhánh `html-escaped` sai.
+- **Đánh đổi:** form được chấp nhận nhiều hơn nên trên web thật sẽ tạo thêm dữ liệu —
+  chỉ quét bản staging.
+- **File:** [webproof/url_discovery.py](../webproof/url_discovery.py),
+  [webproof/scanner.py](../webproof/scanner.py), [webproof/verifier.py](../webproof/verifier.py).
+- **Test:** `tests/test_reflection_context.py`, `test_companion_value`,
+  `test_other_fields_are_filled_so_the_form_is_accepted`.
+
+---
+
+## #17 — Gửi cả checkbox chưa tick, kể cả ô "xoá" ✅
+
+- **Dấu hiệu:** `htmli_stored.php` / `xss_stored_1.php` có checkbox `entry_delete`; scanner
+  gửi mọi checkbox bất kể đã tick hay chưa, nên mỗi probe đều kèm lệnh xoá. Trước #16 form
+  hay bị từ chối (các ô khác rỗng) nên chưa lộ; điền đủ ô là lệnh xoá chạy thật.
+- **Cách sửa:** chỉ gửi checkbox có thuộc tính `checked`, đúng như trình duyệt. Thêm
+  `is_destructive_name`: ô/nút tên gợi ý xoá-huỷ thì không gửi, không fuzz, không bấm.
+  Radio vẫn lấy lựa chọn đầu để form hợp lệ.
+- **Vì sao quan trọng:** CLAUDE.md yêu cầu payload non-destructive; đây là đường gây mất
+  dữ liệu trên web thật.
+- **File:** [webproof/url_discovery.py](../webproof/url_discovery.py).
+- **Test:** `test_unticked_checkbox_is_not_sent`,
+  `test_destructive_fields_are_never_sent_or_fuzzed`, `test_destructive_submit_button_is_not_pressed`.
+
+---
+
+## #18 — Một URL dị dạng kết thúc cả lần quét ✅
+
+- **Dấu hiệu:** lần quét 03:46 ngày 24/12/2026 dừng ở điểm 14/169 với
+  `For absolute URLs, path must be empty or begin with '/'`.
+- **Nguyên nhân gốc:** `httpx.InvalidURL` kế thừa thẳng `Exception`, KHÔNG thuộc
+  `httpx.HTTPError`, nên nó vượt qua lớp cô lập theo-check và theo-điểm rồi nổi lên engine
+  (cùng loại lỗi với #9). Chưa xác định được chỗ sinh ra URL hỏng: log cũ chỉ ghi một dòng
+  thông báo, không có traceback, và 8 luồng chạy song song nên request cuối trong log
+  không chắc thuộc điểm gây lỗi.
+- **Cách sửa:** gom `POINT_ERRORS = (httpx.HTTPError, httpx.InvalidURL, UnicodeError)` dùng
+  chung cho scanner và engine. Dashboard đổi sang `logger.exception` để lần hỏng sau có
+  traceback. Log `DETECT PHASE` in đủ danh sách check (trước chỉ in 5 cái đầu → đọc log
+  tưởng chỉ bật 5 check).
+- **Phần đã quét vẫn được giữ:** `recover_partial_scan` dựng báo cáo từ 25 phát hiện.
+- **File:** [webproof/http_client.py](../webproof/http_client.py), `scanner.py`, `engine.py`,
+  [dashboard/app.py](../dashboard/app.py).
+- **Test:** `test_malformed_url_on_one_point_does_not_kill_the_scan`,
+  `test_malformed_url_during_verify_is_isolated`.
+
+---
+
+## #19 — Timeout không làm scanner chậm lại → emergency stop cắt lần quét ✅
+
+- **Dấu hiệu:** lần quét 04:01 ngày 24/12/2026 dừng ở 26/171 điểm sau 5 phút với
+  `[EMERGENCY STOP] 42/50 request gần nhất bị 5xx hoặc lỗi kết nối`. Đếm được 127
+  `ReadTimeout` rải trên nhiều trang; bWAPP không bị OOM, chỉ là không theo kịp.
+- **Nguyên nhân gốc:** `_backoff_factor` chỉ đổi qua `_record_block`, vốn chạy theo **mã
+  trạng thái**. Timeout ném exception nên không bao giờ chạm tới đó → scanner giữ nguyên
+  tốc độ cho tới khi emergency stop cắt cả lần quét. Trước khi tăng tốc #14 thì scanner
+  chậm sẵn nên chưa lộ.
+- **Cách sửa:** `_slow_down()` giãn nhịp khi gặp timeout/lỗi kết nối (cả lúc retry) và khi
+  nhận 5xx. Emergency stop vẫn giữ làm chốt chặn cuối.
+- **File:** [webproof/http_client.py](../webproof/http_client.py).
+- **Test:** [tests/test_backoff.py](../tests/test_backoff.py).
+
+## #20 — Location không hợp lệ làm chết check; nhiễu từ trang liệt kê thư mục ✅
+
+- **Nguyên nhân gốc của #18:** log mới chỉ thẳng ra — các check `rfi` / `path-traversal`
+  trên tham số `url`, `ReturnUrl` của những trang chuyển hướng. Trang phản chiếu giá trị
+  tham số vào header `Location`, nên `URL.join` ném `httpx.InvalidURL`.
+  Giờ: dừng đi theo redirect, trả chính response đó, ghi log — không làm hỏng check.
+- **Nhiễu:** link đổi thứ tự cột của trang liệt kê thư mục (`?C=N;O=D`) bị tạo thành điểm
+  chèn (7 điểm ở lần quét 03:46). Thêm `is_index_sort_param` để bỏ.
+- **Trần dò URL:** 150 → 400 trang; lần quét 04:01 vẫn báo "chạm trần 150 trang, còn 80 URL
+  chưa mở".
+- **File:** `http_client.py`, `url_discovery.py`, `zap_client.py`, `recon.py`.
+
+---
+
+## #21 — Số luồng quét: 8 → 4, và cho config quyết định ✅
+
+- **Vấn đề:** `_DETECT_CONCURRENCY` bị hard-code. Nâng 4 → 8 ngày 23/12/2026 dựa trên phép
+  đo "bWAPP trả lời 1,9 ms, chỉ dùng 0,09% CPU" — nhưng phép đo đó SAI ngữ cảnh: lúc ấy nút
+  thắt là chính scanner (2,3 req/s, xem #14), nên target nhàn là đương nhiên. Scanner nhanh
+  lên thì bWAPP mới lộ là nút thắt (#19).
+- **Cách sửa:** thêm `ScanConfig.detect_concurrency`, mặc định **4**, cho phép 1..32, đọc từ
+  YAML. `config.bwapp.yaml` để 4.
+- **Về đa luồng:** luồng chỉ giúp trong lúc CHỜ mạng (Python chỉ cho một luồng tính toán mỗi
+  lúc). Đo với server giả: 1 luồng 28 req/s, 8 luồng 50 req/s — vẫn tăng thông lượng, nhưng
+  chỉ có ích nếu target theo kịp. Con số đúng phụ thuộc sức của TARGET, không phải số nhân CPU.
+- **File:** [webproof/models.py](../webproof/models.py), `config_loader.py`, `engine.py`,
+  [config.bwapp.yaml](../config.bwapp.yaml).
+- **Test:** `test_detect_concurrency_comes_from_config`, `test_invalid_detect_concurrency_rejected`.
+
+---
+
+## #22 — Báo cáo LLM hiện ra dạng markdown thô trên trang chủ ✅
+
+- **Dấu hiệu:** người dùng báo "dashboard chỉ thấy 1 phần thông tin".
+- **Nguyên nhân:** LLM viết markdown (`## tiêu đề`, `**đậm**`), nhưng `index.html` render
+  bằng `replace('\n', '<br>')|safe` thay vì filter `markdown` — nên `##` và `**` hiện ra
+  thành ký tự thô, đọc như bị thiếu/lỗi. Trang chi tiết lỗi vốn đã dùng `|markdown` đúng.
+- **Cách sửa:** trang chủ dùng `{{ report.executive_summary|markdown }}` + class `md-body`.
+- **Dọn field chết:** `threat_analysis` luôn là `{}` kể từ khi gộp 4 lần gọi LLM thành một
+  `full_report` — bỏ khỏi báo cáo để không trông như dữ liệu bị thiếu.
+- **File:** [dashboard/templates/index.html](../dashboard/templates/index.html),
+  [webproof/reporter.py](../webproof/reporter.py).
+- **Test:** `test_executive_summary_is_rendered_as_markdown`.
+
+---
+
+## #23 — False positive: oracle nhầm "trang đội payload" thành "tiêm thành công" ✅
+
+Phân tích lần quét 04:24→05:33 ngày 24/12/2026 (chế độ `full`, 161 điểm, 138.790 request,
+57 phát hiện "đã xác minh").
+
+- **Lỗi nặng nhất — phản chiếu bị tính là tiêm:** `_verify_sqli_union` và `_verify_rfi` chỉ
+  kiểm tra `nonce in body`. Nonce nằm sẵn TRONG payload, nên trang nào in lại tham số
+  (trang XSS, ô tìm kiếm, trang chuyển hướng) cũng thành "verified". Chính verifier
+  open-redirect đã ghi chú tránh bẫy này, hai oracle kia thì chưa.
+  → `_marker_beyond_echo()`: xoá mọi bản sao payload (thô, HTML-escape, URL-encode) rồi mới
+  tìm marker. Vẫn báo lỗi khi trang vừa phản chiếu vừa tiêm thật.
+  Ảnh hưởng: 6/6 RFI và một phần 14 SQLi (trên `http_response_splitting.php`,
+  `unvalidated_redir_fwd_*`, `xss_ajax_*`) là FP của lớp này.
+- **IDOR quá lỏng:** chỉ cần "HTTP 200 + body khác baseline". Đo được 57/74 phát hiện IDOR có
+  giá trị gốc KHÔNG phải mã định danh (`ZAP`, `sci-fi`, `test`, `en`, `Date()`, URL, tên file)
+  → thêm `is_object_reference()`. Thêm `SITE_WIDE_SOURCE`: menu điều hướng đổi giá trị thì
+  trang đổi là thiết kế, không phải lỗ hổng (2 ca `param=bug`).
+- **Trùng lặp:** 22/161 điểm chèn trùng vì ba nguồn (`url-query`, `link-query`,
+  `direct-scrape`) cùng đọc một trang mà khoá chống trùng chỉ so trong từng nguồn → tốn ~14%
+  thời gian, báo cáo hiện 12/57 phát hiện lặp. Thêm `_dedupe_across_sources` (chỉ gộp khi
+  KHÁC nguồn, giữ bản nhiều field nhất) và `_dedupe_findings` trong reporter.
+- **Đã kiểm tra là ĐÚNG, không sửa:** XSS (17 ca, trình duyệt chạy JS và ghi nonce vào
+  `window`), CMDI (2, `echo nonce`), LFI/path-traversal (6, nội dung `/etc/passwd`),
+  open-redirect (4, `Location` trỏ domain marker), CRLF (2, marker nằm trong header THẬT).
+- **Tôi đã kết luận sai một lần:** `verification.similarity = 1.0` của IDOR là độ ổn định
+  giữa hai lần gửi cùng payload, KHÔNG phải độ giống baseline. Verifier có so với baseline ở
+  `_verify_idor`. Kết luận "chứng minh được cả 5 ca đều sai" ban đầu là sai.
+- **File:** [webproof/verifier.py](../webproof/verifier.py), `scanner.py`, `zap_client.py`,
+  `url_discovery.py`, `reporter.py`.
+- **Test:** [tests/test_false_positives.py](../tests/test_false_positives.py) (28 test).
+
+---
+
+## #24 — FP còn sót: marker lấy từ trang 404 của Apache ✅
+
+Kiểm lại sau lần quét 06:28 (chế độ `safe`, 10 check, 143 điểm, 15,2 phút, 28 phát hiện
+"đã xác minh", **0 trùng lặp** — xác nhận #23 chạy đúng).
+
+- **Vẫn còn FP:** `http_response_splitting.php?url=`, `unvalidated_redir_fwd_1.php?url=`,
+  `unvalidated_redir_fwd_2.php?ReturnUrl=` vẫn bị báo SQLi. Dấu vết: `status_code: 404`.
+- **Tái hiện bằng request thật:** trang trả 302 tới đúng giá trị payload → verifier đi theo
+  → rơi vào trang 404 của Apache, trang này in lại đường dẫn:
+  `The requested URL /' UNION SELECT 'WPUNION_...' was not found on this server.`
+  Marker xuất hiện là do WEB SERVER in lỗi, không phải SQL chạy.
+- **Vì sao #23 trượt:** trang 404 cắt mất phần sau dấu `#`, nên so nguyên chuỗi payload
+  không khớp. Sửa: `_marker_beyond_echo` so theo **ngữ cảnh 8 ký tự đứng trước marker**
+  (và các biến thể escape/encode), xét từng lần marker xuất hiện.
+- **Thêm chốt chặn:** union-marker chỉ chấp nhận `status_code == 200` — UNION chạy được thì
+  ứng dụng trả trang bình thường kèm dữ liệu, không phải trang lỗi 4xx/5xx.
+- **Phần còn lại đã kiểm, đều vững:** 25/28 ca. SQLi đều `status 200` trên đúng các trang
+  SQLi thật (`sqli_1/2/3/6/7/13`, `xss_login`); 14 XSS do trình duyệt chạy JS thật;
+  2 path-traversal đọc được nội dung file.
+- **File:** [webproof/verifier.py](../webproof/verifier.py).
+- **Test:** `test_union_marker_from_error_page_is_not_sqli`,
+  `test_union_oracle_requires_status_200`.
+
+---
+
+## #25 — Rà nhóm chưa xác minh và nhóm mức thấp ✅
+
+Trước đây mới soi 28 ca "đã xác minh"; 314 mục còn lại chưa rà. Kết quả rà (lần quét 06:28,
+342 mục):
+
+- **SSRF — 30 ca, FP toàn bộ, CÙNG GỐC với #23.** Chữ ký `instance-id`, `ami-id`,
+  `iam/security-credentials` là MỘT PHẦN của chính probe
+  (`http://169.254.169.254/latest/meta-data/instance-id`). Trang in lại tham số — hoặc lỗi
+  MySQL trích lại nó — là đủ khớp. Báo cả trên `firstname`, `lastname`, `title`.
+  → Dùng `marker_beyond_echo` (chuyển từ `verifier.py` sang `scan_helpers.py` để dùng chung)
+  trong `_detect_ssrf` và `_detect_deserialization`.
+- **NoSQL — 13 ca, FP toàn bộ.** `param[$ne]=` biến giá trị thành mảng trong PHP nên MỌI app
+  PHP đều đổi phản hồi. bWAPP chạy MySQL, không có MongoDB.
+  → `_SQL_ENGINE_RE`: trang nào lộ ra backend là SQL thì không báo NoSQL injection.
+- **Mức thấp (79 ca Low, CVSS 3.1) — KHÔNG phải FP, mà là nhiễu lặp.** Header
+  `x-content-type-options` đúng là thiếu thật, nhưng bị báo lại trên 79 trang; `heuristic`
+  lặp `server_version_header` trên 78 trang. 342 mục báo cáo chỉ ứng với 187 vấn đề riêng biệt.
+  → `_collapse_site_wide`: gộp thành MỘT mục kèm số trang bị ảnh hưởng và 5 trang ví dụ.
+- **CSRF — 41 ca `suspected`, đúng trên bWAPP** (không form nào có token). Giữ nguyên, nhưng
+  lưu ý có cả form menu điều hướng `portal.php?bug=` — đổi menu không phải thay đổi trạng thái.
+- **XSS 16 + SQLi 8 chưa xác nhận: hệ thống chạy ĐÚNG.** Đó là ứng viên mà trình duyệt/oracle
+  không xác nhận được — mục đích của trạng thái "chưa xác nhận" chính là vậy.
+- **File:** `scanner.py`, `scan_helpers.py`, `verifier.py`, `reporter.py`.
+- **Test:** `test_ssrf_signature_inside_the_probe_is_not_ssrf`,
+  `test_nosqli_not_reported_when_backend_is_sql`, `test_site_wide_config_issue_is_one_finding`.
+
+---
+
+## #26 — RFI: không thể xác minh bằng cách soi body ✅
+
+Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22,3 phút, 116 mục, 10 ca
+"đã xác minh", **0 trùng lặp**).
+
+- **Các bản sửa trước đã ăn:** IDOR từ 5 ca "đã xác minh" về **0**; `heuristic` từ 79 mục
+  còn **3**; không còn mục trùng lặp nào.
+- **Còn FP:** 3 ca RFI trên `sqli_7.php`, `htmli_stored.php`, `xss_stored_1.php` — đều là
+  tham số `entry` của trang lưu-rồi-hiển-thị. Đáng ngờ vì `rlfi.php`, trang RFI thật của
+  bWAPP, lại KHÔNG có tên trong danh sách.
+- **Tái hiện:** bài viết được lưu rồi in lại y nguyên trong ô bảng. Với payload dạng chữ thì
+  `marker_beyond_echo` đã chặn đúng. Lọt là ở payload dạng HTML: trang này cố tình không
+  escape HTML nên nó **render** ra đúng thứ mà một lần include thật cũng tạo ra —
+  soi body không phân biệt nổi.
+- **Cách sửa:** đổi oracle sang data URI **mã hoá base64**. Nonce dạng chữ không còn nằm
+  trong payload, nên chỉ xuất hiện khi server thực sự nạp và giải mã data URI. Phản chiếu
+  chỉ in lại chuỗi base64. Cùng nguyên tắc đã dùng cho LFI (`php-filter-base64`).
+- **Bài học chung:** ba lần liên tiếp cùng một gốc — SQLi union (#23), SSRF (#25), RFI (#26)
+  — đều do lấy dữ liệu mình gửi làm bằng chứng. Oracle phải dựa vào thứ **chỉ lỗ hổng mới
+  sinh ra được**, không phải thứ mình cung cấp.
+- **File:** [webproof/verifier.py](../webproof/verifier.py).
+- **Test:** `test_rfi_uses_base64_so_reflection_cannot_pass`,
+  `test_rfi_verified_when_server_decodes_the_data_uri`.
+
+---
+
+## #27 — Bằng chứng vô hình: trang chi tiết hiện request lúc dò, không phải PoC của oracle
+
+- **Triệu chứng:** mở `/finding/9` (LFI đã xác minh, `rlfi.php`), phần request/response hiện
+  một request trả về trang HTML bình thường 14 KB. Không thấy manh mối nào của bằng chứng,
+  nên người đọc kết luận đây là false positive — trong khi oracle đã chứng minh đúng.
+- **Nguyên nhân:** detector ghi `exchange` lúc *dò*, rồi Verifier gửi **PoC khác hẳn** để
+  chứng minh (LFI dùng `php-filter-base64`) nhưng **không lưu lại** cặp request/response
+  thắng cuộc. `verification` chỉ ghi `method`/`oracle`/`file`. Hệ quả kép: trang chi tiết
+  hiện bằng chứng sai, và lệnh `curl` trong báo cáo (sinh từ `exchange`) tái lập nhầm
+  request vô hại thay vì tái lập bằng chứng.
+- **Đây KHÔNG phải lỗi phát hiện.** Oracle vẫn đúng: chỉ kết luận `verified` khi chuỗi
+  base64 giải mã ra nội dung file hệ thống *và* baseline không có nội dung đó. Lỗi nằm ở
+  tầng báo cáo — bằng chứng có thật nhưng không hiển thị được.
+- **Cách sửa:** `_request` của Verifier nhớ response cuối; `verify()` reset trước khi chạy
+  oracle, và khi verdict là `verified` thì thay `exchange` bằng ảnh chụp request/response
+  mà oracle đã dùng. Sửa **một chỗ** nên áp dụng cho cả 27 điểm trả `verified`, thay vì vá
+  từng oracle. Verdict khác `verified` giữ nguyên exchange lúc dò.
+- **Bài học:** sau #23–#26 lo chuyện *bắt sai*, ca này là chiều ngược lại — bắt đúng nhưng
+  **trình bày sai làm mất niềm tin vào kết quả đúng**. Một bằng chứng không nhìn thấy được
+  thì với người đọc báo cáo cũng như không có.
+- **File:** [webproof/verifier.py](../webproof/verifier.py).
+- **Test:** `test_verified_finding_mang_bang_chung_cua_oracle`,
+  `test_unconfirmed_khong_bi_gan_bang_chung_cua_oracle`.
+
+---
+
 ## Checklist trước khi commit thay đổi tầng mạng/scan
 
 1. `pytest tests/test_scope_guard.py tests/test_scanner.py tests/test_engine.py -q`

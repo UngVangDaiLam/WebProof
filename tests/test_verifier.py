@@ -12,7 +12,7 @@ def _point(method="GET"):
         method=method,
         param="id",
         params={"id": "1", "view": "full"},
-        source="script",
+        source="webproof-detector",
     )
 
 
@@ -28,7 +28,7 @@ def _finding(check_id):
         status="suspected",
         severity="",
         evidence="signal",
-        source="script",
+        source="webproof-detector",
         detected_at="2026-12-17T00:00:00+00:00",
     )
 
@@ -42,11 +42,22 @@ def _guard(handler):
     )
 
 
+def _union_cell(value: str) -> str | None:
+    """Mô phỏng DB thật: UNION chạy xong thì trang chứa GIÁ TRỊ cột, không chứa payload."""
+    if "UNION SELECT" not in value:
+        return None
+    cols = value.split("SELECT", 1)[1].split("--")[0].split("#")[0].strip()
+    for col in (c.strip().strip("'") for c in cols.split(",")):
+        if col.startswith("WPUNION_"):
+            return col
+    return None
+
+
 def test_sqli_union_marker_is_verified():
     def handler(request):
-        value = request.url.params.get("id", "")
-        if "UNION SELECT" in value:
-            return httpx.Response(200, text=value)
+        cell = _union_cell(request.url.params.get("id", ""))
+        if cell:
+            return httpx.Response(200, text="<td>%s</td>" % cell)
         return httpx.Response(200, text="ordinary")
 
     finding = _finding("sqli")
@@ -78,8 +89,9 @@ def test_sqli_union_hash_comment_template():
     """Union oracle sử dụng template với # comment (MySQL)."""
     def handler(request):
         value = request.url.params.get("id", "")
-        if "UNION SELECT" in value and value.rstrip().endswith("#"):
-            return httpx.Response(200, text=value)
+        cell = _union_cell(value) if value.rstrip().endswith("#") else None
+        if cell:
+            return httpx.Response(200, text="<td>%s</td>" % cell)
         return httpx.Response(200, text="ordinary")
 
     finding = _finding("sqli")
@@ -240,3 +252,27 @@ def test_xss_post_hidden_field_js_fallback_verified():
     ).verify(finding, _point("POST"))
     assert result == "verified"
 
+
+def test_sqli_union_echo_only_is_not_verified():
+    """Trang chỉ in lại tham số KHÔNG phải SQLi: nonce nằm sẵn trong payload.
+
+    Lần quét 24/12/2026 báo nhầm SQLi trên các trang chuyển hướng vì lý do này.
+    """
+    def handler(request):
+        value = request.url.params.get("id", "")
+        return httpx.Response(200, text="<p>Khong tim thay: %s</p>" % value)
+
+    finding = _finding("sqli")
+    result = Verifier(_guard(handler), max_union_columns=1).verify(finding, _point())
+    assert result == "unconfirmed"
+    assert finding.status == "unconfirmed"
+
+
+def test_rfi_echo_only_is_not_verified():
+    """data:// URI bị in lại không phải là file được include."""
+    def handler(request):
+        return httpx.Response(200, text="<p>%s</p>" % request.url.params.get("id", ""))
+
+    finding = _finding("sqli")
+    finding.check_id = "rfi"
+    assert Verifier(_guard(handler)).verify(finding, _point()) == "unconfirmed"

@@ -193,3 +193,36 @@ class TestSSEEndpoint:
         resp = client.get("/api/events")
         assert resp.content_type.startswith("text/event-stream")
         t.join()
+
+
+@pytest.mark.parametrize("content", ["", '{"completed_inj', None])
+def test_unreadable_checkpoint_is_treated_as_missing(tmp_path, monkeypatch, content):
+    import dashboard.app as app_module
+    path = tmp_path / "checkpoint.json"
+    if content is not None:
+        path.write_text(content, encoding="utf-8")
+    monkeypatch.setattr(app_module, "CHECKPOINT_PATH", path)
+    assert app_module.load_checkpoint() is None
+
+
+def test_executive_summary_is_rendered_as_markdown(tmp_path):
+    """LLM viết markdown; trang chủ từng chỉ thay \n → <br> nên ## và ** hiện ra thô."""
+    report = dict(SAMPLE_REPORT)
+    report["executive_summary"] = (
+        "## 1. Tổng quan rủi ro\nMức rủi ro là **Nghiêm trọng**.\n\n"
+        "## 2. Khuyến nghị\n- Vá SQL Injection trước\n"
+    )
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps(report), encoding="utf-8")
+
+    from dashboard.app import app
+    with patch("dashboard.app.REPORT_PATH", path):
+        app.config["TESTING"] = True
+        with app.test_client() as c:
+            page = c.get("/").get_data(as_text=True)
+
+    assert "Tổng quan rủi ro" in page          # nội dung có lên trang
+    assert "## 1." not in page                 # không còn dấu markdown thô
+    assert "**Nghiêm trọng**" not in page
+    assert "<strong>Nghiêm trọng</strong>" in page
+    assert "md-h" in page                      # tiêu đề thành thẻ heading

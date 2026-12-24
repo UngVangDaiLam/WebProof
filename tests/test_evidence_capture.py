@@ -288,7 +288,7 @@ def test_reporter_emits_exchange_and_curl():
     ex = cap.capture(_response(b"ok", req_headers={"Cookie": "PHPSESSID=zzz"}))
     f = Finding(vuln_type="SQL Injection", subtype="error-based", check_id="sqli",
                 url="http://bwapp/x.php", method="GET", param="id", payload="'",
-                status="suspected", severity="", evidence="x", source="script",
+                status="suspected", severity="", evidence="x", source="webproof-detector",
                 detected_at="2026-12-23T00:00:00+00:00", exchange=ex)
     out = finding_to_dict(f)
     assert out["exchange"]["response"]["status"] == 200
@@ -303,7 +303,7 @@ def test_reporter_handles_findings_without_exchange():
     from webproof.reporter import finding_to_dict
     f = Finding(vuln_type="CORS Misconfiguration", subtype="x", check_id="cors",
                 url="http://bwapp/x.php", method="GET", param="", payload="",
-                status="observed", severity="", evidence="x", source="script",
+                status="observed", severity="", evidence="x", source="webproof-detector",
                 detected_at="2026-12-23T00:00:00+00:00")
     out = finding_to_dict(f)
     assert out["exchange"] is None

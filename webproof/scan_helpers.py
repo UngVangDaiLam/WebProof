@@ -9,6 +9,8 @@ import urllib.parse
 import httpx
 
 from webproof.models import InjectionPoint
+import html as _html
+from urllib.parse import quote, quote_plus
 
 
 def body(response: httpx.Response, limit: int = 256_000) -> str:
@@ -71,3 +73,47 @@ def decode_response(text: str) -> str:
     result = _BASE64_RE.sub(_b64_replace, result)
 
     return result
+
+
+# Số ký tự đứng trước marker dùng để nhận ra "đây chỉ là payload bị in lại".
+_ECHO_CONTEXT = 8
+
+
+def marker_beyond_echo(body: str, marker: str, payload: str) -> bool:
+    """Marker có nằm NGOÀI chỗ payload bị in lại ra trang không?
+
+    Nhiều trang chỉ in lại tham số (trang XSS/tìm kiếm, trang lỗi 404 của web server).
+    Khi đó nonce nằm sẵn trong payload nên "nonce in body" luôn đúng — đó là phản
+    chiếu, KHÔNG phải SQL chạy hay file được include. Verifier open-redirect đã tránh
+    bẫy này (xem ghi chú ở đó); union-marker và data-uri-marker thì chưa.
+
+    So theo NGỮ CẢNH ĐỨNG TRƯỚC marker, không so cả chuỗi payload: trang 404 của
+    Apache cắt mất phần sau dấu '#' nên cách so nguyên chuỗi bị trượt (đo ngày
+    24/12/2026 trên unvalidated_redir_fwd_1.php).
+    """
+    if marker not in body:
+        return False
+    pos = payload.find(marker)
+    if pos < 0:
+        return True                      # marker không đến từ payload → chắc chắn thật
+    before = payload[max(0, pos - _ECHO_CONTEXT):pos]
+    if not before:
+        return True
+
+    variants = {before}
+    for fn in (lambda s: _html.escape(s), lambda s: _html.escape(s, quote=False),
+               quote, quote_plus, lambda s: quote(s, safe="")):
+        try:
+            variants.add(fn(before))
+        except Exception:                # pragma: no cover - mã hoá lạ
+            pass
+
+    start = 0
+    while True:
+        at = body.find(marker, start)
+        if at < 0:
+            return False                 # mọi lần xuất hiện đều là payload in lại
+        head = body[:at]
+        if not any(head.endswith(v) for v in variants):
+            return True                  # có một chỗ KHÔNG phải in lại → thật
+        start = at + 1

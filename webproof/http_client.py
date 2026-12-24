@@ -86,6 +86,12 @@ def redact_url(url) -> str:
     return str(u.copy_with(params=items))
 
 
+# Lỗi chỉ làm hỏng MỘT điểm chèn, không được giết cả lần quét. httpx.InvalidURL
+# KHÔNG thuộc httpx.HTTPError (nó kế thừa thẳng Exception), nên nếu chỉ bắt HTTPError
+# thì một URL dị dạng sẽ kết thúc toàn bộ lần quét — đã xảy ra ngày 24/12/2026.
+POINT_ERRORS = (httpx.HTTPError, httpx.InvalidURL, UnicodeError)
+
+
 class OutOfScopeError(Exception):
     def __init__(self, url: str, reason: str = "host ngoài scope"):
         super().__init__(f"Request bị chặn ({reason}): {url}")
@@ -106,8 +112,12 @@ class TargetBlockedError(EmergencyStopError):
     được để báo cáo cụ thể (hybrid: LLM diễn giải sau khi CODE đã quyết định dừng)."""
 
 
-class TooManyRedirectsError(Exception):
-    pass
+class TooManyRedirectsError(httpx.TooManyRedirects):
+    """Trang redirect vòng lặp.
+
+    Là lỗi của MỘT trang nên phải thuộc họ httpx.HTTPError: scanner và engine chỉ
+    bỏ qua riêng check/điểm chèn khi gặp họ lỗi đó. Trước đây kế thừa Exception
+    nên một trang redirect vòng lặp làm chết cả lần quét."""
 
 
 def _parse_target(url) -> httpx.URL:
@@ -298,7 +308,16 @@ class ScopeGuard:
                 return resp
 
             history.append(resp)
-            target = current.join(resp.headers["location"])
+            try:
+                target = current.join(resp.headers["location"])
+            except (httpx.InvalidURL, UnicodeError) as e:
+                # Trang phản chiếu giá trị tham số vào Location (open-redirect) nên
+                # Location có thể không phải URL hợp lệ. Dừng đi theo redirect và trả
+                # chính response đó — đây là chuyện của MỘT trang, không phải lỗi quét.
+                self._log_event("blocked-redirect", method, resp.headers["location"][:200],
+                                reason=f"Location không hợp lệ: {e}")
+                resp.history = history[:-1]
+                return resp
             try:
                 current = self._check(target)
             except OutOfScopeError as e:
@@ -368,6 +387,12 @@ class ScopeGuard:
                     if retryable and attempt < _SEND_MAX_TRIES - 1:
                         self._log_event("retry", method, str(url),
                                         reason=f"{type(e).__name__} (lần {attempt + 1}): {str(e)[:120]}")
+                        # Cùng lập luận với _record_outcome bên dưới: ProtocolError là
+                        # artifact tái dùng connection, KHÔNG phải bằng chứng target đuối
+                        # → giãn nhịp vì nó chỉ làm quét chậm đi vô ích.
+                        if not isinstance(e, httpx.ProtocolError):
+                            with self._state_lock:
+                                self._slow_down(type(e).__name__)
                         self._sleep(_SEND_RETRY_BACKOFF * (attempt + 1))
                         continue
                     with self._state_lock:
@@ -378,6 +403,8 @@ class ScopeGuard:
                         # KHÔNG phải target quá tải → không tính vào emergency stop.
                         # Lỗi mạng thật (ConnectError/timeout) thì có.
                         self._record_outcome(failed=not isinstance(e, httpx.ProtocolError))
+                        if not isinstance(e, httpx.ProtocolError):
+                            self._slow_down(type(e).__name__)
                     raise
         elapsed_ms = (time.monotonic() - start) * 1000
 
@@ -392,6 +419,8 @@ class ScopeGuard:
                     )
             self._detect_waf(resp)
             self._record_block(is_block_status(resp.status_code))
+            if resp.status_code >= 500:
+                self._slow_down(f"HTTP {resp.status_code}")
             logger.info("[SCAN] %s %s → %d %.0fms", method, redact_url(url), resp.status_code, elapsed_ms)
             self._log_event("sent", method, str(url), status=resp.status_code, elapsed_ms=round(elapsed_ms))
             # Emergency stop chỉ nhắm "target quá tải": lỗi gateway/503 + lỗi kết nối
@@ -417,6 +446,18 @@ class ScopeGuard:
             self._waf_detected = waf
             logger.warning("[WAF] Phát hiện %s trên target", waf)
             self._log_event("waf-detected", "-", str(resp.request.url), reason=waf)
+
+    def _slow_down(self, reason: str) -> None:
+        """Giãn nhịp gửi khi target đuối (timeout/5xx).
+
+        Trước đây back-off CHỈ phản ứng với mã trạng thái bị-chặn, còn timeout thì ném
+        exception nên không chạm tới đây: scanner cứ gửi hết tốc độ cho tới khi
+        emergency stop cắt cả lần quét (đo 24/12/2026: 127 timeout → dừng ở 26/171 điểm).
+        """
+        before = self._backoff_factor
+        self._backoff_factor = min(self._backoff_factor * self._backoff_step, self._max_backoff)
+        if self._backoff_factor != before:
+            logger.info("[BACK-OFF] %s → giãn nhịp x%.1f", reason, self._backoff_factor)
 
     def _record_block(self, blocked: bool) -> None:
         """Theo dõi tỉ lệ bị chặn + điều chỉnh back-off.

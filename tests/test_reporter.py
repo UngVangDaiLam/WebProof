@@ -18,7 +18,7 @@ def _finding(status="verified", check_id="sqli"):
         status=status,
         severity="",
         evidence="oracle evidence",
-        source="script",
+        source="webproof-detector",
         detected_at="2026-12-17T00:00:00+00:00",
         verification={"oracle": "test"},
     )
@@ -110,5 +110,21 @@ def test_legacy_llm_falls_back_to_executive_summary():
 def test_executive_summary_empty_without_llm():
     report = result_to_dict(_result([_finding("verified")]))
     assert report["executive_summary"] == ""
-    assert report["threat_analysis"] == {}
 
+
+def test_verified_ssti_is_scored():
+    result = finding_to_dict(_finding(check_id="ssti"))
+    assert result["cvss"]["score"] == 9.8
+    assert result["refs"] == {"cwe": "CWE-1336", "wstg": "WSTG-INPV-18"}
+
+
+def test_every_detector_check_has_cvss_template():
+    from webproof.reporter import CVSS_TEMPLATES, _IMPACT_TEMPLATES
+    assert set(_IMPACT_TEMPLATES) <= set(CVSS_TEMPLATES)
+
+
+def test_stored_xss_uses_its_own_vector():
+    finding = _finding(check_id="xss")
+    finding.subtype = "stored"
+    assert "PR:L/UI:N" in finding_to_dict(finding)["cvss"]["vector"]
+    assert "PR:N/UI:R" in finding_to_dict(_finding(check_id="xss"))["cvss"]["vector"]

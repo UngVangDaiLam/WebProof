@@ -97,3 +97,35 @@ def test_skips_data_entry_and_config_forms():
 
 def test_none_guard_returns_empty():
     assert discover_authenticated_urls(["http://bwapp/"], None) == []
+
+
+class _BigMenuGuard:
+    """Menu dài có mặt trên mọi trang và gửi về chính trang đó, giống bWAPP."""
+
+    SIZE = 159
+
+    def __init__(self):
+        self.posts = 0
+
+    def is_in_scope(self, url):
+        return "bwapp" in url
+
+    def request(self, method, url, **kwargs):
+        if method == "POST":
+            self.posts += 1
+            url = f"http://bwapp/bug_{kwargs['data']['bug']}.php"
+        options = "".join(f"<option value='{i}'>b</option>" for i in range(self.SIZE))
+        return _Resp(url, f'<form method="POST" action="{url}"><select name="bug">{options}'
+                          '</select><button name="form" value="submit">Hack</button></form>')
+
+
+def test_long_menu_is_followed_to_the_end():
+    guard = _BigMenuGuard()
+    urls = discover_authenticated_urls(["http://bwapp/portal.php"], guard)
+    assert {f"http://bwapp/bug_{i}.php" for i in range(guard.SIZE)} <= set(urls)
+
+
+def test_same_menu_on_other_pages_is_not_resubmitted():
+    guard = _BigMenuGuard()
+    discover_authenticated_urls(["http://bwapp/portal.php"], guard)
+    assert guard.posts == guard.SIZE

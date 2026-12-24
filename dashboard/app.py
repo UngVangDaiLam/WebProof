@@ -175,9 +175,11 @@ def _read_report_cached(p: Path) -> dict:
 
 
 def load_checkpoint() -> dict | None:
-    if CHECKPOINT_PATH.exists():
+    """Tiến độ quét. File đang ghi dở hoặc hỏng thì coi như chưa có, không báo lỗi 500."""
+    try:
         return json.loads(CHECKPOINT_PATH.read_text(encoding="utf-8"))
-    return None
+    except (OSError, ValueError):
+        return None
 
 
 # --- Language ---
@@ -1025,7 +1027,9 @@ def _run_scan(scan_config: dict) -> None:
         })
 
     except Exception as exc:
-        logger.error("Scan failed: %s", exc)
+        # exception() để log có traceback: thiếu nó thì lần quét hỏng chỉ để lại một
+        # dòng thông báo và không thể lần ra dòng code gây lỗi.
+        logger.exception("Scan failed: %s", exc)
         recover_partial_scan()      # lỗi giữa chừng vẫn giữ phần đã quét
         _scan_state["error"] = str(exc)
         event_bus.publish("scan_error", {"error": str(exc)})

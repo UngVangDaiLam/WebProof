@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import secrets
 import socket
 import ssl
 import xml.etree.ElementTree as ET
@@ -14,6 +15,10 @@ from typing import TYPE_CHECKING, Iterable
 from urllib.parse import urljoin, urlparse
 
 import httpx
+
+from webproof.url_discovery import (
+    ShapeLimiter, is_static, is_unsafe_link, js_endpoints, parse_page, url_shape,
+)
 
 if TYPE_CHECKING:
     from webproof.http_client import ScopeGuard
@@ -788,23 +793,59 @@ def parse_robots(base_url: str, timeout: float = 5.0, guard: ScopeGuard | None =
         return []
 
 
-def parse_sitemap(base_url: str, timeout: float = 5.0, guard: ScopeGuard | None = None) -> list[str]:
-    url = urljoin(base_url, "/sitemap.xml")
+def parse_sitemap(base_url: str, timeout: float = 5.0, guard: ScopeGuard | None = None,
+                  robots_paths: Iterable[str] = (), max_files: int = 20) -> list[str]:
+    """Đọc sitemap, kể cả sitemap khai trong robots.txt và sitemap index (chỉ mục
+    trỏ tới nhiều sitemap con, kiểu thường gặp ở web lớn)."""
+    queue = deque([urljoin(base_url, "/sitemap.xml")])
+    queue.extend(p for p in robots_paths if p.startswith(("http://", "https://")))
+    visited: set[str] = set()
+    urls: list[str] = []
+    while queue and len(visited) < max_files:
+        sitemap = queue.popleft()
+        if sitemap in visited:
+            continue
+        visited.add(sitemap)
+        try:
+            resp = _guarded_get(sitemap, guard, timeout=timeout)
+            if resp.status_code != 200:
+                continue
+            root = ET.fromstring(resp.text[:5_000_000])
+        except Exception as e:
+            logger.debug("Sitemap %s lỗi: %s", sitemap, e)
+            continue
+        locs = [el.text.strip() for el in root.iter()
+                if el.tag.rsplit("}", 1)[-1] == "loc" and el.text]
+        if root.tag.rsplit("}", 1)[-1] == "sitemapindex":
+            queue.extend(locs)
+        else:
+            urls.extend(locs)
+    logger.info("Sitemap: %d URL từ %d file", len(urls), len(visited))
+    return urls[:2000]
+
+
+def drop_catch_all(base_url: str, results: list[PathResult], timeout: float = 5.0,
+                   guard: ScopeGuard | None = None) -> list[PathResult]:
+    """Bỏ đường dẫn đoán mò trên web trả 200/redirect cho MỌI URL (soft-404, SPA).
+
+    Hỏi thử một đường dẫn chắc chắn không có; kết quả nào giống hệt câu trả lời đó
+    thì không phải trang thật."""
     try:
-        resp = _guarded_get(url, guard, timeout=timeout)
-        if resp.status_code != 200:
-            return []
-        urls: list[str] = []
-        root = ET.fromstring(resp.text[:500_000])
-        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        for loc in root.iter():
-            if loc.tag.endswith("}loc") or loc.tag == "loc":
-                if loc.text:
-                    urls.append(loc.text.strip())
-        logger.info("sitemap.xml: %d URLs found", len(urls))
-        return urls[:500]
+        resp = _guarded_get(urljoin(base_url, f"/wp-{secrets.token_hex(8)}"), guard, timeout=timeout)
+        status = int(resp.status_code)
+        location = resp.headers.get("location", "") if 300 <= status < 400 else ""
+        length = int(resp.headers.get("content-length", len(resp.content)))
     except Exception:
-        return []
+        return results
+    if status == 404 or status >= 500:
+        return results
+    tolerance = max(32, length // 50)
+    kept = [r for r in results if r.path == "/" or r.status != status or r.redirect != location
+            or abs(r.content_length - length) > tolerance]
+    if len(kept) < len(results):
+        logger.info("Web trả %d cho cả đường dẫn không tồn tại: bỏ %d kết quả đoán mò",
+                    status, len(results) - len(kept))
+    return kept
 
 
 # --- Main recon function ---------------------------------------------------
@@ -882,7 +923,8 @@ def recon(
     scan_base = base_url or (result.urls[0] if result.urls else "")
     if scan_base:
         result.robots_paths = parse_robots(scan_base, timeout, guard=guard)
-        result.sitemap_urls = parse_sitemap(scan_base, timeout, guard=guard)
+        result.sitemap_urls = parse_sitemap(
+            scan_base, timeout, guard=guard, robots_paths=result.robots_paths)
 
     # 7. Path discovery (concurrent) — deep mode dùng wordlist lớn + link extraction
     if scan_base:
@@ -894,6 +936,9 @@ def recon(
             result.discovered_paths = discover_paths(
                 scan_base, COMMON_PATHS, timeout, max_workers=max_path_workers, guard=guard,
             )
+
+        result.discovered_paths = drop_catch_all(
+            scan_base, result.discovered_paths, timeout, guard=guard)
 
     # 8. Performance measurement (Eq. 4, 5)
     if scan_base:
@@ -916,7 +961,8 @@ def recon(
 
 # --- Khám phá URL trên app đã đăng nhập (link + form điều hướng) --------------
 
-_ANCHOR_HREF_RE = re.compile(r'<a\b[^>]*\bhref\s*=\s*["\']([^"\'#][^"\']*)["\']', re.I)
+_SAME_SHAPE_LIMIT = 5   # số URL đại diện cho mỗi dạng trang
+_MAX_SCRIPTS = 40       # số file JS tối đa được tải để tìm đường dẫn
 _FORM_BLOCK_RE = re.compile(r'<form\b([^>]*)>(.*?)</form>', re.I | re.S)
 _INPUT_TAG_RE = re.compile(r'<input\b[^>]*>', re.I)
 _BUTTON_TAG_RE = re.compile(r'<button\b[^>]*>', re.I)
@@ -995,13 +1041,15 @@ def discover_authenticated_urls(
     seed_urls: list[str],
     guard: "ScopeGuard",
     *,
-    max_pages: int = 40,
-    max_submits: int = 80,
-    max_options_per_select: int = 40,
+    max_pages: int = 400,
+    max_submits: int = 400,
+    max_options_per_select: int = 300,
 ) -> list[str]:
     """Khám phá URL trên app ĐÃ đăng nhập để seed cho ZAP.
 
-    - Trích <a href> thật từ trang (BFS, in-scope).
+    - Trích link thật từ trang (BFS, in-scope), kể cả iframe và đường dẫn trong JS.
+    - Không ghé link đăng xuất/xoá. Trang cùng dạng (/product/1, /product/2...) chỉ
+      lấy vài trang đại diện, để ngân sách dành cho các dạng trang khác.
     - Submit 'form điều hướng' (chỉ có <select>/nút, KHÔNG ô nhập dữ liệu, không
       gợi ý ghi/xoá) với từng option rồi theo redirect → tìm trang chức năng ẩn
       sau dropdown/menu (vd bWAPP: chọn bug → sqli_1.php).
@@ -1016,16 +1064,28 @@ def discover_authenticated_urls(
         if u and u not in queue:
             queue.append(u)
     submits = 0
+    shapes = ShapeLimiter(_SAME_SHAPE_LIMIT)
+    scripts_seen: set[str] = set()
+    unsafe: set[str] = set()
+    # Menu đã biết là điều hướng thường lặp lại trên MỌI trang (bWAPP: 159 mục);
+    # gửi lại chỉ tốn ngân sách submit mà không ra trang mới.
+    seen_menus: set[tuple] = set()
 
     def _record(url: str) -> None:
-        if url and guard.is_in_scope(url) and url not in discovered:
-            discovered.add(url)
-            if url not in visited and len(visited) + len(queue) < max_pages * 3:
-                queue.append(url)
+        if not url or not guard.is_in_scope(url) or url in discovered:
+            return
+        if is_unsafe_link(url):
+            unsafe.add(url)
+            return
+        if not shapes.allow(url_shape(url)):
+            return
+        discovered.add(url)
+        if url not in visited and not is_static(url):
+            queue.append(url)
 
     while queue and len(visited) < max_pages:
         url = queue.popleft()
-        if url in visited or not guard.is_in_scope(url):
+        if url in visited or not guard.is_in_scope(url) or is_unsafe_link(url):
             continue
         visited.add(url)
         try:
@@ -1038,14 +1098,35 @@ def discover_authenticated_urls(
             discovered.add(final_url)
         html = resp.text or ""
 
-        for href in _ANCHOR_HREF_RE.findall(html):
-            _record(urljoin(final_url, href))
+        page = parse_page(html, final_url)
+        for link in page.links:
+            _record(link)
+        for link in js_endpoints("\n".join(page.inline_js), final_url):
+            _record(link)
+        for script in page.scripts:
+            if script in scripts_seen or len(scripts_seen) >= _MAX_SCRIPTS \
+                    or not guard.is_in_scope(script):
+                continue
+            scripts_seen.add(script)
+            try:
+                source = guard.request("GET", script).text or ""
+            except Exception as e:
+                logger.debug("Auth crawl script %s lỗi: %s", script, e)
+                continue
+            for link in js_endpoints(source, final_url):
+                _record(link)
 
         for form_attrs, form_body in _FORM_BLOCK_RE.findall(html):
             if submits >= max_submits:
                 break
-            for method, action_url, data in _nav_form_submissions(
-                    form_attrs, form_body, final_url)[:max_options_per_select]:
+            submissions = _nav_form_submissions(form_attrs, form_body, final_url)
+            menu = tuple(tuple(sorted(data.items())) for _, _, data in submissions)
+            if menu in seen_menus:
+                continue
+            if len(submissions) > max_options_per_select:
+                logger.warning("Auth crawl: menu có %d mục, chỉ thử %d mục đầu",
+                               len(submissions), max_options_per_select)
+            for method, action_url, data in submissions[:max_options_per_select]:
                 if submits >= max_submits:
                     break
                 if not guard.is_in_scope(action_url):
@@ -1057,9 +1138,19 @@ def discover_authenticated_urls(
                     tgt = str(getattr(r, "url", action_url))
                     if guard.is_in_scope(tgt):
                         _record(tgt)
+                        if urlparse(tgt).path != urlparse(action_url).path:
+                            seen_menus.add(menu)
                 except Exception as e:
                     logger.debug("Auth crawl submit %s lỗi: %s", action_url, e)
 
+    if submits >= max_submits:
+        logger.warning("Auth crawl: chạm trần %d form-submit, có thể còn trang chưa tìm thấy",
+                       max_submits)
+    if queue:
+        logger.warning("Auth crawl: chạm trần %d trang, còn %d URL chưa mở (vẫn chuyển cho ZAP)",
+                       max_pages, len(queue))
+    if unsafe:
+        logger.info("Auth crawl: không ghé %d link đăng xuất/xoá, vd %s", len(unsafe), min(unsafe))
     logger.info("Auth crawl: %d trang thăm, %d form-submit, %d URL khám phá",
                 len(visited), submits, len(discovered))
     return sorted(discovered)

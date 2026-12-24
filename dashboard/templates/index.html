@@ -52,7 +52,7 @@
     <h2>{{ t('index.exec_summary') }}</h2>
     <span class="panel-caption">{{ t('index.exec_caption') }}</span>
   </div>
-  <div class="summary-text">{{ report.executive_summary|replace('\n', '<br>')|safe }}</div>
+  <div class="summary-text md-body">{{ report.executive_summary|markdown }}</div>
 </section>
 {% endif %}
 

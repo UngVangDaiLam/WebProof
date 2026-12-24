@@ -99,6 +99,12 @@ def load_config(path: str) -> ScanConfig:
         raise ValueError("max_pages phải là số nguyên dương") from exc
     if max_pages <= 0:
         raise ValueError("max_pages phải > 0")
+    try:
+        detect_concurrency = int(raw.get("detect_concurrency", 4))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("detect_concurrency phải là số nguyên") from exc
+    if not 1 <= detect_concurrency <= 32:
+        raise ValueError("detect_concurrency phải trong 1..32")
     use_llm = raw.get("use_llm", False)
     if not isinstance(use_llm, bool):
         raise ValueError("use_llm phải là boolean YAML true/false")
@@ -125,6 +131,7 @@ def load_config(path: str) -> ScanConfig:
         use_llm=use_llm,
         rate_limit=rate_limit,
         max_pages=max_pages,
+        detect_concurrency=detect_concurrency,
         scan_mode=scan_mode,
         zap=zap_raw,
         llm_model=llm_model,

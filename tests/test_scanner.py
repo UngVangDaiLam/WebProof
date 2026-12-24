@@ -37,7 +37,7 @@ def test_sqli_detector_creates_suspected_on_db_error():
     assert len(findings) == 1
     assert findings[0].check_id == "sqli"
     assert findings[0].status == "suspected"
-    assert findings[0].source == "script"
+    assert findings[0].source == "webproof-detector"
     assert guard.requests_sent >= 2  # baseline + first probe (+ heuristic)
 
 
@@ -81,7 +81,7 @@ def test_detector_does_not_bypass_scope_guard():
         method="GET",
         param="q",
         params={"q": "hello"},
-        source="script",
+        source="webproof-detector",
     )
     guard = _guard(lambda request: httpx.Response(200, text="never"))
 

@@ -104,13 +104,13 @@ def test_scan_result_summary():
         vuln_type="SQL Injection", subtype="union-based", check_id="sqli",
         url="http://127.0.0.1:8080/", method="GET", param="id",
         payload="' UNION SELECT 1--", status="verified", severity="High",
-        evidence="marker found", source="script", detected_at="2026-12-17T00:00:00",
+        evidence="marker found", source="webproof-detector", detected_at="2026-12-17T00:00:00",
     )
     f2 = Finding(
         vuln_type="XSS", subtype="reflected", check_id="xss",
         url="http://127.0.0.1:8080/search", method="GET", param="q",
         payload="<script>alert(1)</script>", status="refuted", severity="",
-        evidence="escaped", source="script", detected_at="2026-12-17T00:00:00",
+        evidence="escaped", source="webproof-detector", detected_at="2026-12-17T00:00:00",
     )
     result = ScanResult(
         target="http://127.0.0.1:8080", started_at="", finished_at="",

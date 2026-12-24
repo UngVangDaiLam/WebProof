@@ -12,7 +12,7 @@
 |---|---|---|
 | **00-README** (file này) | Tổng quan, nhật ký quyết định, thuật ngữ | đọc đầu tiên |
 | **01-kien-thuc-nen** | Nền tảng: SQLi/XSS, phát hiện vs xác minh, oracle, FP, crawler, LLM, so sánh tool | hiểu bài toán |
-| **02-kien-truc-he-thong** | Kiến trúc 4 tầng, module, luồng dữ liệu, chia việc 20 mục (mục 2b) | hiểu tổng thể |
+| **02-kien-truc-he-thong** | Kiến trúc 4 tầng xử lý + 5 lớp hạ tầng, chức năng từng khối, oracle, ranh giới an toàn (có 2 sơ đồ) | hiểu tổng thể |
 | **03-vi-sao-kaya-chia-script-zap** | Phân tích cách Kaya chia script/ZAP và chỗ sai | đối chiếu bài gốc |
 | **04-danh-muc-kiem-thu** | 20 mục kiểm thử, mục con từng mục, đối chiếu OWASP Top 10:2025 | biết test cái gì |
 | **05-so-sanh-crawler-zap-katana** | So ZAP vs Katana, chốt dùng ZAP | quyết định crawler |
@@ -26,7 +26,8 @@
 | **13-reporter-va-cvss** | Reporter: chấm CVSS v3.1 chuẩn (thay công thức tự chế Kaya), chỉ chấm verified, LLM viết impact + cách sửa, định dạng xuất, schema results.json | code Reporter |
 | **15-co-so-du-lieu** | SQLite: vì sao cần, ranh giới cái gì vào DB cái gì ở file, sơ đồ quan hệ 5 bảng, script nhập báo cáo cũ, dashboard dùng tới đâu | code DB |
 | **16-thiet-lap-may-pc-o-nha** | Dựng WebProof trên máy PC ở nhà: cần tải gì, chia RAM/CPU cho WSL2, GPU 6 GB và chọn model LLM, remote desktop qua Tailscale, luồng laptop→PC | khi đổi máy chạy |
-| **so-do-kien-truc.png** | Sơ đồ kiến trúc 4 tầng (nguồn: `.src.html`) | nhìn tổng thể |
+| **so-do-kien-truc.png** | Sơ đồ 4 tầng xử lý — luồng một lần quét (nguồn: `.src.html`) | nhìn luồng |
+| **so-do-ha-tang.png** | Sơ đồ hạ tầng — 5 lớp phần mềm + 4 container Docker (nguồn: `.src.html`) | nhìn triển khai |
 
 **Người mới vào đọc:** 00 → 02 → 09 là đủ để bắt đầu. Cần chi tiết mục nào thì mở 04/07/08.
 

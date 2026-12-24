@@ -115,9 +115,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "fd.no_exchange": {
         "vi": "Lần quét này không ghi lại được request và response cho phát hiện trên. Báo cáo lưu trước khi có tính năng đó, hoặc check này không đi qua một response cụ thể nào. Quét lại sẽ có.",
         "en": "This scan recorded no request or response for the finding above. Either the report predates the feature, or the check does not go through one specific response. A re-scan will capture it."},
-    "fsrc.script": {"vi": "Bộ dò nội bộ", "en": "Built-in detector"},
-    "fsrc.zap-alert": {"vi": "Cảnh báo ZAP", "en": "ZAP alert"},
-    "fsrc.recon": {"vi": "Trinh sát", "en": "Recon"},
+    "fsrc.webproof-detector": {"vi": "Bộ dò WebProof", "en": "WebProof detector"},
+    "fsrc.script": {"vi": "Bộ dò WebProof", "en": "WebProof detector"},  # alias báo cáo cũ (slug cũ: "script")
+    "fsrc.zap-alert": {"vi": "ZAP — quét bề mặt", "en": "ZAP — surface scan"},
+    "fsrc.recon": {"vi": "Trinh sát (Recon)", "en": "Recon"},
     # --- Độ phủ quét & công cụ (panel "Phạm vi đã quét") ---
     "cov.title": {"vi": "Phạm vi đã quét", "en": "Scan coverage"},
     "cov.caption": {"vi": "Công cụ nào chạm tới đâu", "en": "Which tool reached what"},

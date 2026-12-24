@@ -19,7 +19,7 @@ def _point(check_id, method="GET"):
         method=method,
         param="value",
         params={"value": "5"},
-        source="script",
+        source="webproof-detector",
     )
 
 

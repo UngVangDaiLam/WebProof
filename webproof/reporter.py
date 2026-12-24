@@ -40,6 +40,11 @@ CVSS_TEMPLATES: dict[str, dict[str, str]] = {
         "cwe": "CWE-79",
         "wstg": "WSTG-INPV-02",
     },
+    "ssti": {
+        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+        "cwe": "CWE-1336",
+        "wstg": "WSTG-INPV-18",
+    },
     "xxe": {
         "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
         "cwe": "CWE-611",
@@ -99,11 +104,10 @@ CVSS_TEMPLATES: dict[str, dict[str, str]] = {
 
 def _template_for(finding: Finding) -> dict[str, str] | None:
     key = finding.check_id.lower()
-    if key in CVSS_TEMPLATES:
-        return CVSS_TEMPLATES[key]
+    # Xét stored trước: "xss" cũng có mẫu riêng nên tra thẳng sẽ ra mẫu reflected.
     if key == "xss" and finding.subtype.lower() == "stored":
         return CVSS_TEMPLATES["xss-stored"]
-    return None
+    return CVSS_TEMPLATES.get(key)
 
 
 def _severity(score: float) -> str:
@@ -271,16 +275,73 @@ def _emit(progress_fn, detail: str) -> None:
             pass
 
 
+# Check mô tả CẤU HÌNH MÁY CHỦ: cùng một thiếu sót lặp lại trên mọi trang.
+_SITE_WIDE_CHECKS = frozenset({"security-headers", "heuristic"})
+_SITE_WIDE_EXAMPLES = 5
+
+
+def _collapse_site_wide(findings: list) -> list:
+    """Gộp cùng một vấn đề cấu hình máy chủ thành MỘT mục, kèm số trang bị ảnh hưởng.
+
+    `x-content-type-options` thiếu là một việc phải sửa ở máy chủ, không phải 79 việc.
+    Lần quét 24/12/2026: 342 mục báo cáo nhưng chỉ 187 vấn đề riêng biệt, phần chênh gần
+    như toàn bộ đến từ hai mục lặp theo trang (79 thiếu header + 78 lộ phiên bản server).
+    """
+    kept: dict[tuple, object] = {}
+    urls: dict[tuple, list[str]] = {}
+    out: list = []
+    for f in findings:
+        if f.check_id not in _SITE_WIDE_CHECKS:
+            out.append(f)
+            continue
+        key = (f.check_id, f.subtype, f.payload, f.evidence)
+        if key not in kept:
+            kept[key] = f
+            urls[key] = []
+            out.append(f)
+        urls[key].append(f.url)
+
+    for key, first in kept.items():
+        affected = urls[key]
+        if len(affected) > 1:
+            sample = ", ".join(affected[:_SITE_WIDE_EXAMPLES])
+            more = f" và {len(affected) - _SITE_WIDE_EXAMPLES} trang nữa" \
+                if len(affected) > _SITE_WIDE_EXAMPLES else ""
+            first.evidence = (f"{first.evidence} — ảnh hưởng {len(affected)} trang: "
+                              f"{sample}{more}")
+    return out
+
+
+def _dedupe_findings(findings: list) -> list:
+    """Gộp các phát hiện trùng hệt nhau (cùng url/method/param/check/payload/status).
+
+    Khi nhiều nguồn cùng tìm ra một điểm chèn, cùng một lỗi bị báo hai lần — lần quét
+    24/12/2026 có 12/57 phát hiện "đã xác minh" là bản lặp. Giữ bản có ảnh chụp màn hình.
+    """
+    kept: dict[tuple, object] = {}
+    order: list[tuple] = []
+    for f in findings:
+        key = (f.url, f.method, f.param, f.check_id, f.payload, f.status)
+        old = kept.get(key)
+        if old is None:
+            kept[key] = f
+            order.append(key)
+        elif not getattr(old, "screenshot", None) and getattr(f, "screenshot", None):
+            kept[key] = f
+    return [kept[k] for k in order]
+
+
 def result_to_dict(result: ScanResult, llm=None, progress_fn=None) -> dict[str, Any]:
     by_status: dict[str, int] = {}
     by_severity: dict[str, int] = {}
     by_type: dict[str, int] = {}
     findings = []
-    verified_total = sum(1 for f in result.findings if f.status == "verified")
+    source_findings = _collapse_site_wide(_dedupe_findings(result.findings))
+    verified_total = sum(1 for f in source_findings if f.status == "verified")
     verified_done = 0
     if llm and verified_total:
         _emit(progress_fn, f"LLM enrichment: {verified_total} finding(s) verified cần mô tả — bắt đầu")
-    for finding in result.findings:
+    for finding in source_findings:
         if llm and finding.status == "verified":
             verified_done += 1
             _emit(progress_fn, f"LLM enrichment {verified_done}/{verified_total}: {finding.vuln_type}")
@@ -316,7 +377,6 @@ def result_to_dict(result: ScanResult, llm=None, progress_fn=None) -> dict[str, 
         "refuted": result.refuted,
         "summary": summary,
         "executive_summary": "",
-        "threat_analysis": {},
     }
     if llm:
         # MỘT lần gọi LLM duy nhất → báo cáo tiếng Việt chi tiết (thay 4 call rời rạc).

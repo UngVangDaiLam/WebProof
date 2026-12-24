@@ -57,7 +57,7 @@ class FakeGuard:
 def _finding(status="verified", url="http://bwapp/sqli_1.php", check="sqli"):
     return Finding(vuln_type="SQL Injection", subtype="x", check_id=check, url=url,
                    method="GET", param="id", payload="'", status=status, severity="",
-                   evidence="x", source="script", detected_at="2026-12-23T00:00:00+00:00")
+                   evidence="x", source="webproof-detector", detected_at="2026-12-23T00:00:00+00:00")
 
 
 def _run(findings, tmp_path, guard=None, driver=None, cookies=None):

@@ -46,3 +46,19 @@ def test_expanded_detector_positive(check, positive, monkeypatch):
 def test_expanded_detector_negative(check):
     findings = _run(check, lambda request: httpx.Response(200, text="clean"))
     assert findings == []
+
+
+@pytest.mark.parametrize("where", ["body", "location"])
+def test_host_header_marker_is_the_reflected_value(where):
+    """Dấu hiệu phải là giá trị thật sự phản chiếu, nếu không trang chi tiết không tô được."""
+    def handler(request):
+        host = request.headers.get("x-forwarded-host", "")
+        if host != "evil.com":
+            return httpx.Response(200, text="ok")
+        if where == "body":
+            return httpx.Response(200, text=f"<a href='//{host}/'>x</a>")
+        return httpx.Response(302, headers={"location": f"http://{host}/"})
+
+    findings = _run("host-header", handler)
+    assert findings[0].payload == "evil.com"
+    assert findings[0].exchange["marker"] == "evil.com"

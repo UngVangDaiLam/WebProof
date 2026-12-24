@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import json
+import os
 import threading
 import time
 
@@ -12,14 +13,16 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urljoin
 
 from webproof.auth import login
 from webproof.consent import confirm_scan
-from webproof.http_client import EmergencyStopError, ScopeGuard
+from webproof.http_client import POINT_ERRORS, EmergencyStopError, ScopeGuard
 from webproof.models import Finding, ScanConfig, ScanResult, Session
 from webproof.partial import (PARTIAL, PENDING, SCANNED, PartialLog,
                               build_coverage)
 from webproof.scanner import Detector
+from webproof.url_discovery import is_unsafe_link
 from webproof.verifier import Verifier
 from webproof.zap_client import ZapClient
 from webproof.recon import discover_authenticated_urls, recon as run_recon
@@ -73,16 +76,21 @@ _MODE_MAX_PROBES = {
     "passive": 30, "safe": 40, "moderate": 25, "full": 60, "aggressive": 120,
 }
 
-_DETECT_CONCURRENCY = 8  # số injection point quét song song (truyền thẳng vào ScopeGuard)
-# Lịch sử: từng là 10, hạ xuống 4 vì target thật như bWAPP (Apache/PHP đơn luồng, trang
-# chạy ping/bcrypt/SQL nặng) không chịu nổi 10 request đồng thời → xếp hàng server-side →
-# ReadTimeout/disconnect hàng loạt, mỗi lỗi đốt tới 10s×retry nên quét CÀNG CHẬM.
+# Mặc định khi config không nói gì — xem ScanConfig.detect_concurrency.
+_DETECT_CONCURRENCY = 4
+# Lịch sử (đọc kỹ trước khi nâng lại):
+# - 10 → 4: bWAPP (Apache/PHP, trang chạy ping/bcrypt/SQL nặng) không chịu nổi 10 request
+#   đồng thời → xếp hàng phía server → ReadTimeout hàng loạt, quét CÀNG CHẬM.
+# - 4 → 8 (23/12/2026): dựa trên phép đo "bWAPP trả lời 1,9 ms và chỉ dùng 0,09% CPU".
+# - 8 → 4 (24/12/2026): phép đo trên SAI ngữ cảnh. Lúc đó nút thắt là chính scanner
+#   (2,3 req/s vì so trang từng ký tự — xem #14), nên target nhàn là đương nhiên. Sau khi
+#   scanner nhanh lên (~30 req/s thật) thì bWAPP mới là nút thắt: 127 ReadTimeout, emergency
+#   stop cắt lần quét ở 26/171 điểm.
 #
-# Nâng lại 4 → 8 (23/12/2026), có đo đạc: bWAPP trả lời 1,9 ms/request và chỉ dùng 0,09%
-# CPU ngay khi scanner chạy hết công suất — nó KHÔNG phải nút thắt. Nút thắt thật là
-# Ollama tranh RAM/CPU (xem ~/.wslconfig và docker-compose.yml), đã chặn bằng giới hạn
-# tài nguyên. Dừng ở 8 chứ không quay lại 10: cảnh báo cũ vẫn đúng với các trang nặng,
-# và 8 luồng đã thừa sức chạm trần rate_limit (đo được 48 req/s chỉ với 4 luồng).
+# Thêm luồng CHỈ giúp trong lúc chờ mạng (Python chỉ cho một luồng tính toán mỗi lúc), nên
+# con số đúng phụ thuộc sức của TARGET, không phải số nhân CPU. Đo ngày 24/12/2026 với
+# server giả: 1 luồng 28 req/s, 8 luồng 50 req/s — nhiều luồng vẫn tăng thông lượng, nhưng
+# chỉ có ích nếu target theo kịp. Vì vậy để config quyết định (ScanConfig.detect_concurrency).
 
 
 class ConsentRequiredError(RuntimeError):
@@ -101,7 +109,9 @@ def _build_recon_seeds(target: str, recon_result) -> list[str]:
 
     for path_result in recon_result.discovered_paths:
         if path_result.status in (200, 301, 302, 307, 308, 401, 403):
-            url = base + path_result.path
+            # Recon dò từ gốc web (urljoin), nên phải ghép lại đúng kiểu đó: target
+            # có thư mục con (http://host/app) mà cộng chuỗi sẽ ra URL không có thật.
+            url = urljoin(base + "/", path_result.path)
             if url not in seen:
                 seen.add(url)
                 seeds.append(url)
@@ -112,13 +122,14 @@ def _build_recon_seeds(target: str, recon_result) -> list[str]:
             seeds.append(sitemap_url)
 
     for robots_path in recon_result.robots_paths:
-        if robots_path.startswith("/"):
-            url = base + robots_path
+        # "/*?sort=" hay "/x$" là mẫu so khớp, không phải đường dẫn
+        if robots_path.startswith("/") and not any(c in robots_path for c in "*$"):
+            url = urljoin(base + "/", robots_path)
             if url not in seen:
                 seen.add(url)
                 seeds.append(url)
 
-    return seeds
+    return [url for url in seeds if not is_unsafe_link(url)]
 
 
 _SENSITIVE_PORTS = {
@@ -311,7 +322,7 @@ class Engine:
             # Truyền thẳng thay vì tin vào giá trị mặc định của ScopeGuard: trước đây
             # cả hai cùng là 4 nên trùng nhau một cách tình cờ. Nếu lệch, semaphore của
             # guard sẽ bóp số luồng thật xuống mà không có dấu hiệu nào trong log.
-            max_concurrency=_DETECT_CONCURRENCY,
+            max_concurrency=self.cfg.detect_concurrency,
         )
         oob = None
         recon_summary: dict = {}
@@ -495,7 +506,6 @@ class Engine:
             )
             if mf["oob"]:
                 try:
-                    import os
                     oob = OOBListener(
                         port=9999,
                         advertise_host=os.environ.get("WEBPROOF_OOB_HOST") or None,
@@ -560,9 +570,9 @@ class Engine:
                 scan_metadata={**base_meta, "coverage": coverage, "zap": zap_info},
                 recon_summary=recon_summary or {},
             ))
-            workers = max(1, min(_DETECT_CONCURRENCY, total_points))
+            workers = max(1, min(self.cfg.detect_concurrency, total_points))
             logger.info("=== DETECT PHASE: %d points, %d luồng song song, checks=%s, passive_only=%s ===",
-                        total_points, workers, list(self.cfg.enabled_checks)[:5], mf["passive_only"])
+                        total_points, workers, list(self.cfg.enabled_checks), mf["passive_only"])
             self._progress("detect", f"Kiểm tra {total_points} injection points ({workers} luồng)...")
 
             # Mỗi injection point xử lý trong 1 luồng riêng (detect + verify nội bộ vẫn
@@ -585,7 +595,7 @@ class Engine:
                 except EmergencyStopError:
                     point_status[index] = PARTIAL
                     return
-                except httpx.HTTPError as e:
+                except POINT_ERRORS as e:
                     logger.warning("  %s param=%s → bỏ qua (lỗi HTTP: %s)",
                                    point.url[:60], point.param, type(e).__name__)
                     candidates = []
@@ -598,7 +608,7 @@ class Engine:
                     except EmergencyStopError:
                         status = PARTIAL
                         break
-                    except httpx.HTTPError as e:
+                    except POINT_ERRORS as e:
                         logger.warning("    Verify bỏ qua %s tại %s param=%s (lỗi HTTP: %s)",
                                        candidate.vuln_type, candidate.url[:50],
                                        candidate.param, type(e).__name__)
@@ -790,9 +800,15 @@ class Engine:
             "requests_sent": requests_sent,
             "updated_at": _timestamp(),
         }
-        self.checkpoint_path.write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-        )
+        # Ghi ra file tạm rồi đổi tên: dashboard đọc file này liên tục, ghi thẳng thì
+        # có lúc nó đọc trúng file rỗng.
+        tmp = self.checkpoint_path.with_suffix(".tmp")
+        try:
+            tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                           encoding="utf-8")
+            os.replace(tmp, self.checkpoint_path)
+        except OSError as e:   # chỉ là số tiến độ, không đáng làm hỏng lần quét
+            logger.warning("Không ghi được checkpoint: %s", e)
 
     def _zap(self, guard: ScopeGuard):
         if self.zap_client is not None:

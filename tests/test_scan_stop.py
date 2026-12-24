@@ -80,7 +80,7 @@ class StopOnFirstDetector:
         return [Finding(
             vuln_type="Cross-Site Scripting", subtype="reflected", check_id="xss",
             url=point.url, method=point.method, param=point.param, payload="marker",
-            status="suspected", severity="", evidence="marker", source="script",
+            status="suspected", severity="", evidence="marker", source="webproof-detector",
             detected_at="2026-12-17T00:00:00+00:00",
         )]
 

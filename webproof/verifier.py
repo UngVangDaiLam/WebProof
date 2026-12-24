@@ -6,7 +6,6 @@ Mọi HTTP request của các oracle SQLi đi qua ``ScopeGuard``.
 
 from __future__ import annotations
 
-import difflib
 import base64
 import logging
 import os
@@ -15,13 +14,17 @@ import secrets
 import time
 from datetime import datetime, timezone
 from typing import Callable
-from urllib.parse import urlencode
+from urllib.parse import quote, quote_plus, urlencode
+import html as _html
 
 import httpx
 
+from webproof.evidence_capture import capture as _capture
 from webproof.http_client import ScopeGuard
 from webproof.models import Finding, InjectionPoint, Session
-from webproof.scan_helpers import body as _body, request_kwargs as _request_kwargs
+from webproof.scan_helpers import (body as _body, marker_beyond_echo,
+                                   request_kwargs as _request_kwargs)
+from webproof.text_compare import similarity
 
 logger = logging.getLogger("webproof.verifier")
 
@@ -31,7 +34,7 @@ def _now() -> str:
 
 
 def _similarity(left: str, right: str) -> float:
-    return difflib.SequenceMatcher(None, left, right, autojunk=False).ratio()
+    return similarity(left, right)
 
 
 def _browser_url(ip: InjectionPoint, value: str) -> str:
@@ -103,6 +106,11 @@ class Verifier:
         self.time_delay = time_delay
         self.time_repetitions = time_repetitions
         self.oob_listener = oob_listener
+        # Response cuối cùng mà oracle gửi đi. Khi oracle kết luận "verified",
+        # `verify()` dùng nó làm bằng chứng hiển thị: oracle thường gửi PoC
+        # riêng (khác payload lúc dò), nên exchange lúc dò không chứng minh
+        # được gì — xem docs/14, mục "bằng chứng vô hình".
+        self._last_response: httpx.Response | None = None
 
     def _request(self, ip: InjectionPoint, value: str) -> httpx.Response:
         kwargs = _request_kwargs(ip, value)
@@ -111,7 +119,9 @@ class Verifier:
                 kwargs["cookies"] = self.session.cookies
             if self.session.headers:
                 kwargs["headers"] = self.session.headers
-        return self.guard.request(ip.method, ip.url, **kwargs)
+        response = self.guard.request(ip.method, ip.url, **kwargs)
+        self._last_response = response
+        return response
 
     def verify(self, finding: Finding, ip: InjectionPoint) -> str:
         """Xác minh finding và trả về ``verified``, ``unconfirmed`` hoặc ``refuted``."""
@@ -137,13 +147,24 @@ class Verifier:
         }
         handler = dispatch.get(finding.check_id)
         if handler is None:
-            if finding.check_id in {"csrf", "session-fixation", "security-headers"}:
+            if finding.check_id in {"csrf", "session-fixation"}:
                 finding.verification = {"method": "detector-only", "oracle": "none"}
                 return finding.status
             finding.verification = {"method": "unsupported", "oracle": "none"}
             return "unconfirmed"
+        self._last_response = None
         verdict = handler(finding, ip)
         finding.status = verdict
+        # Oracle gửi PoC riêng, khác payload lúc dò. Nếu giữ exchange lúc dò,
+        # trang chi tiết hiện một request vô hại và người đọc tưởng là FP
+        # (vd LFI: lúc dò trả về trang bình thường, chứng minh nằm ở request
+        # php://filter sau đó). Thay bằng request/response mà oracle đã dùng
+        # để kết luận, nên cURL ở báo cáo cũng tái lập đúng bằng chứng.
+        if verdict == "verified" and self._last_response is not None:
+            proof = _capture(self._last_response)
+            if proof:
+                finding.exchange = proof
+        self._last_response = None
         return verdict
 
     def _verify_cmdi(self, finding: Finding, ip: InjectionPoint) -> str:
@@ -323,10 +344,23 @@ class Verifier:
         return "unconfirmed"
 
     def _verify_rfi(self, finding: Finding, ip: InjectionPoint) -> str:
+        """Xác minh bằng data URI ĐÃ MÃ HOÁ base64.
+
+        Không thể dựa vào việc "nonce xuất hiện trong trang": trang lưu-rồi-hiển-thị in lại
+        y nguyên dữ liệu đã nhập, và trang không escape HTML còn render `<p>nonce</p>`
+        giống hệt kết quả include thật — soi body không phân biệt nổi (đo ngày 24/12/2026
+        trên htmli_stored.php, xss_stored_1.php, sqli_7.php).
+
+        Base64 thì phân biệt được: nếu chỉ phản chiếu, trang chứa chuỗi base64 và KHÔNG bao
+        giờ chứa nonce dạng chữ; nếu server thực sự nạp data URI, nó giải mã rồi in nonce ra.
+        """
         nonce = f"WPRFI_{secrets.token_hex(8)}"
-        for payload in (f"data://text/plain,{nonce}", f"data://text/html,<p>{nonce}</p>"):
+        encoded = base64.b64encode(nonce.encode()).decode()
+        for payload in (f"data://text/plain;base64,{encoded}",
+                        f"data://text/html;base64,{encoded}"):
             response = self._request(ip, payload)
-            if nonce in _body(response):
+            # nonce dạng chữ KHÔNG nằm trong payload → thấy nó nghĩa là đã được giải mã.
+            if marker_beyond_echo(_body(response), nonce, payload):
                 finding.verification = {"method": "data-uri-marker", "oracle": "unique-marker-in-response", "nonce": nonce}
                 finding.evidence = "RFI: data URI content included và hiển thị trong response"
                 return "verified"
@@ -493,7 +527,12 @@ class Verifier:
                 for template in self._UNION_TEMPLATES:
                     payload = template.format(cols=cols)
                     response = self._request(ip, payload)
-                    if nonce in _body(response):
+                    # UNION chạy được thì ứng dụng trả trang bình thường kèm dữ liệu.
+                    # Marker nằm trong trang lỗi 4xx/5xx là do WEB SERVER in lại đường
+                    # dẫn (vd trang chuyển hướng → 404 của Apache), không phải SQL.
+                    if response.status_code != 200:
+                        continue
+                    if marker_beyond_echo(_body(response), nonce, payload):
                         return {
                             "method": "union-marker",
                             "oracle": "unique-marker-in-response",
@@ -625,6 +664,20 @@ class Verifier:
                         "tag": tag,
                     }
                     return "unconfirmed"
+                # Điền các ô CÒN LẠI của form bằng giá trị mồi đã thu lúc quét: trang
+                # bắt nhập đủ sẽ từ chối ngay nếu để trống, và verifier kết luận nhầm
+                # là "không chạy được" dù lỗ hổng có thật.
+                companions = {k: v for k, v in ip.params.items() if k != ip.param and v}
+                if companions:
+                    try:
+                        driver.execute_script(
+                            "var d=arguments[0];"
+                            "for (var k in d) {var e=document.getElementsByName(k)[0];"
+                            " if (e && !e.value) {e.value=d[k];}}",
+                            companions,
+                        )
+                    except Exception:
+                        logger.debug("Không điền được các ô còn lại của form", exc_info=True)
                 try:
                     field.clear()
                     field.send_keys(payload)

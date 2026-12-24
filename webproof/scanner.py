@@ -6,8 +6,6 @@ thực hiện bằng oracle tương ứng.
 
 from __future__ import annotations
 
-import difflib
-import html
 import logging
 import re
 import secrets
@@ -19,10 +17,13 @@ from typing import Iterable
 import httpx
 
 from webproof.evidence_capture import capture as _capture
-from webproof.http_client import ScopeGuard
+from webproof.http_client import POINT_ERRORS, ScopeGuard
+from webproof.text_compare import less_similar_than, similarity
+from webproof.url_discovery import SITE_WIDE_SOURCE, is_object_reference
 from webproof.models import Finding, InjectionPoint, Session
 from webproof.payloads import load as load_payloads, safety_filter
-from webproof.scan_helpers import body as _body, request_kwargs as _request_kwargs, decode_response
+from webproof.scan_helpers import (body as _body, decode_response, marker_beyond_echo,
+                                   request_kwargs as _request_kwargs)
 from webproof.anomaly import ResponseProfile, detect_heuristic_issues
 
 logger = logging.getLogger("webproof.scanner")
@@ -78,15 +79,16 @@ def _now() -> str:
 
 def _reflection_context(body: str, marker: str) -> str:
     """Ghi nhận context thô để Verifier chọn payload phù hợp."""
-    escaped = html.escape(marker, quote=True)
     if re.search(r"<script[^>]*>[^<]*" + re.escape(marker), body, re.I | re.S):
         return "script"
     if re.search(r"<(?:a|img|form)\b[^>]*\b(?:href|src|action)\s*=\s*['\"][^'\"]*" + re.escape(marker), body, re.I):
         return "attribute-url"
     if re.search(r"\b(?:href|src|value|action)\s*=\s*['\"][^'\"]*" + re.escape(marker), body, re.I):
         return "attribute"
-    if escaped in body:
-        return "html-escaped"
+    # KHÔNG kết luận "html-escaped" ở đây: marker chỉ gồm chữ và số nên bản escape
+    # của nó bằng chính nó → điều kiện cũ luôn đúng, mọi phản chiếu đều bị dán nhãn
+    # html-escaped, kể cả trang không hề mã hoá đầu ra (đo 24/12/2026). Việc trang có
+    # mã hoá hay không do _escaping_report kiểm bằng ký tự thật.
     return "html-body"
 
 
@@ -96,7 +98,7 @@ def _body_similarity(a: str, b: str) -> float:
         return 1.0
     if not a and not b:
         return 1.0
-    return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+    return similarity(a, b)
 
 
 def _response_changed(baseline: httpx.Response, candidate: httpx.Response) -> bool:
@@ -129,18 +131,12 @@ def _response_changed(baseline: httpx.Response, candidate: httpx.Response) -> bo
     if ct_before != ct_after:
         return True
 
-    body_ratio = difflib.SequenceMatcher(None, before, after, autojunk=False).ratio()
-    if body_ratio < 0.85:
+    if less_similar_than(before, after, 0.85):
         return True
 
     tags_before = _extract_tag_skeleton(before)
     tags_after = _extract_tag_skeleton(after)
-    if tags_before != tags_after:
-        tag_ratio = difflib.SequenceMatcher(None, tags_before, tags_after, autojunk=False).ratio()
-        if tag_ratio < 0.90:
-            return True
-
-    return False
+    return tags_before != tags_after and less_similar_than(tags_before, tags_after, 0.90)
 
 
 _TAG_RE = re.compile(r'<(/?\w+)[^>]*>')
@@ -343,7 +339,7 @@ class Detector:
                 self._endpoint_check_cache.add(key)
             try:
                 findings.extend(method(ip))
-            except httpx.HTTPError as e:
+            except POINT_ERRORS as e:
                 logger.warning("  check %s tại %s param=%s → bỏ qua check (lỗi HTTP: %s)",
                                check, ip.url[:50], ip.param, type(e).__name__)
         # Anomaly detection — khi đủ baseline stats, tìm bất thường về size/status
@@ -376,7 +372,7 @@ class Detector:
         return Finding(
             vuln_type=vuln_type, subtype=subtype, check_id=check_id,
             url=ip.url, method=ip.method.upper(), param=ip.param, payload=payload,
-            status=status, severity="", evidence=evidence, source="script", detected_at=_now(),
+            status=status, severity="", evidence=evidence, source="webproof-detector", detected_at=_now(),
             exchange=_capture(response, baseline, marker=marker),
         )
 
@@ -612,8 +608,18 @@ class Detector:
     def _detect_idor(self, ip: InjectionPoint) -> list[Finding]:
         if self.session is None:
             return []
-        baseline = self._baseline(ip)
         original = ip.params.get(ip.param, "")
+        # IDOR nói về THAM CHIẾU tới object. Giá trị gốc không giống mã định danh
+        # (ô tìm kiếm 'ZAP', tên 'sci-fi', URL, tên file) thì đổi giá trị đương nhiên
+        # đổi nội dung trang — đó không phải bằng chứng gì. Đo trên lần quét
+        # 24/12/2026: 57/74 phát hiện IDOR rơi vào nhóm này.
+        if not is_object_reference(original):
+            return []
+        # Menu điều hướng (vd chọn trang/chủ đề): đổi giá trị thì nội dung đổi là THIẾT KẾ,
+        # không phải lộ object của người khác. Lần quét 24/12/2026 báo nhầm 2 ca kiểu này.
+        if ip.source == SITE_WIDE_SOURCE:
+            return []
+        baseline = self._baseline(ip)
         for probe in self.idor_probes:
             if probe == original:
                 continue
@@ -631,7 +637,13 @@ class Detector:
         for probe in self.ssrf_probes:
             response = self._request(ip, probe)
             text = _body(response).lower()
-            hit = next((s for s in signatures if s in text and s not in baseline.lower()), None)
+            # 'instance-id', 'ami-id', 'iam/security-credentials' là MỘT PHẦN của chính
+            # probe (http://169.254.169.254/latest/meta-data/instance-id). Trang in lại
+            # tham số — hoặc lỗi MySQL trích lại nó — là đủ để khớp chữ ký, nên lần quét
+            # 24/12/2026 báo 30 ca SSRF trên các ô text như firstname/title.
+            hit = next((s for s in signatures
+                        if s in text and s not in baseline.lower()
+                        and marker_beyond_echo(text, s, probe.lower())), None)
             if hit:
                 return [self._finding(ip, "ssrf", "Server-Side Request Forgery", "internal-response", probe,
                                        f"SSRF signature '{hit}' returned",
@@ -700,10 +712,10 @@ class Detector:
                 location = response.headers.get("location", "")
                 if host_val in body and host_val not in baseline:
                     return [self._finding(ip, "host-header", "Host Header Injection", "host-override", host_val, f"{name}={host_val} reflected in body",
-                                  response=response, marker=marker)]
+                                  response=response, marker=host_val)]
                 if host_val in location and host_val not in baseline:
                     return [self._finding(ip, "host-header", "Host Header Injection", "host-override", host_val, f"{name}={host_val} reflected in Location",
-                                  response=response, marker=marker)]
+                                  response=response, marker=host_val)]
         return []
 
     def _detect_jwt(self, ip: InjectionPoint) -> list[Finding]:
@@ -723,11 +735,22 @@ class Detector:
                 return [self._finding(ip, "jwt", "JWT Vulnerability", "malformed-token", probe, "malformed JWT accepted", response=candidate, baseline=response)]
         return []
 
+    # Dấu hiệu backend là SQL thật (MySQL/Postgres/…), không phải kho NoSQL.
+    _SQL_ENGINE_RE = re.compile(
+        r'mysql|mariadb|postgre|sqlite|mssql|sql syntax|sqlstate', re.I)
+
     def _detect_nosqli(self, ip: InjectionPoint) -> list[Finding]:
         baseline = self._baseline(ip)
+        # param[$ne]= biến giá trị thành mảng trong PHP, nên MỌI app PHP đều đổi phản hồi.
+        # Trang nào lộ ra là backend SQL thì đó không thể là NoSQL injection — lần quét
+        # 24/12/2026 báo 13 ca trên bWAPP (MySQL, không có MongoDB).
+        if self._SQL_ENGINE_RE.search(_body(baseline)):
+            return []
         for probe in self.nosqli_probes:
             response = self._request(ip, probe)
             if response.status_code < 400 and _response_changed(baseline, response):
+                if self._SQL_ENGINE_RE.search(_body(response)):
+                    continue
                 return [self._finding(ip, "nosqli", "NoSQL Injection", "operator-injection", probe, "NoSQL operator changed response",
                                   response=response, baseline=baseline)]
         return []
@@ -739,7 +762,9 @@ class Detector:
         for probe in self.deserialization_probes:
             response = self._request(ip, probe)
             text = _body(response).lower()
-            hit = next((s for s in signatures if s in text and s not in baseline.lower()), None)
+            hit = next((s for s in signatures
+                        if s in text and s not in baseline.lower()
+                        and marker_beyond_echo(text, s, probe.lower())), None)
             if hit:
                 return [self._finding(ip, "deserialization", "Insecure Deserialization", "error-disclosure", probe,
                                        f"deserialization signature '{hit}'",
@@ -827,7 +852,7 @@ class Detector:
                     status="suspected",
                     severity="",
                     evidence="; ".join(reasons),
-                    source="script",
+                    source="webproof-detector",
                     detected_at=_now(),
                     # Dấu hiệu lỗi CSDL là chỗ cần tô trong response; không có
                     # dấu hiệu (chỉ khác baseline) thì để trống, trang chi tiết
@@ -923,7 +948,7 @@ class Detector:
                         status="suspected",
                         severity="",
                         evidence=evidence,
-                        source="script",
+                        source="webproof-detector",
                         detected_at=_now(),
                         # Oracle boolean so lớp TRUE với lớp FALSE, nên bằng
                         # chứng là cặp đó, không phải baseline vô hại.
@@ -954,7 +979,7 @@ class Detector:
                     "unique marker phản chiếu trong response; "
                     f"context={_reflection_context(text, marker)}; cần browser-exec verifier"
                 ),
-                source="script",
+                source="webproof-detector",
                 detected_at=_now(),
                 exchange=_capture(response, marker=marker),
             )

@@ -6,7 +6,10 @@
 target: "http://bwapp:80"
 scope_hosts: ["bwapp:80"]
 rate_limit: 50          # lab nội bộ; back-off tự giảm tốc nếu bWAPP phản hồi chậm
-scan_mode: "moderate"   # nhẹ hơn full (không bung fuzzer) — nghiệm thu nhanh sau fix delivery
+# Số điểm chèn quét song song. 8 làm bWAPP hết giờ hàng loạt (24/12/2026) → giữ 4.
+# Target khoẻ hơn (nhiều worker, sau load balancer) có thể nâng; web thật nên để 2–4.
+detect_concurrency: 4
+scan_mode: "full"       # 24/12: chạy full toàn bộ 22 hạng mục để lấy log phân tích buổi tối
 use_llm: true
 llm_url: "http://ollama:11434"
 llm_model: "qwen2.5:3b"

@@ -42,7 +42,7 @@ LAYERS = [
              "desc": {"vi": "Đẩy tiến trình từng bước về trình duyệt",
                       "en": "Streams step-by-step progress to the browser"}},
             {"name": "CLI",
-             "meta": "webproof/cli.py",
+             "meta": "run_scan.py",
              "desc": {"vi": "Chạy không cần giao diện, cùng một Engine",
                       "en": "Headless run, same Engine underneath"}},
         ],

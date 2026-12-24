@@ -45,7 +45,7 @@ class FakeDetector:
         return [Finding(
             vuln_type="Cross-Site Scripting", subtype="reflected", check_id="xss",
             url=point.url, method=point.method, param=point.param, payload="marker",
-            status="suspected", severity="", evidence="marker", source="script",
+            status="suspected", severity="", evidence="marker", source="webproof-detector",
             detected_at="2026-12-17T00:00:00+00:00",
         )]
 
@@ -291,3 +291,111 @@ def test_zap_without_spider_attribute_does_not_crash():
     meta = _run_with(FakeZap()).scan_metadata
     assert meta["coverage"]["spider_urls"] == []
     assert meta["zap"]["spider_urls_found"] == 0
+
+
+def test_redirect_loop_on_one_page_does_not_kill_the_scan():
+    """Một trang redirect vòng lặp chỉ mất chính nó, các điểm chèn khác vẫn được quét."""
+    from webproof.partial import PARTIAL, SCANNED
+
+    def handler(request):
+        if request.url.path == "/loop":
+            return httpx.Response(302, headers={"location": "/loop"})
+        return httpx.Response(200)
+
+    class LoopZap(FakeZap):
+        def crawl(self, target, session, **kwargs):
+            return [InjectionPoint(target + path, "GET", "q", {"q": "x"}, "zap-spider")
+                    for path in ("/a", "/loop", "/b")]
+
+    class RequestingDetector(FakeDetector):
+        def find_candidates(self, point):
+            self.guard.request("GET", point.url)
+            return super().find_candidates(point)
+
+    guard = ScopeGuard(["127.0.0.1:8080"], rate_limit=1000,
+                       transport=httpx.MockTransport(handler), sleep=lambda _: None)
+    result = Engine(
+        _cfg(), guard=guard, zap_client=LoopZap(),
+        detector_factory=RequestingDetector, verifier_factory=FakeVerifier,
+        consent_fn=lambda cfg: True,
+    ).run()
+    found = {f.url.rsplit("/", 1)[1] for f in result.findings if f.check_id == "xss"}
+    assert found == {"a", "b"}
+    points = result.scan_metadata["coverage"]["injection_points"]
+    assert [p["status"] for p in points] == [SCANNED, PARTIAL, SCANNED]
+
+
+def test_malformed_url_on_one_point_does_not_kill_the_scan():
+    """httpx.InvalidURL không thuộc httpx.HTTPError: trước đây nó kết thúc cả lần quét."""
+    from webproof.partial import PARTIAL, SCANNED
+
+    class LoopZap(FakeZap):
+        def crawl(self, target, session, **kwargs):
+            return [InjectionPoint(target + p, "GET", "q", {"q": "x"}, "zap-spider")
+                    for p in ("/a", "/bad", "/b")]
+
+    class BadUrlDetector(FakeDetector):
+        def find_candidates(self, point):
+            if point.url.endswith("/bad"):
+                raise httpx.InvalidURL("For absolute URLs, path must be empty or begin with '/'")
+            return super().find_candidates(point)
+
+    guard = _guard()
+    result = Engine(
+        _cfg(), guard=guard, zap_client=LoopZap(),
+        detector_factory=BadUrlDetector, verifier_factory=FakeVerifier,
+        consent_fn=lambda cfg: True,
+    ).run()
+    assert {f.url.rsplit("/", 1)[1] for f in result.findings if f.check_id == "xss"} == {"a", "b"}
+    statuses = [p["status"] for p in result.scan_metadata["coverage"]["injection_points"]]
+    assert statuses == [SCANNED, PARTIAL, SCANNED]
+    guard.close()
+
+
+def test_malformed_url_during_verify_is_isolated():
+    class BadVerifier(FakeVerifier):
+        def verify(self, finding, point):
+            raise httpx.InvalidURL("bad url")
+
+    guard = _guard()
+    result = Engine(
+        _cfg(), guard=guard, zap_client=FakeZap(),
+        detector_factory=FakeDetector, verifier_factory=BadVerifier,
+        consent_fn=lambda cfg: True,
+    ).run()
+    assert result.findings == [] or all(f.check_id != "xss" for f in result.findings)
+    guard.close()
+
+
+def test_detect_concurrency_comes_from_config():
+    """Số luồng do config quyết định: sức của target khác nhau, không phải số nhân CPU."""
+    cfg = _cfg()
+    cfg.detect_concurrency = 2
+    captured = {}
+
+    class CountingZap(FakeZap):
+        def crawl(self, target, session, **kwargs):
+            return [InjectionPoint(target + f"/p{i}", "GET", "q", {"q": "x"}, "zap-spider")
+                    for i in range(6)]
+
+    class RecordingDetector(FakeDetector):
+        def find_candidates(self, point):
+            captured["limit"] = self.guard._concurrency_sem._initial_value
+            return []
+
+    guard = ScopeGuard(["127.0.0.1:8080"], rate_limit=1000,
+                       transport=httpx.MockTransport(lambda r: httpx.Response(200)),
+                       sleep=lambda _: None, max_concurrency=cfg.detect_concurrency)
+    Engine(cfg, guard=guard, zap_client=CountingZap(),
+           detector_factory=RecordingDetector, verifier_factory=FakeVerifier,
+           consent_fn=lambda cfg: True).run()
+    assert captured["limit"] == 2
+    guard.close()
+
+
+@pytest.mark.parametrize("bad", [0, -1, 33])
+def test_invalid_detect_concurrency_rejected(bad):
+    with pytest.raises(ValueError, match="detect_concurrency"):
+        ScanConfig(target="http://127.0.0.1:8080", scope_hosts=["127.0.0.1:8080"],
+                   enabled_checks=["xss"], use_llm=False, rate_limit=1,
+                   scan_mode="safe", zap={}, detect_concurrency=bad)

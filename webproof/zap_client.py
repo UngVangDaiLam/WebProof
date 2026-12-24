@@ -8,12 +8,18 @@ from __future__ import annotations
 
 import functools
 import logging
+import re
 import time
 from datetime import datetime, timezone
 from typing import Callable
-from urllib.parse import parse_qsl, urlencode
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from webproof.models import Finding, InjectionPoint, Session
+from webproof.url_discovery import (
+    SITE_WIDE_SOURCE, ShapeLimiter, is_index_sort_param, is_static, is_unsafe_link,
+    parse_page, path_shape,
+    site_wide_signatures, url_shape,
+)
 
 logger = logging.getLogger("webproof.zap")
 
@@ -24,9 +30,15 @@ ZAP_API_TIMEOUT = 60
 SQLI_RULES = [40018, 40019, 40020, 40021, 40022, 40024]
 XSS_RULES = [40012, 40014, 40016, 40017]
 
+_SAME_SHAPE_POINTS = 3   # số trang đại diện được quét cho mỗi dạng trang
+_MAX_QUERY_VARIANTS = 30  # số biến thể query tối đa cho cùng (đường dẫn, tham số)
+_LOGIN_PATH_RE = re.compile(r'(?:^|/)(?:log-?in|sign-?in)(?:[/.]|$)', re.I)
+
 # Regex URL mà Spider KHÔNG được ghé: logout huỷ session giữa crawl →
 # phần còn lại thành unauthenticated → mất URL. Loại để spider giữ session.
+# Link xoá: chỉ cần GET là có thể mất dữ liệu trên web thật.
 SPIDER_EXCLUDE_REGEXES = [
+    r"(?i)https?://[^/]+/(.*[/?&=.-])?(delete|remove|destroy|purge|unsubscribe).*",
     r".*[/.]logout.*",
     r".*[/.]logoff.*",
     r".*[/.]signout.*",
@@ -409,11 +421,8 @@ class ZapClient:
         # --- Bước 1: Direct HTTP scraping (ScopeGuard + session cookies) ---
         if self._scope_guard is not None and session is not None:
             direct_points = self._direct_scrape_forms(urls, session)
-            for dp in direct_points:
-                key = (dp.url, dp.method, dp.param)
-                if key not in seen:
-                    seen.add(key)
-                    points.append(dp)
+            points.extend(direct_points)   # đã tự khử trùng
+            seen.update((dp.url, dp.method, dp.param) for dp in direct_points)
             logger.info("Direct scraping: %d URLs → %d injection points", len(urls), len(direct_points))
         else:
             form_points = self._scrape_forms_from_urls(urls)
@@ -655,16 +664,60 @@ class ZapClient:
         return points
 
     def _direct_scrape_forms(self, urls: list[str], session: Session) -> list[InjectionPoint]:
-        """Fetch HTML trực tiếp bằng ScopeGuard + session cookies, trích form → injection points."""
-        import re
-        from urllib.parse import urljoin
+        """Fetch HTML trực tiếp bằng ScopeGuard + session cookies, trích form và tham số
+        query → injection points."""
         points: list[InjectionPoint] = []
         seen: set[tuple] = set()
-        skip_names = {"submit", "user_token", "csrf_token", "_token",
-                      "login", "Login", "btnsubmit"}
+        # Trang cùng dạng (/product/1, /product/2...) dùng chung một đoạn code phía
+        # server: vài trang đại diện là đủ, quét cả nghìn trang chỉ tốn thời gian.
+        point_shapes = ShapeLimiter(_SAME_SHAPE_POINTS)
+        variants = ShapeLimiter(_MAX_QUERY_VARIANTS)
+        fetch_shapes = ShapeLimiter(_SAME_SHAPE_POINTS)
+        skip_names = {"submit", "user_token", "csrf_token", "_token", "login", "btnsubmit"}
+
+        def _add(url: str, method: str, params: dict[str, str], names: list[str], source: str):
+            page_path = urlsplit(url).path
+            for name in names:
+                if is_index_sort_param(page_path, name, params.get(name, "")):
+                    continue
+                # index.php?page=news&id=1 và ?page=user&id=1 là hai trang khác nhau:
+                # phân biệt theo giá trị chữ của các tham số còn lại.
+                others = url_shape("/?" + urlencode(
+                    {k: v for k, v in params.items() if k != name}))[1] \
+                    if source == "url-query" else ()
+                key = (url, method, name, others)
+                if name.lower() in skip_names or key in seen:
+                    continue
+                if not point_shapes.allow((path_shape(url), method, name, others)):
+                    continue
+                if not variants.allow((url, method, name)):
+                    continue
+                seen.add(key)
+                points.append(InjectionPoint(url=url, method=method, param=name,
+                                             params=dict(params), source=source))
+                logger.info("  Direct: %s %s param=%s (gửi kèm %d field)",
+                            method, url, name, len(params))
 
         logger.info("Direct scrape: session cookies=%s", list(session.cookies.keys()))
+        skipped = 0
+        page_forms: dict[str, list] = {}
         for url in urls:
+            if not self._scope_guard.is_in_scope(url):
+                continue
+            # Link đăng xuất sẽ huỷ phiên của phần còn lại; link xoá thì ghi dữ liệu.
+            if is_unsafe_link(url):
+                logger.info("  Bỏ qua link đăng xuất/xoá: %s", url[:80])
+                continue
+            # Tham số ngay trên URL: lấy theo TỪNG trang. ZAP params API chỉ cho tên
+            # tham số của cả site nên 10 trang cùng có "id" sẽ gộp thành một.
+            query = dict(parse_qsl(urlsplit(url).query, keep_blank_values=True))
+            if query:
+                _add(url.split("?", 1)[0], "GET", query, list(query), "url-query")
+            if is_static(url):
+                continue
+            if not fetch_shapes.allow(url_shape(url)):
+                skipped += 1
+                continue
             try:
                 resp = self._scope_guard.request(
                     "GET", url, cookies=session.cookies, headers=session.headers,
@@ -673,82 +726,50 @@ class ZapClient:
                 logger.info("  Fetch %s → %d (final: %s)", url[:60], resp.status_code, final_url[:60])
                 if resp.status_code != 200:
                     continue
-                body = resp.text
                 # Nếu bị redirect về login thì bỏ qua (auth không hoạt động cho URL này)
-                if "login.php" in final_url and "login.php" not in url:
+                if _LOGIN_PATH_RE.search(urlsplit(final_url).path) \
+                        and not _LOGIN_PATH_RE.search(urlsplit(url).path):
                     logger.warning("  → Bị redirect về login, bỏ qua %s", url[:60])
                     continue
-                if not body or "<form" not in body.lower():
-                    continue
-                forms = re.findall(
-                    r'<form\b([^>]*)>(.*?)</form>', body, re.I | re.S,
-                )
                 page_url = final_url if final_url.startswith("http") else url
-                for form_attrs, form_body in forms:
-                    action_m = re.search(r'action\s*=\s*["\']([^"\']*)["\']', form_attrs, re.I)
-                    action = action_m.group(1) if action_m else page_url
-                    if not action or action.startswith("#"):
-                        action = page_url
-                    elif not action.startswith("http"):
-                        action = urljoin(page_url, action)
-                    if self._scope_guard and not self._scope_guard.is_in_scope(action):
-                        continue
-                    method_m = re.search(r'method\s*=\s*["\'](\w+)["\']', form_attrs, re.I)
-                    method = method_m.group(1).upper() if method_m else "GET"
-                    selects = re.findall(
-                        r'<select\b[^>]*\bname\s*=\s*["\']([^"\']+)["\']',
-                        form_body, re.I,
-                    )
-                    textareas = re.findall(
-                        r'<textarea\b[^>]*\bname\s*=\s*["\']([^"\']+)["\']',
-                        form_body, re.I,
-                    )
-                    # send_params = mọi field GỬI kèm mỗi request (gồm nút submit +
-                    # hidden/token) để qua isset($_POST['Submit']); fuzz_names = tập
-                    # field THỰC SỰ fuzz (bỏ nút bấm và token).
-                    send_params: dict[str, str] = {}
-                    fuzz_names: list[str] = []
-                    submit_button = None
-                    for tag in re.findall(r'<input\b[^>]*>', form_body, re.I):
-                        nm = re.search(r'\bname\s*=\s*["\']([^"\']+)["\']', tag, re.I)
-                        if not nm:
+                if page_url not in page_forms:
+                    page = parse_page(resp.text, page_url)
+                    page_forms[page_url] = page.forms
+                    # Tham số GET nằm trong link trên chính trang (vd <a href=?message=test>)
+                    # chứ không phải form: ZAP spider không phải lúc nào cũng ghi lại URL
+                    # kèm query, nên trích thẳng ở đây để không bỏ sót điểm chèn GET.
+                    for link in page.links:
+                        if is_unsafe_link(link) or not self._scope_guard.is_in_scope(link):
                             continue
-                        name = nm.group(1)
-                        vm = re.search(r'\bvalue\s*=\s*["\']([^"\']*)["\']', tag, re.I)
-                        value = vm.group(1) if vm else ""
-                        tm = re.search(r'\btype\s*=\s*["\']([^"\']+)["\']', tag, re.I)
-                        itype = (tm.group(1) if tm else "text").lower()
-                        if itype in ("submit", "image", "button", "reset"):
-                            # Nút bấm: CẦN gửi (nút đầu tiên) nhưng KHÔNG fuzz.
-                            if itype == "submit" and submit_button is None:
-                                submit_button = (name, value or name)
-                            continue
-                        send_params[name] = value or ""
-                        if name.lower() not in skip_names:
-                            fuzz_names.append(name)
-                    for name in selects:
-                        send_params[name] = ""
-                        fuzz_names.append(name)
-                    for name in textareas:
-                        send_params[name] = ""
-                        fuzz_names.append(name)
-                    if submit_button:
-                        send_params[submit_button[0]] = submit_button[1]
-                    for param_name in fuzz_names:
-                        key = (action, method, param_name)
-                        if key in seen:
-                            continue
-                        seen.add(key)
-                        points.append(InjectionPoint(
-                            url=action, method=method, param=param_name,
-                            params=dict(send_params), source="direct-scrape",
-                        ))
-                        logger.info("  Direct: %s %s param=%s (gửi kèm %d field)",
-                                    method, action, param_name, len(send_params))
+                        link_query = dict(parse_qsl(urlsplit(link).query, keep_blank_values=True))
+                        if link_query:
+                            _add(link.split("?", 1)[0], "GET", link_query,
+                                 list(link_query), "link-query")
             except Exception as e:
                 logger.debug("Direct scrape lỗi %s: %s", url[:60], e)
                 continue
-        return points
+        # Phải đọc hết các trang mới biết form nào thuộc khung chung của web.
+        shared = site_wide_signatures(page_forms)
+        shared_limit = ShapeLimiter(_SAME_SHAPE_POINTS)
+        shared_skipped = 0
+        for forms in page_forms.values():
+            for form in forms:
+                if not self._scope_guard.is_in_scope(form.action):
+                    continue
+                is_shared = form.signature in shared
+                if is_shared and not shared_limit.allow(form.signature):
+                    shared_skipped += 1
+                    continue
+                # Form có mặt trên gần như mọi trang = menu điều hướng. Vẫn quét, nhưng
+                # đánh dấu để các check dựa trên "đổi giá trị thì trang đổi" bỏ qua.
+                _add(form.action, form.method, form.fields, form.fuzzable,
+                     "site-wide-form" if is_shared else "direct-scrape")
+        if shared_skipped:
+            logger.info("Direct scrape: %d form dùng chung toàn web, chỉ quét %d trang đại diện "
+                        "mỗi form (bỏ %d lần lặp)", len(shared), _SAME_SHAPE_POINTS, shared_skipped)
+        if skipped:
+            logger.info("Direct scrape: bỏ %d trang cùng dạng với trang đã đọc", skipped)
+        return _dedupe_across_sources(points)
 
     # ---- surface alert --------------------------------------------------------
 
@@ -817,3 +838,33 @@ def _scope_host_regex(entry: str) -> str:
 
 def _map_risk(risk: str) -> str:
     return {"High": "High", "Medium": "Medium", "Low": "Low"}.get(risk, "Info")
+
+
+def _dedupe_across_sources(points: list[InjectionPoint]) -> list[InjectionPoint]:
+    """Bỏ điểm mà nguồn KHÁC đã tìm ra, giữ bản có nhiều field đi kèm nhất.
+
+    Ba nguồn (url-query, link-query, direct-scrape) cùng đọc một trang nên hay trả ra
+    cùng một (url, method, param). Khoá chống trùng cũ chỉ so trong từng nguồn → lần quét
+    24/12/2026 có 22/161 điểm trùng, tốn ~14% thời gian và báo cáo hiện 12 phát hiện lặp.
+
+    Chỉ gộp khi KHÁC nguồn. Nhiều điểm cùng một nguồn được giữ nguyên: đó là biến thể
+    query thật (index.php?page=news&id=1 và ?page=user&id=1 là hai trang khác nhau).
+    """
+    groups: dict[tuple, list[int]] = {}
+    for i, p in enumerate(points):
+        groups.setdefault((p.url, p.method, p.param), []).append(i)
+
+    keep: set[int] = set()
+    dropped = 0
+    for idxs in groups.values():
+        if len({points[i].source for i in idxs}) == 1:
+            keep.update(idxs)                       # cùng nguồn → biến thể thật
+            continue
+        # Khác nguồn → cùng một chỗ tiêm. Giữ bản gửi kèm nhiều field nhất (dễ được
+        # ứng dụng chấp nhận nhất); hoà thì giữ bản tìm thấy trước.
+        best = max(idxs, key=lambda i: (len(points[i].params), -i))
+        keep.add(best)
+        dropped += len(idxs) - 1
+    if dropped:
+        logger.info("Direct scrape: bỏ %d điểm trùng do nhiều nguồn cùng tìm ra", dropped)
+    return [p for i, p in enumerate(points) if i in keep]
