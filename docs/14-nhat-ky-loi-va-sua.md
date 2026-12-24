@@ -480,6 +480,30 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 
 ---
 
+## #28 — Bằng chứng lẫn giữa các luồng (bug do chính bản sửa #27 đẻ ra)
+
+- **Triệu chứng:** lần quét full 22 hạng mục (24/12, 54,6 phút, 116.808 request) cho 30 ca
+  `verified`. Soi lại thì ca `host-header` trên `ws_soap.php?wsdl` (payload
+  `wp-bd4dc453.example`) lại mang exchange của một request hoàn toàn khác:
+  `phpi.php?message=...UNION SELECT...`, và `Host` trong đó là `bwapp` chứ không phải host
+  đã chèn. Bằng chứng của finding này là của finding khác.
+- **Nguyên nhân:** #27 lưu "response cuối cùng" vào `self._last_response`. Nhưng engine tạo
+  **một** Verifier (engine.py:517) rồi đưa vào `ThreadPoolExecutor` 4 luồng
+  (engine.py:644). Biến ở `self` là dùng chung → luồng này ghi đè luồng kia giữa lúc oracle
+  kết luận và lúc chụp bằng chứng.
+- **Cách sửa:** đổi sang `threading.local()`. Mỗi luồng giữ response của riêng nó.
+- **Bẫy đã sập lần hai — test xanh giả:** test đồng thời đầu tiên chỉ đồng bộ ở *đầu* mỗi
+  luồng nên cửa sổ tranh chấp quá hẹp, **vẫn xanh trên bản có bug**. Phải viết lại: chặn cả
+  4 luồng *ngay sau khi ghi response* và *trước khi chụp bằng chứng* mới ép lỗi lộ ra một
+  cách tất định. Đã xác minh test **đỏ** trên bản có bug, **xanh** trên bản đã sửa.
+- **Bài học:** (1) thêm trạng thái vào object dùng chung giữa các luồng là thêm bug, dù đoạn
+  code trông vô hại; (2) sau #23 và lần này, quy tắc thành hình: **test cho bug đồng thời
+  phải được chứng minh là đỏ trên bản có bug**, không thì nó chỉ là trang trí.
+- **File:** [webproof/verifier.py](../webproof/verifier.py).
+- **Test:** `test_bang_chung_khong_lan_giua_cac_luong`.
+
+---
+
 ## Checklist trước khi commit thay đổi tầng mạng/scan
 
 1. `pytest tests/test_scope_guard.py tests/test_scanner.py tests/test_engine.py -q`

@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import secrets
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Callable
@@ -110,7 +111,12 @@ class Verifier:
         # `verify()` dùng nó làm bằng chứng hiển thị: oracle thường gửi PoC
         # riêng (khác payload lúc dò), nên exchange lúc dò không chứng minh
         # được gì — xem docs/14, mục "bằng chứng vô hình".
-        self._last_response: httpx.Response | None = None
+        #
+        # PHẢI theo từng luồng: engine tạo MỘT Verifier rồi dùng chung cho cả
+        # ThreadPoolExecutor. Để ở `self` thì luồng này ghi đè luồng kia và
+        # finding bị gắn bằng chứng của finding khác (đo 24/12/2026: ca
+        # host-header nhận đúng response UNION SELECT của một điểm chèn khác).
+        self._tls = threading.local()
 
     def _request(self, ip: InjectionPoint, value: str) -> httpx.Response:
         kwargs = _request_kwargs(ip, value)
@@ -120,7 +126,7 @@ class Verifier:
             if self.session.headers:
                 kwargs["headers"] = self.session.headers
         response = self.guard.request(ip.method, ip.url, **kwargs)
-        self._last_response = response
+        self._tls.last_response = response
         return response
 
     def verify(self, finding: Finding, ip: InjectionPoint) -> str:
@@ -152,7 +158,7 @@ class Verifier:
                 return finding.status
             finding.verification = {"method": "unsupported", "oracle": "none"}
             return "unconfirmed"
-        self._last_response = None
+        self._tls.last_response = None
         verdict = handler(finding, ip)
         finding.status = verdict
         # Oracle gửi PoC riêng, khác payload lúc dò. Nếu giữ exchange lúc dò,
@@ -160,11 +166,12 @@ class Verifier:
         # (vd LFI: lúc dò trả về trang bình thường, chứng minh nằm ở request
         # php://filter sau đó). Thay bằng request/response mà oracle đã dùng
         # để kết luận, nên cURL ở báo cáo cũng tái lập đúng bằng chứng.
-        if verdict == "verified" and self._last_response is not None:
-            proof = _capture(self._last_response)
+        proof_response = getattr(self._tls, "last_response", None)
+        if verdict == "verified" and proof_response is not None:
+            proof = _capture(proof_response)
             if proof:
                 finding.exchange = proof
-        self._last_response = None
+        self._tls.last_response = None
         return verdict
 
     def _verify_cmdi(self, finding: Finding, ip: InjectionPoint) -> str:

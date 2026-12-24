@@ -258,3 +258,65 @@ def test_unconfirmed_khong_bi_gan_bang_chung_cua_oracle():
 
     assert verdict == "unconfirmed"
     assert finding.exchange == goc
+
+
+def test_bang_chung_khong_lan_giua_cac_luong():
+    """Một Verifier dùng chung cho nhiều luồng không được trộn bằng chứng.
+
+    Engine tạo MỘT Verifier rồi đưa vào ThreadPoolExecutor. Khi biến "response
+    cuối cùng" để ở self, luồng này ghi đè luồng kia và finding nhận exchange
+    của một điểm chèn khác (đo 24/12/2026: ca host-header mang đúng response
+    UNION SELECT của phpi.php). Bằng chứng gắn nhầm còn tệ hơn không có.
+
+    Chặn cả 4 luồng NGAY SAU khi ghi response và TRƯỚC khi chụp bằng chứng,
+    nên nếu biến dùng chung thì cả 4 chắc chắn chụp nhầm response cuối cùng.
+    """
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    encoded = base64.b64encode(b"root:x:0:0:root" * 8).decode()
+    SO_LUONG = 4
+
+    def handler(request):
+        if "php://filter" in request.url.params.get("value", ""):
+            return httpx.Response(200, text=encoded)
+        return httpx.Response(200, text="trang binh thuong")
+
+    cong = threading.Barrier(SO_LUONG, timeout=10)
+
+    class VerifierDongBo(Verifier):
+        """Ép mọi luồng ghi xong response rồi mới cho đi chụp bằng chứng."""
+        def _request(self, ip, value):
+            response = super()._request(ip, value)
+            if "php://filter" in value:
+                cong.wait()
+            return response
+
+    guard = ScopeGuard(
+        ["127.0.0.1:8080"], rate_limit=10000,
+        transport=httpx.MockTransport(handler), sleep=lambda _: None,
+    )
+    verifier = VerifierDongBo(guard)          # MỘT instance, dùng chung
+
+    def chay(i):
+        point = InjectionPoint(
+            url=f"http://127.0.0.1:8080/diem{i}", method="GET", param="value",
+            params={"value": "5"}, source="webproof-detector",
+        )
+        finding = _finding("lfi")
+        finding.url = point.url
+        verifier.verify(finding, point)
+        return i, finding
+
+    try:
+        with ThreadPoolExecutor(max_workers=SO_LUONG) as pool:
+            ket_qua = list(pool.map(chay, range(SO_LUONG)))
+    finally:
+        guard.close()
+
+    for i, finding in ket_qua:
+        assert finding.status == "verified"
+        assert finding.exchange is not None, f"diem{i}: verified ma mat bang chung"
+        url_bang_chung = finding.exchange["request"]["url"]
+        assert f"/diem{i}" in url_bang_chung, (
+            f"finding cua diem{i} mang bang chung cua diem khac: {url_bang_chung}")
