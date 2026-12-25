@@ -12,11 +12,13 @@
 {% set incomplete = incomplete_notice(report.scan_metadata) %}
 {% if incomplete %}<div class="archive-bar" role="status"><span>{{ incomplete }}</span></div>{% endif %}
 
-{% set s = report.summary %}
-{% set total = s.get('total', 0) %}
-{% set verified = s.get('verified', 0) %}
-{% set suspected = s.get('suspected', 0) %}
-{% set observed = s.get('observed', 0) %}
+{% set s = report.summary or {} %}
+{% set rows = ranked(report) %}
+{% set proven = rows|selectattr('1.status', 'equalto', 'verified')|list %}
+{% set total = s.get('total', rows|length) %}
+{% set verified = s.get('verified', proven|length) %}
+{% set suspected = s.get('suspected', rows|selectattr('1.status', 'equalto', 'suspected')|list|length) %}
+{% set observed = s.get('observed', rows|selectattr('1.status', 'equalto', 'observed')|list|length) %}
 {% set other = [total - verified - suspected - observed, 0]|max %}
 {% set denom = total if total > 0 else 1 %}
 
@@ -33,7 +35,7 @@
   <div class="verdict-sub">
     <span class="mono">{{ report.target }}</span>
     <span><span title="{{ td_full(report.started_at) }}">{{ td(report.started_at) }}</span></span>
-    <span>{{ dur(report.duration_sec) }}</span>
+    <span>{{ dur(report.duration_sec|default(none)) }}</span>
     {% if s.get('false_positives_filtered', 0) %}<span>{{ t('index.fp_filtered', n=s.get('false_positives_filtered', 0)) }}</span>{% endif %}
     <span class="export-actions">
       {% if archived %}
@@ -45,16 +47,6 @@
     </span>
   </div>
 </section>
-
-{% if report.executive_summary %}
-<section class="panel executive-summary">
-  <div class="panel-heading">
-    <h2>{{ t('index.exec_summary') }}</h2>
-    <span class="panel-caption">{{ t('index.exec_caption') }}</span>
-  </div>
-  <div class="summary-text md-body">{{ report.executive_summary|markdown }}</div>
-</section>
-{% endif %}
 
 <section class="tally">
   <div class="tally-track">
@@ -71,11 +63,111 @@
   </div>
 </section>
 
-<section class="stat-strip">
-  <div><span class="num">{{ report.urls_crawled }}</span><span class="label">{{ t('index.urls_crawled') }}</span></div>
-  <div><span class="num">{{ report.injection_points }}</span><span class="label">{{ t('index.injection_points') }}</span></div>
-  <div><span class="num">{{ report.requests_sent }}</span><span class="label">{{ t('index.requests_sent') }}</span></div>
+<section class="panel proven">
+  <div class="panel-heading"><h2>{{ t('index.proven') }}</h2></div>
+  {% if proven %}
+  <ul class="proven-list">
+    {% for idx, f in proven[:6] %}
+    {% set cvss = f.cvss or {} %}
+    <li><a href="/finding/{{ idx }}{{ qs }}">
+      <span class="badge sev-{{ cvss.severity or 'Unrated' }}">CVSS {{ cvss.score or '—' }}</span>
+      <span class="proven-body">
+        <strong>{{ f.vuln_type }}</strong>
+        <span class="mono">{{ f.url }}</span>
+        <small>{{ t('common.param') }}: <span class="mono">{{ f.param or '—' }}</span></small>
+        <small>{{ t('index.proven_method') }}: {% if f.verification and f.verification.method %}<span class="mono">{{ f.verification.method }}</span>{% else %}{{ t('index.proven_no_method') }}{% endif %}</small>
+      </span>
+    </a></li>
+    {% endfor %}
+  </ul>
+  {% if proven|length > 6 %}<button class="btn btn-primary" id="show-verified" type="button">{{ t('index.proven_all', n=proven|length) }}</button>{% endif %}
+  {% else %}
+  <p class="note-line">{{ t('index.proven_none') }}</p>
+  {% endif %}
 </section>
+
+<section class="panel findings-panel">
+  <div class="section-heading">
+    <div>
+      <h2>{{ t('index.ledger') }} <span id="result-count" class="count-pill">{{ report.findings|length }}</span></h2>
+    </div>
+    <span class="hint"><kbd>/</kbd> {{ t('index.kbd_search') }} &nbsp; <kbd>j</kbd> <kbd>k</kbd> {{ t('index.kbd_navigate') }}</span>
+  </div>
+  <div class="filters">
+    <label class="search-box">⌕ <input type="search" id="search" placeholder="{{ t('index.search_placeholder') }}" autocomplete="off"></label>
+    <select id="filter-status" aria-label="{{ t('common.status') }}"><option value="">{{ t('index.all_status') }}</option><option value="verified">{{ t('common.verified') }}</option><option value="suspected">{{ t('common.suspected') }}</option><option value="observed">{{ t('common.observed') }}</option><option value="unconfirmed">{{ t('common.unconfirmed') }}</option></select>
+    <select id="filter-severity" aria-label="{{ t('common.severity') }}"><option value="">{{ t('index.all_severity') }}</option><option value="Critical">{{ t('sev.Critical') }}</option><option value="High">{{ t('sev.High') }}</option><option value="Medium">{{ t('sev.Medium') }}</option><option value="Low">{{ t('sev.Low') }}</option></select>
+    <select id="filter-type" aria-label="{{ t('common.type') }}"><option value="">{{ t('index.all_types') }}</option>{% for vt in s.get('by_type', {}).keys() %}<option value="{{ vt }}">{{ vt }}</option>{% endfor %}</select>
+    <button class="btn btn-ghost" id="clear-filters" type="button">{{ t('common.clear') }}</button>
+  </div>
+  <div class="table-shell">
+    <table id="findings-table">
+      <thead><tr>
+        <th><button type="button" class="th-sort" data-sort="status">{{ t('common.status') }}<span class="sort-mark" aria-hidden="true"></span></button></th>
+        <th><button type="button" class="th-sort" data-sort="severity">{{ t('common.severity') }}<span class="sort-mark" aria-hidden="true"></span></button></th>
+        <th><button type="button" class="th-sort" data-sort="type">{{ t('common.type') }}<span class="sort-mark" aria-hidden="true"></span></button></th>
+        <th>{{ t('common.location') }}</th>
+        <th>{{ t('common.param') }}</th>
+        <th>{{ t('common.payload') }}</th>
+        <th><button type="button" class="th-sort" data-sort="cvss">CVSS<span class="sort-mark" aria-hidden="true"></span></button></th>
+        <th></th>
+      </tr></thead>
+      <tbody>
+        {% for idx, f in rows %}
+        {% set cvss = f.cvss or {} %}
+        {% set sev = cvss.severity or 'Unrated' %}
+        <tr data-status="{{ f.status }}" data-severity="{{ sev }}" data-type="{{ f.vuln_type }}" data-cvss="{{ cvss.score or 0 }}">
+          <td>{% if f.status %}<span class="badge status-{{ f.status }}">{{ t('common.' ~ f.status) }}</span>{% else %}—{% endif %}</td>
+          <td><span class="badge sev-{{ sev }}">{{ t('sev.' ~ sev) }}</span></td>
+          <td class="type-cell">{{ f.vuln_type }}<small>{{ f.subtype }}</small></td>
+          <td class="mono url-cell" title="{{ f.url }}">{{ (f.url or '')|truncate(64) }}</td>
+          <td class="mono">{{ f.param }}</td>
+          <td class="mono payload-cell" title="{{ f.payload }}">{{ (f.payload or '')|truncate(40) }}</td>
+          <td class="cvss-score">{{ cvss.score or '—' }}</td>
+          <td><a class="details-link" href="/finding/{{ idx }}{{ qs }}">{{ t('common.open') }}</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div id="pagination" class="pagination"></div>
+</section>
+
+<section class="charts-grid">
+  <div class="panel chart-panel">
+    <div class="panel-heading"><h2>{{ t('index.chart_status') }}</h2></div>
+    <div class="chart-wrap donut-wrap"><canvas id="status-chart"></canvas></div>
+  </div>
+  <div class="panel chart-panel">
+    <div class="panel-heading"><h2>{{ t('index.chart_severity') }}</h2></div>
+    <div class="chart-wrap"><canvas id="severity-chart"></canvas></div>
+    <p class="chart-note" id="severity-note"></p>
+{# Nhãn biểu đồ do Chart.js vẽ bằng JS nên không đi qua t() của Jinja.
+   Đẩy sẵn bản dịch xuống dưới dạng JSON để JS tra theo khóa. #}
+<script id="chart-i18n" type="application/json">{{ {
+  'verified': t('common.verified'), 'suspected': t('common.suspected'),
+  'observed': t('common.observed'), 'unconfirmed': t('common.unconfirmed'),
+  'refuted': t('common.refuted'),
+  'Critical': t('sev.Critical'), 'High': t('sev.High'), 'Medium': t('sev.Medium'),
+  'Low': t('sev.Low'), 'Unrated': t('sev.Unrated'),
+  'note_one': t('index.unrated_one'), 'note_many': t('index.unrated_many')
+}|tojson }}</script>
+  </div>
+  <div class="panel chart-panel">
+    <div class="panel-heading"><h2>{{ t('index.chart_types') }}</h2></div>
+    <div class="chart-wrap"><canvas id="type-chart"></canvas></div>
+  </div>
+</section>
+
+{% if report.executive_summary %}
+<section class="panel executive-summary">
+  <div class="panel-heading">
+    <h2>{{ t('index.exec_summary') }}</h2>
+    <span class="panel-caption">{{ t('index.exec_caption') }}</span>
+  </div>
+  <div class="summary-text md-body">{{ report.executive_summary|markdown }}</div>
+</section>
+{% endif %}
 
 {% if report.recon_summary %}
 {% set rc = report.recon_summary %}
@@ -84,11 +176,11 @@
 {% set path_count = rc.discovered_paths if rc.discovered_paths is number else (paths|length) %}
 {% set robots = rc.robots_paths if rc.robots_paths is not number else [] %}
 {% set sitemap = rc.sitemap_urls if rc.sitemap_urls is not number else [] %}
-<section class="panel">
-  <div class="panel-heading">
+<details class="panel fold">
+  <summary>
     <h2>{{ t('index.recon') }}</h2>
-    <span class="panel-caption">{{ t('index.recon_caption') }}</span>
-  </div>
+    <span class="panel-caption">{{ t('index.ip_addresses') }}: {{ rc.ip_addresses|length if rc.ip_addresses else 0 }} · {{ t('index.open_ports') }}: {{ rc.open_ports|length if rc.open_ports else 0 }} · {{ t('index.paths_found') }}: {{ path_count }}</span>
+  </summary>
   <div class="summary-cards compact">
     <div class="card"><span class="num">{{ rc.ip_addresses|length if rc.ip_addresses else 0 }}</span><span class="label">{{ t('index.ip_addresses') }}</span></div>
     <div class="card"><span class="num">{{ rc.open_ports|length if rc.open_ports else 0 }}</span><span class="label">{{ t('index.open_ports') }}</span></div>
@@ -232,41 +324,40 @@
     </div>
     {% endif %}
   </div>
-</section>
+</details>
 {% endif %}
 
 {% if report.scan_metadata %}
-<section class="panel">
-  <div class="panel-heading">
+{% set meta = report.scan_metadata %}
+<details class="panel fold">
+  <summary>
     <h2>{{ t('index.scan_config') }}</h2>
-    <span class="panel-caption">{{ t('index.mode') }}: <strong style="color:var(--accent)">{{ report.scan_metadata.scan_mode }}</strong></span>
-  </div>
+    <span class="panel-caption">{{ t('index.mode') }}: {{ meta.scan_mode or '—' }}{% if meta.enabled_checks %} · {{ meta.enabled_checks|length }}{% if meta.total_checks_available %} / {{ meta.total_checks_available }}{% endif %} {{ t('common.checks') }}{% endif %}</span>
+  </summary>
   <div class="summary-cards compact">
-    {% set meta = report.scan_metadata %}
     {% set features = meta.get('features', {}) %}
     {% set feat_list = [(t('index.feat_evasion'), features.get('evasion',false)), (t('index.feat_fuzzer'), features.get('fuzzer',false)), (t('index.feat_deep_recon'), features.get('deep_recon',false)), (t('index.feat_llm'), features.get('llm_detect',false)), (t('index.feat_oob'), features.get('oob_listener',false)), (t('index.feat_traffic'), features.get('traffic_simulation',false)), (t('index.feat_timing'), features.get('time_based_blind',false))] %}
     {% for name, on in feat_list %}
-    <div class="card" style="{% if on %}border-left:3px solid var(--accent){% endif %}">
-      <span class="num" style="font-size:1.2rem;color:{% if on %}var(--accent){% else %}var(--text-3){% endif %}">{% if on %}✓{% else %}—{% endif %}</span>
+    <div class="card" style="{% if on %}border-left:3px solid var(--indigo){% endif %}">
+      <span class="num" style="font-size:1.2rem;color:{% if on %}var(--indigo){% else %}var(--text-3){% endif %}">{% if on %}✓{% else %}—{% endif %}</span>
       <span class="label">{{ name }}</span>
     </div>
     {% endfor %}
   </div>
-  {% if meta.enabled_checks %}
+  {% if meta.enabled_checks and meta.total_checks_available %}
   <div style="margin-top:10px">
     <strong style="color:var(--text-3);font-size:.78rem">{{ t('index.coverage') }}</strong>
     <span style="color:var(--text);font-size:.85rem;margin-left:6px">{{ meta.enabled_checks|length }} / {{ meta.total_checks_available }} {{ t('common.checks') }}</span>
     <div style="background:var(--border);border-radius:6px;height:6px;margin-top:6px">
-      <div style="width:{{ (meta.enabled_checks|length / meta.total_checks_available * 100)|round }}%;height:100%;border-radius:6px;background:var(--accent)"></div>
+      <div style="width:{{ (meta.enabled_checks|length / meta.total_checks_available * 100)|round }}%;height:100%;border-radius:6px;background:var(--indigo)"></div>
     </div>
   </div>
   {% endif %}
-</section>
+</details>
 {% endif %}
 
-{% if report.scan_metadata %}
-{% set cov = report.scan_metadata.get('coverage', {}) %}
-{% set zap = report.scan_metadata.get('zap', {}) %}
+{% set cov = (report.scan_metadata or {}).get('coverage') or {} %}
+{% set zap = (report.scan_metadata or {}).get('zap') or {} %}
 {# Báo cáo cũ chỉ lưu con số (urls_crawled / injection_points), không có
    danh sách. Panel vẫn hiện, nhưng nói rõ là thiếu dữ liệu thay vì để trống. #}
 {% set crawled = cov.get('crawled_urls', []) %}
@@ -276,14 +367,18 @@
 {% set url_status = cov.get('url_status', {}) %}
 {% set state_names = {'scanned': t('cov.scanned'), 'partial': t('cov.partial'), 'pending': t('cov.pending')} %}
 {% set ROW_CAP = 500 %}
-<section class="panel">
-  <div class="panel-heading">
+<details class="panel fold">
+  <summary>
     <h2>{{ t('cov.title') }}</h2>
-    <span class="panel-caption">{{ t('cov.caption') }}</span>
+    <span class="panel-caption">{{ t('index.urls_crawled') }}: {{ report.urls_crawled|default('—') }} · {{ t('index.injection_points') }}: {{ report.injection_points|default('—') }} · {{ t('index.requests_sent') }}: {{ report.requests_sent|default('—') }}</span>
+  </summary>
+
+  <div class="stat-strip">
+    <div><span class="num">{{ report.urls_crawled|default('—') }}</span><span class="label">{{ t('index.urls_crawled') }}</span></div>
+    <div><span class="num">{{ report.injection_points|default('—') }}</span><span class="label">{{ t('index.injection_points') }}</span></div>
+    <div><span class="num">{{ report.requests_sent|default('—') }}</span><span class="label">{{ t('index.requests_sent') }}</span></div>
   </div>
 
-  {# Số URL/điểm chèn đã có ở dải thống kê đầu trang — nhắc lại ở đây chỉ gây
-     hiểu lầm là hai con số khác nhau. Panel này chỉ nói thêm phần chưa có. #}
   <div class="recon-facts">
     <div class="recon-block">
       <h4>{{ t('cov.zap') }}</h4>
@@ -293,8 +388,10 @@
         {% if zap.get('version') %}<span class="chip">{{ t('cov.zap_version') }} {{ zap.version }}</span>{% endif %}
         <span class="chip">{{ t('cov.spider_urls') }}: {{ zap.get('spider_urls_found', 0) }}</span>
         {% if zap.get('alerts_surfaced') is not none %}<span class="chip">{{ t('cov.alerts') }}: {{ zap.alerts_surfaced }}</span>{% endif %}
-        {% else %}
+        {% elif 'used' in zap %}
         <span class="chip chip-warn">{{ t('cov.zap_not_used') }}</span>
+        {% else %}
+        <span class="chip">{{ t('cov.zap_unknown') }}</span>
         {% endif %}
       </div>
     </div>
@@ -310,7 +407,7 @@
     {% endif %}
   </div>
 
-  {% if not crawled and not pts %}
+  {% if report.scan_metadata and not crawled and not pts %}
   <p class="note-line">{{ t('cov.no_data') }}</p>
   {% endif %}
 
@@ -354,80 +451,7 @@
     {% if pts|length > ROW_CAP %}<p class="note-line">{{ t('cov.truncated').replace('{n}', ROW_CAP|string) }}</p>{% endif %}
   </div>
   {% endif %}
-</section>
-{% endif %}
-
-<section class="charts-grid">
-  <div class="panel chart-panel">
-    <div class="panel-heading"><h2>{{ t('index.chart_status') }}</h2></div>
-    <div class="chart-wrap donut-wrap"><canvas id="status-chart"></canvas></div>
-  </div>
-  <div class="panel chart-panel">
-    <div class="panel-heading"><h2>{{ t('index.chart_severity') }}</h2></div>
-    <div class="chart-wrap"><canvas id="severity-chart"></canvas></div>
-    <p class="chart-note" id="severity-note"></p>
-{# Nhãn biểu đồ do Chart.js vẽ bằng JS nên không đi qua t() của Jinja.
-   Đẩy sẵn bản dịch xuống dưới dạng JSON để JS tra theo khóa. #}
-<script id="chart-i18n" type="application/json">{{ {
-  'verified': t('common.verified'), 'suspected': t('common.suspected'),
-  'observed': t('common.observed'), 'unconfirmed': t('common.unconfirmed'),
-  'refuted': t('common.refuted'),
-  'Critical': t('sev.Critical'), 'High': t('sev.High'), 'Medium': t('sev.Medium'),
-  'Low': t('sev.Low'), 'Unrated': t('sev.Unrated'),
-  'note_one': t('index.unrated_one'), 'note_many': t('index.unrated_many')
-}|tojson }}</script>
-  </div>
-  <div class="panel chart-panel">
-    <div class="panel-heading"><h2>{{ t('index.chart_types') }}</h2></div>
-    <div class="chart-wrap"><canvas id="type-chart"></canvas></div>
-  </div>
-</section>
-
-<section class="panel findings-panel">
-  <div class="section-heading">
-    <div>
-      <h2>{{ t('index.ledger') }} <span id="result-count" class="count-pill">{{ report.findings|length }}</span></h2>
-    </div>
-    <span class="hint"><kbd>/</kbd> {{ t('index.kbd_search') }} &nbsp; <kbd>j</kbd> <kbd>k</kbd> {{ t('index.kbd_navigate') }}</span>
-  </div>
-  <div class="filters">
-    <label class="search-box">⌕ <input type="search" id="search" placeholder="{{ t('index.search_placeholder') }}" autocomplete="off"></label>
-    <select id="filter-status"><option value="">{{ t('index.all_status') }}</option><option value="verified">{{ t('common.verified') }}</option><option value="suspected">{{ t('common.suspected') }}</option><option value="observed">{{ t('common.observed') }}</option><option value="unconfirmed">{{ t('common.unconfirmed') }}</option></select>
-    <select id="filter-severity"><option value="">{{ t('index.all_severity') }}</option><option value="Critical">{{ t('sev.Critical') }}</option><option value="High">{{ t('sev.High') }}</option><option value="Medium">{{ t('sev.Medium') }}</option><option value="Low">{{ t('sev.Low') }}</option></select>
-    <select id="filter-type"><option value="">{{ t('index.all_types') }}</option>{% for vt in report.summary.get('by_type', {}).keys() %}<option value="{{ vt }}">{{ vt }}</option>{% endfor %}</select>
-    <button class="btn btn-ghost" id="clear-filters" type="button">{{ t('common.clear') }}</button>
-  </div>
-  <div class="table-shell">
-    <table id="findings-table">
-      <thead><tr>
-        <th><button type="button" class="th-sort" data-sort="status">{{ t('common.status') }}<span class="sort-mark" aria-hidden="true"></span></button></th>
-        <th><button type="button" class="th-sort" data-sort="severity">{{ t('common.severity') }}<span class="sort-mark" aria-hidden="true"></span></button></th>
-        <th><button type="button" class="th-sort" data-sort="type">{{ t('common.type') }}<span class="sort-mark" aria-hidden="true"></span></button></th>
-        <th>{{ t('common.location') }}</th>
-        <th>{{ t('common.param') }}</th>
-        <th>{{ t('common.payload') }}</th>
-        <th><button type="button" class="th-sort" data-sort="cvss">CVSS<span class="sort-mark" aria-hidden="true"></span></button></th>
-        <th></th>
-      </tr></thead>
-      <tbody>
-        {% for f in report.findings %}
-        <tr data-status="{{ f.status }}" data-severity="{{ f.cvss.severity if f.cvss else 'Unrated' }}" data-type="{{ f.vuln_type }}" data-cvss="{{ f.cvss.score if f.cvss else 0 }}">
-          <td><span class="badge status-{{ f.status }}">{{ t('common.' ~ f.status) }}</span></td>
-          {% set sev = f.cvss.severity if f.cvss else 'Unrated' %}
-          <td><span class="badge sev-{{ sev }}">{{ t('sev.' ~ sev) }}</span></td>
-          <td class="type-cell">{{ f.vuln_type }}<small>{{ f.subtype }}</small></td>
-          <td class="mono url-cell" title="{{ f.url }}">{{ f.url|truncate(64) }}</td>
-          <td class="mono">{{ f.param }}</td>
-          <td class="mono payload-cell" title="{{ f.payload }}">{{ f.payload|truncate(40) }}</td>
-          <td class="cvss-score">{{ f.cvss.score if f.cvss else '—' }}</td>
-          <td><a class="details-link" href="/finding/{{ loop.index0 }}{{ qs }}">{{ t('common.open') }}</a></td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <div id="pagination" class="pagination"></div>
-</section>
+</details>
 
 {# Biểu đồ chỉ đọc report.summary. Nhúng cả report vào đây là bơm toàn bộ
    findings — kèm request/response về sau — vào mã nguồn trang chủ. #}

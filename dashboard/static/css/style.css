@@ -664,7 +664,37 @@ tbody tr:hover { background: var(--surface-2); }
 .donut-wrap { max-width: 100%; margin: 0; }
 
 /* ===== Findings Table (Evidence Ledger) ===== */
-.findings-panel { padding: 24px; }
+.findings-panel { padding: 24px; scroll-margin-top: 74px; }
+
+/* ===== Trang chủ: khối đã chứng minh, panel gập ===== */
+.proven { margin-bottom: 20px; border-left: 3px solid var(--verified); }
+.proven-list {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+}
+.proven-list li { min-width: 0; }
+.proven-list a {
+  display: flex; gap: 14px; align-items: flex-start; height: 100%;
+  padding: 12px 14px; color: var(--text);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--r);
+}
+.proven-list a:hover { border-color: var(--border-active); background: var(--surface-3); }
+.proven-list .badge { flex: none; }
+.proven-body { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.proven-body > .mono { font-size: 0.82rem; color: var(--text-2); }
+.proven-body small { color: var(--text-2); font-size: 0.78rem; }
+.proven .btn { margin-top: 14px; }
+
+.fold > summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+  cursor: pointer; list-style: none;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: '▸'; color: var(--text-3); }
+.fold[open] > summary::before { content: '▾'; }
+.fold > summary h2 { margin: 0; }
+.fold > summary .panel-caption { color: var(--text-2); }
+.fold[open] > summary { margin-bottom: 18px; }
 .section-heading { margin-bottom: 18px; }
 .count-pill {
   background: var(--accent-dim); color: var(--accent);
@@ -1003,7 +1033,7 @@ pre {
   .charts-grid, .detail-grid, .about-grid, .compare-grid { grid-template-columns: 1fr; }
   .recon-details { grid-template-columns: 1fr; }
   .form-row { grid-template-columns: 1fr; }
-  .stat-strip { grid-template-columns: 1fr; }
+  .stat-strip, .proven-list { grid-template-columns: 1fr; }
   .stat-strip > div { border-left: 0; border-top: 1px solid var(--border); }
   .stat-strip > div:first-child { border-top: 0; }
   .table-shell { overflow-x: auto; }

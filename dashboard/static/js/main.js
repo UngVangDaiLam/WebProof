@@ -87,6 +87,13 @@
   var clear=document.getElementById('clear-filters');
   if(clear) clear.onclick=function(){search.value='';status.value='';severity.value='';type.value='';page=1;render()};
 
+  var showVerified=document.getElementById('show-verified');
+  if(showVerified) showVerified.onclick=function(){
+    clear.onclick(); status.value='verified'; render();
+    status.focus({preventScroll:true});
+    table.closest('.findings-panel').scrollIntoView();
+  };
+
   /* Sort controls are <button>s inside the <th>, so Enter/Space work for free
      and no keydown handler is needed. aria-sort on the header tells a screen
      reader which column is sorted and which way. */

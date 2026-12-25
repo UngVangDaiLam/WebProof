@@ -352,6 +352,7 @@ def inject_i18n():
         "lang": lang,
         "languages": i18n.LANGUAGES,
         "t": lambda key, **kw: i18n.translate(key, lang, **kw),
+        "ranked": ranked_findings,
         "incomplete_notice": lambda meta: incomplete_notice(meta, lang),
         # Nhãn cho khóa máy sinh trong dict `verification`; khóa lạ giữ nguyên.
         "tv": lambda key: i18n.verif_label(key, lang),
@@ -398,6 +399,23 @@ def set_language(code: str):
 
 
 # --- View routes ---
+
+_DISPLAY_ORDER = ["verified", "suspected", "unconfirmed", "observed"]
+
+
+def ranked_findings(report: dict) -> list[tuple[int, dict]]:
+    """Cặp (vị trí gốc, phát hiện), mục đã chứng minh trước rồi tới CVSS cao.
+
+    Giữ vị trí gốc vì /finding/<idx> tra theo mảng `findings` chưa sắp xếp."""
+    def key(pair: tuple[int, dict]) -> tuple[int, float]:
+        f = pair[1]
+        status = f.get("status")
+        rank = (_DISPLAY_ORDER.index(status) if status in _DISPLAY_ORDER
+                else len(_DISPLAY_ORDER))
+        return rank, -((f.get("cvss") or {}).get("score") or 0)
+
+    return sorted(enumerate(report.get("findings") or []), key=key)
+
 
 def _requested_report() -> tuple[dict, str]:
     """Report to show: an archived scan when ?scan= names one, else the latest.
