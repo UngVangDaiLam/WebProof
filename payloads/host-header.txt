@@ -34,13 +34,15 @@ evil.target.com
 sub.evil.com
 
 # ===================================================================
-# 4. DOUBLE HOST / X-FORWARDED-HOST
+# 4. DOUBLE HOST / X-FORWARDED-HOST (CRLF) — KHÔNG DÙNG ĐƯỢC QUA CLIENT AN TOÀN
 # ===================================================================
-evil.com\r\nHost: target.com
-evil.com\nX-Forwarded-Host: evil2.com
-evil.com\r\nX-Forwarded-Host: evil.com
-evil.com\r\nX-Host: evil.com
-evil.com\r\nX-Original-URL: /admin
+# Các payload chèn header thứ 2 qua CR/LF (vd: evil.com\r\nHost: target.com) đã
+# được GỠ khỏi đây: client httpx của WebProof không gửi được CR/LF thật trong giá
+# trị header (h11 ném LocalProtocolError), còn lưu dạng escape literal "\r\n" thì
+# không server nào phản chiếu mà server strict (Apache) lại ĐÓNG kết nối
+# (RemoteProtocolError) → retry 3 lần vô ích rồi bỏ nguyên check host-header.
+# Kỹ thuật CRLF-trên-Host cần raw socket — nằm ngoài phạm vi client an toàn này.
+# (scanner cũng lọc _HOST_HEADER_UNSAFE_RE để chặn nếu payload CR/LF lọt vào từ LLM.)
 
 # ===================================================================
 # 5. ABSOLUTE URL OVERRIDE

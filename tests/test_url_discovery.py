@@ -273,3 +273,67 @@ def test_directory_listing_sort_links_are_not_injection_points():
     """Link đổi thứ tự cột của Apache là tham số web server, không phải ô nhập app."""
     points = _points({}, ["/passwords/?C=N;O=D", "/passwords/?O=A", "/view.php?C=N"])
     assert {(urlsplit(p.url).path, p.param) for p in points} == {("/view.php", "C")}
+
+
+# --- Điểm chèn thân có cấu trúc (XML/JSON qua JS) --------------------------
+
+from webproof.url_discovery import parse_xhr_bodies, body_injection_variants
+from webproof.models import BODY_MARKER
+
+
+_XXE_PAGE = '''
+<script>
+function ResetSecret() {
+  var xmlHttp = new XMLHttpRequest();
+  xmlHttp.open("POST","xxe-2.php",true);
+  xmlHttp.setRequestHeader("Content-type","text/xml; charset=UTF-8");
+  xmlHttp.send("<reset><login>bee</login><secret>Any bugs?</secret></reset>");
+}
+</script>'''
+
+
+def test_xhr_bat_duoc_request_xml_gui_qua_js():
+    """Form scraper bỏ sót XML gửi qua XHR; parser này phải bắt được."""
+    calls = parse_xhr_bodies(_XXE_PAGE, "http://bwapp/xxe-1.php")
+    assert len(calls) == 1
+    c = calls[0]
+    assert c.method == "POST"
+    assert c.url == "http://bwapp/xxe-2.php"       # URL tương đối → tuyệt đối
+    assert "text/xml" in c.content_type
+    assert c.body == "<reset><login>bee</login><secret>Any bugs?</secret></reset>"
+
+
+def test_xhr_get_khong_than_bi_bo():
+    assert parse_xhr_bodies('x.open("GET","/p.php"); x.send();', "http://b/") == []
+
+
+def test_fetch_json_duoc_bat():
+    html = ('fetch("/api/q", { method:"POST", '
+            'headers:{"Content-Type":"application/json"}, body:"{x:1}" })')
+    calls = parse_xhr_bodies(html, "http://b/page")
+    assert len(calls) == 1
+    assert calls[0].method == "POST" and calls[0].url == "http://b/api/q"
+    assert "json" in calls[0].content_type.lower()
+
+
+def test_bien_the_chen_xml_dat_marker_dung_cho():
+    body = "<reset><login>bee</login><secret>Any bugs?</secret></reset>"
+    vs = body_injection_variants(body, "text/xml")
+    assert [name for name, _ in vs] == ["login", "secret"]
+    # marker thay đúng nội dung lá, giữ nguyên phần còn lại
+    d = dict(vs)
+    assert d["login"] == f"<reset><login>{BODY_MARKER}</login><secret>Any bugs?</secret></reset>"
+    assert d["secret"] == f"<reset><login>bee</login><secret>{BODY_MARKER}</secret></reset>"
+
+
+def test_bien_the_chen_json():
+    vs = body_injection_variants('{"user":"bee","role":"admin"}', "application/json")
+    names = [n for n, _ in vs]
+    assert names == ["user", "role"]
+    assert all(BODY_MARKER in tmpl for _, tmpl in vs)
+
+
+def test_bien_the_khong_lon_qua_gioi_han():
+    body = "".join(f"<f{i}>v{i}</f{i}>" for i in range(20))
+    vs = body_injection_variants(f"<root>{body}</root>", "text/xml", limit=4)
+    assert len(vs) == 4

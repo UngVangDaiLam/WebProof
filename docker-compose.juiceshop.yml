@@ -1,0 +1,35 @@
+# OWASP Juice Shop — target JSON/REST hiện đại (Angular SPA + REST API).
+# Chạy riêng khỏi scanning stack, dùng chung mạng webproof-net như bWAPP/DVWA.
+#
+#   docker network create webproof-net        # (nếu chưa có)
+#   docker compose -f docker-compose.juiceshop.yml up -d
+#
+# Cổng host 8082 (8080=DVWA, 8081=bWAPP, 8082=Juice Shop). Trong mạng docker là
+# juiceshop:3000 → config.juiceshop.yaml trỏ vào đó.
+#
+# VÌ SAO THÊM JUICE SHOP: bWAPP/DVWA gửi dữ liệu qua form HTML cổ điển. Juice Shop
+# là SPA gửi THÂN JSON qua XHR/fetch dựng động (JSON.stringify) — đúng bề mặt mà
+# nguồn "zap-request" (thân JSON ZAP ghi lại) + bộ dò NoSQL-body nhắm tới. Đây là
+# nơi kiểm chứng phần xử lý JSON trên một app thật, không phải chỉ mock.
+#
+# XÁC THỰC: Juice Shop dùng JWT bearer (không phải form-cookie) nên config KHÔNG có
+# khối auth — ta quét bề mặt KHÔNG đăng nhập (vẫn có rất nhiều REST endpoint JSON mở:
+# /rest/user/login, /rest/products/search, /rest/feedback, /api/Feedbacks...).
+#
+# AN TOÀN: chỉ chạy LOCAL. KHÔNG expose ra internet.
+services:
+  juiceshop:
+    image: bkimminich/juice-shop
+    ports: ["8082:3000"]
+    networks: [webproof-net]
+    # Node + nhiều asset: nặng hơn bWAPP/DVWA. Cho RAM rộng để không bị OOM giữa
+    # lúc client spider dựng cả SPA. Vẫn giữ trần để không giành tài nguyên scanner.
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 1536M
+
+networks:
+  webproof-net:
+    external: true

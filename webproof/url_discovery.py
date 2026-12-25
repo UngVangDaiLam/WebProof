@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urldefrag, urljoin, urlsplit
 
+from webproof.models import BODY_MARKER
+
 # GET vào các link này làm mất phiên hoặc xoá dữ liệu trên web thật → không tự ghé.
 # Không tính dấu "_" là ranh giới để không loại nhầm trang như ba_logout.php.
 _UNSAFE_LINK_RE = re.compile(
@@ -310,3 +312,121 @@ def js_endpoints(source: str, page_url: str, *, limit: int = 200) -> list[str]:
             if len(found) >= limit:
                 break
     return list(found)
+
+
+# --- Điểm chèn THÂN có cấu trúc (XML/JSON) gửi qua JS, không qua form HTML ------
+
+@dataclass
+class XhrCall:
+    """Một request thân có cấu trúc do JavaScript gửi (XMLHttpRequest/fetch).
+
+    Form scraper bỏ sót những cái này: bề mặt tấn công nằm trong thân XML/JSON,
+    không phải field form. Vd bWAPP xxe-1.php gửi XML qua XHR tới xxe-2.php."""
+    method: str
+    url: str
+    content_type: str
+    body: str
+
+
+# .open("POST","xxe-2.php", ...)
+_XHR_OPEN_RE = re.compile(
+    r'\.open\s*\(\s*["\']([A-Za-z]+)["\']\s*,\s*["\']([^"\']+)["\']', re.I)
+# setRequestHeader("Content-type","text/xml; charset=UTF-8")
+_XHR_CT_RE = re.compile(
+    r'setRequestHeader\s*\(\s*["\']content-type["\']\s*,\s*["\']([^"\']+)["\']', re.I)
+# .send("<reset>...</reset>")   — thân là chuỗi literal
+_XHR_SEND_RE = re.compile(r'\.send\s*\(\s*(["\'])(.*?)\1\s*\)', re.S)
+# fetch("url", { method:"POST", body:"...", headers:{"Content-Type":"..."} })
+_FETCH_RE = re.compile(
+    r'fetch\s*\(\s*["\']([^"\']+)["\']\s*,\s*\{(.*?)\}\s*\)', re.I | re.S)
+_FETCH_METHOD_RE = re.compile(r'method\s*:\s*["\']([A-Za-z]+)["\']', re.I)
+_FETCH_BODY_RE = re.compile(r'body\s*:\s*(["\'])(.*?)\1', re.S)
+_FETCH_CT_RE = re.compile(r'["\']content-type["\']\s*:\s*["\']([^"\']+)["\']', re.I)
+
+_BODY_METHODS = {"POST", "PUT", "PATCH"}
+
+
+def parse_xhr_bodies(html: str, page_url: str, *, limit: int = 20) -> list[XhrCall]:
+    """Trích các request thân có cấu trúc do JS gửi (XHR cổ điển + fetch).
+
+    Chỉ lấy method ghi dữ liệu (POST/PUT/PATCH) có thân không rỗng — đó là nơi
+    duy nhất chèn XML/JSON. GET không có thân nên bỏ."""
+    src = html or ""
+    calls: list[XhrCall] = []
+    seen: set[tuple] = set()
+
+    def _add(method: str, raw_url: str, content_type: str, body: str):
+        method = method.upper()
+        body = (body or "").strip()
+        if method not in _BODY_METHODS or not body:
+            return
+        url = urljoin(page_url, raw_url)
+        key = (method, url, body)
+        if key in seen:
+            return
+        seen.add(key)
+        calls.append(XhrCall(method, url, content_type.strip(), body))
+
+    # XHR cổ điển: ghép .open → .send gần nhất phía sau (cùng đoạn code), kèm
+    # content-type nếu có giữa chúng.
+    for m in _XHR_OPEN_RE.finditer(src):
+        method, raw_url = m.group(1), m.group(2)
+        window = src[m.end(): m.end() + 1500]
+        send = _XHR_SEND_RE.search(window)
+        if not send:
+            continue
+        ct = _XHR_CT_RE.search(window)
+        _add(method, raw_url, ct.group(1) if ct else "", send.group(2))
+        if len(calls) >= limit:
+            return calls
+
+    # fetch(url, {...})
+    for m in _FETCH_RE.finditer(src):
+        raw_url, opts = m.group(1), m.group(2)
+        mm = _FETCH_METHOD_RE.search(opts)
+        bb = _FETCH_BODY_RE.search(opts)
+        cc = _FETCH_CT_RE.search(opts)
+        if mm and bb:
+            _add(mm.group(1), raw_url, cc.group(1) if cc else "", bb.group(2))
+        if len(calls) >= limit:
+            break
+    return calls
+
+
+# Lá XML: <tag>text</tag> với text không chứa thẻ con.
+_XML_LEAF_RE = re.compile(r'<([A-Za-z_][\w:.-]*)\b[^>]*>([^<>]+)</\1\s*>')
+# Giá trị chuỗi JSON sau một khoá: "key": "value"
+_JSON_STR_RE = re.compile(r'"([^"]+)"\s*:\s*"([^"]*)"')
+
+
+def body_injection_variants(body: str, content_type: str,
+                            *, limit: int = 6) -> list[tuple[str, str]]:
+    """Từ một khuôn thân, sinh các biến thể (tên_phần_tử, thân_có_marker).
+
+    Mỗi biến thể đặt BODY_MARKER vào đúng một vị trí nhập được: nội dung một lá
+    XML, hoặc một giá trị chuỗi JSON. Detector/oracle sẽ thay marker bằng payload.
+    Không biết trước phần tử nào được phản chiếu nên thử từng cái (có giới hạn)."""
+    ct = (content_type or "").lower()
+    looks_xml = "xml" in ct or body.lstrip().startswith("<")
+    looks_json = "json" in ct or body.lstrip()[:1] in ("{", "[")
+    variants: list[tuple[str, str]] = []
+    seen_params: set[str] = set()
+
+    def _emit(name: str, start: int, end: int):
+        if name in seen_params:
+            return
+        seen_params.add(name)
+        variants.append((name, body[:start] + BODY_MARKER + body[end:]))
+
+    if looks_xml and not looks_json:
+        for m in _XML_LEAF_RE.finditer(body):
+            if m.group(2).strip():
+                _emit(m.group(1), m.start(2), m.end(2))
+            if len(variants) >= limit:
+                break
+    elif looks_json:
+        for m in _JSON_STR_RE.finditer(body):
+            _emit(m.group(1), m.start(2), m.end(2))
+            if len(variants) >= limit:
+                break
+    return variants

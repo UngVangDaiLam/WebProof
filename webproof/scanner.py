@@ -22,8 +22,9 @@ from webproof.text_compare import less_similar_than, similarity
 from webproof.url_discovery import SITE_WIDE_SOURCE, is_object_reference
 from webproof.models import Finding, InjectionPoint, Session
 from webproof.payloads import load as load_payloads, safety_filter
-from webproof.scan_helpers import (body as _body, decode_response, marker_beyond_echo,
-                                   request_kwargs as _request_kwargs)
+from webproof.scan_helpers import (body as _body, decode_response, json_operator_body,
+                                   marker_beyond_echo, request_kwargs as _request_kwargs,
+                                   xxe_body_payload)
 from webproof.anomaly import ResponseProfile, detect_heuristic_issues
 
 logger = logging.getLogger("webproof.scanner")
@@ -68,6 +69,25 @@ _PROBE_ATTRS = (
 )
 
 _FILE_SIGNATURES = ("root:x:0:0:", "root:*:", "[extensions]", "[fonts]")
+
+# Điểm chèn THÂN (XML/JSON) chỉ chạy các check biết chèn vào thân có cấu trúc.
+# Các check theo-param (sqli/xss/… reflect param URL/form) chạy trên thân sẽ chỉ
+# tạo nhiễu và FP, nên bỏ qua. XXE (XML) và NoSQL (JSON) là bề mặt thân.
+_BODY_AWARE_CHECKS = frozenset({"xxe", "nosqli"})
+
+# Toán tử Mongo chèn vào GIÁ TRỊ một field: {"$ne":…}, {"$regex":…}… ($where KHÔNG
+# hợp lệ ở mức field-value — nó là toán tử truy vấn gốc → xếp vào nhóm toàn-thân).
+_NOSQL_VALUE_OP_RE = re.compile(
+    r'^\{\s*"\$(ne|gt|gte|lt|lte|regex|in|nin|exists|not)"\s*:', re.I)
+
+# Giá trị Host/X-Forwarded-Host KHÔNG an toàn để gửi thô: chứa CR/LF thật, hoặc
+# lưu dưới dạng escape literal "\r"/"\n" (các payload "double Host"/CRLF trong
+# host-header.txt). Qua client httpx an toàn chúng vô dụng — h11 từ chối CR/LF
+# thật (LocalProtocolError), còn backslash literal không server nào phản chiếu mà
+# server strict (Apache của bWAPP) lại ĐÓNG kết nối → RemoteProtocolError làm
+# retry 3 lần vô ích rồi bỏ nguyên check. Kỹ thuật CRLF-trên-Host cần raw socket,
+# điều client an toàn này cố ý không làm. Lọc để không phí request + không spam log.
+_HOST_HEADER_UNSAFE_RE = re.compile(r"[\r\n]|\\[rn]")
 _CMD_SIGNATURES = ("uid=", "gid=", "groups=")
 _CMD_SIGNATURES_PING = ("bytes from", "icmp_seq=", "ttl=", "reply from", "packets transmitted")
 _CMD_SIGNATURES_EXTRA = ("windows ip configuration", "inet ", "volume serial number", "directory of ")
@@ -200,10 +220,18 @@ class Detector:
         self.idor_probes = self._clean_probes(load_payloads("idor", payload_root))
         self.ssrf_probes = self._clean_probes(safety_filter(load_payloads("ssrf", payload_root)))
         self.nosqli_probes = self._clean_probes(safety_filter(load_payloads("nosqli", payload_root)))
+        # Chia probe NoSQL cho bề mặt THÂN JSON: field-level (toán tử thay giá trị 1
+        # field) và whole-body (object đủ field / $where — gửi làm cả thân).
+        self.nosqli_value_ops = [p for p in self.nosqli_probes if _NOSQL_VALUE_OP_RE.match(p)]
+        self.nosqli_whole_body = [
+            p for p in self.nosqli_probes
+            if p.lstrip().startswith("{") and not _NOSQL_VALUE_OP_RE.match(p) and "$" in p]
         self.deserialization_probes = self._clean_probes(safety_filter(load_payloads("deserialization", payload_root)))
         self.cors_probes = self._clean_probes(load_payloads("cors", payload_root))
         self.crlf_probes = self._clean_probes(load_payloads("crlf", payload_root))
-        self.host_header_probes = self._clean_probes(load_payloads("host-header", payload_root))
+        self.host_header_probes = [
+            p for p in self._clean_probes(load_payloads("host-header", payload_root))
+            if not _HOST_HEADER_UNSAFE_RE.search(p)]
         self.jwt_probes = self._clean_probes(load_payloads("jwt", payload_root))
         self.smuggling_probes = self._clean_probes(load_payloads("http-smuggling", payload_root))
         self.websocket_probes = self._clean_probes(load_payloads("websocket", payload_root))
@@ -285,7 +313,8 @@ class Detector:
             if self.session.cookies:
                 kwargs["cookies"] = self.session.cookies
             if self.session.headers:
-                kwargs["headers"] = self.session.headers
+                # Gộp, KHÔNG ghi đè: điểm chèn thân đã đặt Content-Type, phải giữ.
+                kwargs["headers"] = {**self.session.headers, **kwargs.get("headers", {})}
         try:
             return self.guard.request(ip.method, ip.url, **kwargs)
         except httpx.TransportError:
@@ -331,6 +360,10 @@ class Detector:
         ):
             if check not in self.enabled_checks:
                 continue
+            # Điểm chèn thân: chỉ chạy check hiểu thân có cấu trúc (xxe). Check
+            # theo-param chạy trên thân chỉ sinh nhiễu/FP.
+            if ip.is_body_point and check not in _BODY_AWARE_CHECKS:
+                continue
             # Check mức-endpoint: bỏ qua nếu đã chạy cho (check, method, url) này rồi.
             if check in self._ENDPOINT_LEVEL_CHECKS:
                 key = (check, ip.method.upper(), ip.url)
@@ -343,7 +376,8 @@ class Detector:
                 logger.warning("  check %s tại %s param=%s → bỏ qua check (lỗi HTTP: %s)",
                                check, ip.url[:50], ip.param, type(e).__name__)
         # Anomaly detection — khi đủ baseline stats, tìm bất thường về size/status
-        profile = self._profiles.get(ip.url)
+        # (bỏ qua điểm chèn thân: baseline/LLM theo-param không hợp với thân XML/JSON)
+        profile = None if ip.is_body_point else self._profiles.get(ip.url)
         if profile and profile.sample_count >= 5:
             baseline_resp = self._baseline(ip)
             resp_size = len(_body(baseline_resp))
@@ -355,7 +389,7 @@ class Detector:
                         "", f"Statistical anomaly: {anomaly}", status="observed",
                     ))
         # LLM suggest_payloads — khi không tìm thấy gì bằng standard probes
-        if not findings and self._llm:
+        if not findings and self._llm and not ip.is_body_point:
             findings.extend(self._detect_with_llm(ip))
         return findings
 
@@ -499,16 +533,46 @@ class Detector:
         return []
 
     def _detect_xxe(self, ip: InjectionPoint) -> list[Finding]:
-        if ip.method.upper() != "POST" or not self.xxe_probes:
+        if ip.method.upper() not in ("POST", "PUT") or not self.xxe_probes:
             return []
         baseline_response = self._baseline(ip)
         baseline = _body(baseline_response).lower()
-        headers = {"Content-Type": "application/xml"}
         if self.session and self.session.headers:
-            headers.update(self.session.headers)
+            session_headers = dict(self.session.headers)
+        else:
+            session_headers = {}
+        cookies = self.session.cookies if self.session else None
+
+        # Điểm chèn THÂN: chèn entity vào KHUÔN thật của trang (vd <reset><login>…),
+        # không gửi <foo> chung — <foo> không được phản chiếu nên oracle trượt
+        # (đo 25/12/2026 trên bWAPP xxe-2.php). Giữ Content-Type thật của request.
+        if ip.is_body_point:
+            # Chỉ thân XML mới là bề mặt XXE; thân JSON để _detect_nosqli lo.
+            ct = (ip.content_type or "").lower()
+            if "xml" not in ct and not ip.body.lstrip().startswith("<"):
+                return []
+            headers = {"Content-Type": ip.content_type or "application/xml", **session_headers}
+            for target_file in ("/etc/passwd", "/etc/hostname"):
+                payload = xxe_body_payload(ip.body, f"file://{target_file}")
+                response = self.guard.request(ip.method, ip.url, content=payload.encode(),
+                                              headers=headers, cookies=cookies)
+                text = _body(response).lower()
+                signature = next((s for s in _FILE_SIGNATURES
+                                  if s.lower() in text and s.lower() not in baseline), None)
+                if signature:
+                    return [self._finding(ip, "xxe", "XML External Entity", "file-read", payload,
+                                          f"XXE response contains '{signature}' indicating file read",
+                                          response=response, baseline=baseline_response)]
+                if response.status_code >= 400 and response.status_code != baseline_response.status_code:
+                    return [self._finding(ip, "xxe", "XML External Entity", "xml-error", payload,
+                                          "XXE probe changed the XML parser response",
+                                          response=response, baseline=baseline_response)]
+            return []
+
+        headers = {"Content-Type": "application/xml", **session_headers}
         for probe in self.xxe_probes:
             response = self.guard.request("POST", ip.url, content=probe.encode(), headers=headers,
-                                           cookies=self.session.cookies if self.session else None)
+                                           cookies=cookies)
             text = _body(response).lower()
             signature = next((s for s in _FILE_SIGNATURES if s.lower() in text and s.lower() not in baseline), None)
             if signature:
@@ -689,11 +753,29 @@ class Detector:
     def _detect_host_header(self, ip: InjectionPoint) -> list[Finding]:
         baseline = _body(self._baseline(ip))
         marker = f"wp-{secrets.token_hex(4)}.example"
-        for name in self._HOST_HEADER_NAMES:
-            headers = {name: marker}
+
+        def _probe(name: str, value: str) -> httpx.Response | None:
+            # Cô lập lỗi theo TỪNG probe: một giá trị Host làm server đóng kết nối
+            # (RemoteProtocolError sau khi retry) chỉ bỏ probe đó, KHÔNG bỏ cả check
+            # host-header cho URL — các probe sạch phía sau vẫn được thử. Cũng bỏ
+            # sẵn giá trị không gửi được thô (CR/LF) để không phí request.
+            if _HOST_HEADER_UNSAFE_RE.search(value):
+                return None
+            headers = {name: value}
             if self.session:
                 headers.update(self.session.headers)
-            response = self.guard.request(ip.method, ip.url, headers=headers, cookies=self.session.cookies if self.session else None)
+            try:
+                return self.guard.request(ip.method, ip.url, headers=headers,
+                                          cookies=self.session.cookies if self.session else None)
+            except POINT_ERRORS as e:
+                logger.debug("  host-header probe %s=%r tại %s → bỏ probe (%s)",
+                             name, value[:40], ip.url[:50], type(e).__name__)
+                return None
+
+        for name in self._HOST_HEADER_NAMES:
+            response = _probe(name, marker)
+            if response is None:
+                continue
             body = _body(response)
             location = response.headers.get("location", "")
             if marker in body and marker not in baseline:
@@ -704,10 +786,9 @@ class Detector:
                                   response=response, marker=marker)]
         for host_val in self.host_header_probes:
             for name in ("X-Forwarded-Host", "Host"):
-                headers = {name: host_val}
-                if self.session:
-                    headers.update(self.session.headers)
-                response = self.guard.request(ip.method, ip.url, headers=headers, cookies=self.session.cookies if self.session else None)
+                response = _probe(name, host_val)
+                if response is None:
+                    continue
                 body = _body(response)
                 location = response.headers.get("location", "")
                 if host_val in body and host_val not in baseline:
@@ -746,6 +827,34 @@ class Detector:
         # 24/12/2026 báo 13 ca trên bWAPP (MySQL, không có MongoDB).
         if self._SQL_ENGINE_RE.search(_body(baseline)):
             return []
+
+        # Bề mặt THÂN JSON: chèn toán tử Mongo thành JSON hợp lệ (thay cả token có
+        # nháy), không gửi probe theo-param. bWAPP không có MongoDB nên nhánh này
+        # dành cho target khác có backend NoSQL + request JSON.
+        if ip.is_body_point:
+            ct = (ip.content_type or "").lower()
+            if "json" not in ct and not ip.body.lstrip().startswith(("{", "[")):
+                return []
+            cookies = self.session.cookies if self.session else None
+            headers = {"Content-Type": ip.content_type or "application/json"}
+            if self.session and self.session.headers:
+                headers.update(self.session.headers)
+            # (A) field-level: thay giá trị field bằng object toán tử
+            # (B) whole-body: gửi object đủ field / $where làm cả thân
+            attempts = ([("operator-injection", json_operator_body(ip.body, op))
+                         for op in self.nosqli_value_ops]
+                        + [("whole-body-operator", wb) for wb in self.nosqli_whole_body])
+            for subtype, probe_body in attempts:
+                response = self.guard.request(ip.method, ip.url, content=probe_body.encode("utf-8"),
+                                              headers=headers, cookies=cookies)
+                if response.status_code < 400 and _response_changed(baseline, response):
+                    if self._SQL_ENGINE_RE.search(_body(response)):
+                        continue
+                    return [self._finding(ip, "nosqli", "NoSQL Injection", subtype, probe_body,
+                                          "NoSQL operator changed response",
+                                          response=response, baseline=baseline)]
+            return []
+
         for probe in self.nosqli_probes:
             response = self._request(ip, probe)
             if response.status_code < 400 and _response_changed(baseline, response):

@@ -504,6 +504,153 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 
 ---
 
+## #29 — Bề mặt tấn công thiếu: điểm chèn THÂN (XML/JSON qua JS) và XXE thật ✅
+
+- **Triệu chứng:** 14/22 hạng mục cho **0 ca `verified`**. Trong đó `xxe`, `nosqli`,
+  `deserialization` **chưa bao giờ được thử thật** — không phải vì web sạch, mà vì bề mặt
+  không được mô hình hoá. Điểm chèn chỉ dựng từ *query URL* và *field form HTML*; những
+  request có thân XML/JSON do JavaScript gửi (vd bWAPP `xxe-1.php` gửi XML qua
+  `XMLHttpRequest` tới `xxe-2.php`) bị form scraper bỏ sót hoàn toàn.
+- **Vì sao payload cũ trượt (đã đo 25/12/2026):** `xxe-2.php` chỉ **phản chiếu phần tử
+  `<login>`** trong khuôn `<reset><login>…</login><secret>…</secret></reset>`. Detector/
+  verifier cũ tự dựng `<foo>{nonce}&xxe;</foo>` chung chung → `<foo>` không nằm trong khuôn
+  nên **không được phản chiếu**, oracle không thấy nội dung file → luôn `unconfirmed`. Đây
+  là lý do bắt buộc phải chèn vào **khuôn thật**, không phải thêm payload.
+- **Cách sửa (Mức 2 — khung chèn thân, 5 bước):**
+  1. **Model** ([webproof/models.py](../webproof/models.py)): thêm hằng `BODY_MARKER`,
+     và cho `InjectionPoint` các trường `body`, `content_type` + thuộc tính `is_body_point`.
+     Dựng kiểu cũ (5 tham số) vẫn chạy vì trường mới có mặc định.
+  2. **Gửi thân** ([webproof/scan_helpers.py](../webproof/scan_helpers.py)): `request_kwargs`
+     nhận ra điểm chèn thân → gửi `content=` (thân thô, thay `BODY_MARKER` bằng payload) kèm
+     đúng `Content-Type`, không còn gói vào `params/data`. Thêm hỗ trợ `PUT`. **Sửa kèm bug
+     đè header** ở cả `scanner._request` và `verifier._request`: trước gán đè
+     `kwargs["headers"] = session.headers` làm mất `Content-Type` của thân → đổi thành
+     **gộp** `{**session.headers, **kwargs.get("headers", {})}`.
+  3. **Nguồn `js-xhr`** ([webproof/url_discovery.py](../webproof/url_discovery.py) +
+     [webproof/zap_client.py](../webproof/zap_client.py)): `parse_xhr_bodies` trích
+     `XMLHttpRequest`/`fetch` (POST/PUT/PATCH có thân) từ HTML đã tải; `body_injection_variants`
+     đặt `BODY_MARKER` vào từng lá XML / giá trị chuỗi JSON. `_direct_scrape_forms` sinh
+     `InjectionPoint(source="js-xhr", body=…, content_type=…)`. Khoá dedupe thêm
+     `is_body_point` để điểm thân **không bị gộp nhầm** với điểm form cùng (url, method, param).
+  4. **Detector/verifier dùng khuôn thật** ([webproof/scanner.py](../webproof/scanner.py),
+     [webproof/verifier.py](../webproof/verifier.py)): thêm helper `xxe_body_payload` — giữ
+     nguyên khuôn, chỉ thêm `DOCTYPE` (tên gốc khớp phần tử gốc) và thay marker bằng
+     `&entity;` đúng chỗ được phản chiếu. `_detect_xxe`/`_verify_xxe` có nhánh riêng cho
+     điểm chèn thân; trích nội dung sau nonce bằng `_content_after_nonce` (bất kể thẻ đóng
+     tên gì, không còn cứng `</foo>`). `find_candidates` **chặn** check theo-param
+     (sqli/xss/…) chạy trên điểm chèn thân (`_BODY_AWARE_CHECKS = {"xxe"}`), và bỏ anomaly/LLM
+     cho điểm thân để tránh nhiễu/FP.
+- **Bằng chứng test đỏ-trên-bản-lỗi:** đã ép `is_body_point=False` (mô phỏng quay về `<foo>`
+  chung) trên mock bWAPP trung thực (chỉ phản chiếu `<login>`) → verdict `unconfirmed`,
+  tức test body-point **đỏ** đúng như yêu cầu; **xanh** trên bản đã sửa.
+- **Mở rộng NoSQL-body (đã làm tiếp sau XXE):** `_BODY_AWARE_CHECKS` giờ gồm cả `nosqli`.
+  - *Vì sao không thể thay marker như chuỗi thường:* `body_injection_variants` đặt marker
+    *trong* nháy `{"user":"__WP_INJECT__"}`; thay thẳng toán tử vào đó sinh
+    `{"user":"{"$ne":""}"}` → **JSON vỡ**, toán tử kẹt trong nháy thành chuỗi literal.
+    Helper `json_operator_body` ([webproof/scan_helpers.py](../webproof/scan_helpers.py))
+    thay **cả token có nháy** `"__WP_INJECT__"` → `{"$ne":""}` cho ra JSON hợp lệ.
+  - *Hai hướng chèn:* **field-level** (toán tử `$ne/$gt/$gte/$lt/$lte/$regex/$in/$nin/$exists/
+    $not` vào giá trị một field) và **whole-body** (object đủ field / `$where` gửi làm cả thân).
+    Phân loại probe một lần trong `__init__` qua `_NOSQL_VALUE_OP_RE`. **Giữ `$where`** (toán
+    tử truy vấn read-only, đã qua `safety_filter`), xếp vào nhóm whole-body vì nó không hợp lệ
+    ở mức field-value.
+  - *Oracle xác minh* ([webproof/verifier.py](../webproof/verifier.py) `_verify_nosqli`): cặp
+    true/false là object toán tử hợp lệ — field-level `{"$ne":nonce}` vs `{"$eq":nonce}`, rồi
+    whole-body `{"$where":"return true"}` vs `"return false"`. Verified khi chênh độ dài > 50,
+    status < 400, và không dính dấu hiệu SQL-engine (`_SQL_ENGINE_RE` thêm vào verifier).
+  - *Bằng chứng đỏ-trên-bản-lỗi:* ép `json_operator_body` về thay-marker-ngây-thơ, chạy
+    verifier trên mock Mongo **không hỗ trợ `$where`** (để `$where` không che đường field-level)
+    → `unconfirmed`; bản đã sửa → `verified`. Test `test_verify_nosqli_field_level_khong_can_where`
+    khoá riêng đường này.
+- **Nguồn thân JSON thật từ ZAP (`zap-request`) — xử lý JSON cho API SPA/REST:** parser
+  JS-literal (`parse_xhr_bodies`) chỉ bắt được `.send("<literal>")` như bWAPP; app thật
+  (Angular/React, vd OWASP Juice Shop) dựng thân JSON động bằng `JSON.stringify` nên literal
+  không có trong HTML. Nhưng **AJAX/Client Spider của ZAP chạy app rồi gửi XHR thật**, và ZAP
+  **ghi lại** request đó. Trước đây `_build_form_param_map`/`_scrape_forms_from_urls` đọc
+  `core.messages` nhưng CHỈ lấy `responseBody`, **bỏ hẳn `requestBody`**. Đã thêm
+  `_parse_zap_request_message` + `_scrape_json_bodies_from_messages`
+  ([webproof/zap_client.py](../webproof/zap_client.py)): đọc `requestHeader`+`requestBody`,
+  lọc POST/PUT/PATCH có thân JSON hợp lệ, trong scope → sinh điểm chèn thân `source="zap-request"`.
+  Gọi ở bước 1b của `_extract_injection_points`.
+- **Vá kèm — cổng XML cho `_detect_xxe` body:** nhánh body của `_detect_xxe` trước đó không
+  kiểm content-type → với thân JSON sẽ gửi XML rác tới endpoint JSON. Đã chặn: chỉ chạy khi
+  content-type là XML hoặc thân bắt đầu bằng `<`. Thân JSON để `_detect_nosqli` lo.
+- **i18n nguồn:** thêm nhãn `fsrc.js-xhr` và `fsrc.zap-request` vào
+  [dashboard/i18n.py](../dashboard/i18n.py) (trước đó `js-xhr` ở bước 3 chưa có nhãn).
+- **Ba lab để test chéo:** DVWA = [config.docker.yaml](../config.docker.yaml) (form cổ điển),
+  bWAPP = [config.bwapp.yaml](../config.bwapp.yaml) (form + XML XHR), Juice Shop (mới) =
+  [config.juiceshop.yaml](../config.juiceshop.yaml) + [docker-compose.juiceshop.yml](../docker-compose.juiceshop.yml)
+  (SPA + thân JSON, cổng host 8082, JWT nên quét không-đăng-nhập). Mỗi app bày ra một kiểu bề
+  mặt khác nhau → test đủ cả form, thân XML, thân JSON.
+- **Chưa kiểm chứng end-to-end trên lab:** bWAPP là MySQL, **không có MongoDB**, và chỉ gửi một
+  thân XHR là XML → **0 điểm chèn JSON-body** trên lab này. NoSQL-body/JSON kiểm chứng bằng mock
+  + dành cho Juice Shop (chạy khi người dùng kích hoạt). Vẫn cần quét lại để xác nhận **XXE**
+  (bWAPP) và **thân JSON** (Juice Shop) ra kết quả end-to-end.
+- **File:** models.py, scan_helpers.py, url_discovery.py, zap_client.py, scanner.py,
+  verifier.py, evidence.py, dashboard/i18n.py; + config.juiceshop.yaml, docker-compose.juiceshop.yml.
+- **Test:** `test_xhr_bat_duoc_request_xml_gui_qua_js`, `test_fetch_json_duoc_bat`,
+  `test_bien_the_chen_xml_dat_marker_dung_cho`, `test_direct_scrape_sinh_diem_chen_than_tu_xhr`,
+  `test_verify_xxe_diem_chen_than_dung_khuon_that_thi_verified`,
+  `test_verify_xxe_payload_foo_chung_truot_tren_bwapp`,
+  `test_xxe_detector_tren_diem_than_chen_vao_khuon_that`,
+  `test_detector_theo_param_bi_chan_tren_diem_than`,
+  `test_verify_nosqli_than_json_toan_tu_hop_le_thi_verified`,
+  `test_verify_nosqli_than_json_thay_marker_ngay_tho_thi_truot`,
+  `test_verify_nosqli_field_level_khong_can_where`,
+  `test_nosqli_detector_tren_than_json_chen_toan_tu_hop_le`,
+  `test_nosqli_detector_bo_qua_than_khong_phai_json`,
+  `test_parse_zap_request_message_lay_dung_method_url_ct_body`,
+  `test_parse_zap_request_origin_form_ghep_host`,
+  `test_scrape_json_bodies_sinh_diem_chen_tu_request_that`,
+  `test_scrape_json_bodies_bo_url_ngoai_scope`.
+
+
+## #30 — Check host-header bị bỏ nguyên vì payload CRLF làm server đóng kết nối ✅
+
+- **Phát hiện:** quét tự động 3 lab (DVWA→bWAPP→Juice Shop, exit 0). Log bWAPP lặp
+  lại 20 lần (10 URL × 2 lần retry + 1 error) dạng:
+  `[ERROR] GET http://bwapp/<page>.php RemoteProtocolError: Server disconnected without sending a response`
+  ngay sau đó `check host-header tại … → bỏ qua check (lỗi HTTP: RemoteProtocolError)`.
+  DVWA/Juice Shop không dính. Không phải crash (chỉ WARNING) nhưng check host-header
+  bị **bỏ hoàn toàn** trên ~10 URL bWAPP → mất coverage.
+- **Tái hiện (xác nhận gốc rễ):** gửi httpx từ container webproof lên
+  `http://bwapp/xss_json.php` với từng giá trị Host. `evil.com`, `evil.com:443`,
+  `target.com:evil`, `[::1]`, `evil com` → đều **302 OK**. Riêng
+  `evil.com\r\nHost: target.com` (payload "double Host/CRLF" trong
+  `payloads/host-header.txt`, lưu dạng escape literal `\r\n`) → **RemoteProtocolError:
+  Server disconnected** — đúng lỗi trong log. Thủ phạm: đúng 5 dòng mục "4. DOUBLE
+  HOST / X-FORWARDED-HOST".
+- **Vì sao chí mạng:** `_detect_host_header` gọi `guard.request` KHÔNG bọc try/except
+  theo từng probe. ScopeGuard coi `RemoteProtocolError` là retryable → retry 3 lần
+  với **cùng giá trị Host độc** → Apache lại drop → raise lên dispatcher →
+  `POINT_ERRORS` bắt → bỏ **cả check** cho URL đó; các probe sạch phía sau (evil.com,
+  attacker.com…) không bao giờ được thử.
+- **Vì sao payload đó vô dụng qua client an toàn:** h11 TỪ CHỐI CR/LF thật trong giá
+  trị header (LocalProtocolError), còn lưu dạng literal `\r\n` thì không server nào
+  phản chiếu mà server strict (Apache) lại đóng kết nối. Kỹ thuật CRLF-trên-Host cần
+  raw socket — nằm ngoài phạm vi client an toàn của WebProof.
+- **Sửa triệt để (2 tầng, không vá gọn):**
+  1. **Cô lập lỗi per-probe:** `_detect_host_header` dùng helper `_probe()` bọc
+     `try/except POINT_ERRORS` — một giá trị Host làm server drop chỉ bỏ probe đó,
+     các probe còn lại vẫn chạy. Đây là fix robustness tổng quát: mọi payload độc
+     tương lai / mọi target đều không thể giết cả check nữa.
+  2. **Lọc giá trị không gửi được:** regex module-level `_HOST_HEADER_UNSAFE_RE =
+     re.compile(r"[\r\n]|\\[rn]")` chặn CR/LF thật và escape literal `\r`/`\n`.
+     Lọc tại `__init__` khi dựng `host_header_probes` (chặn từ file) và kiểm lại trong
+     `_probe` (chặn nếu lọt vào từ LLM). Không phí request + không spam log.
+  3. **Dọn dữ liệu:** gỡ 5 dòng CRLF chết khỏi `payloads/host-header.txt`, thay bằng
+     comment giải thích vì sao không dùng được qua client an toàn.
+- **Test (RED trên code cũ, GREEN sau sửa — đã kiểm cả hai chiều):**
+  `test_host_header_isolates_poison_probe_and_still_finds_reflection` (bỏ try/except →
+  FAIL do "bỏ qua check"), `test_host_header_loc_bo_gia_tri_crlf` (bỏ lọc init → FAIL).
+  Full suite **851 passed** (từ 849; +2).
+- **Lưu ý tránh đè #4:** KHÔNG gỡ `_HOST_HEADER_UNSAFE_RE` khỏi `__init__` lẫn `_probe`
+  (hai tầng phòng thủ khác nguồn: file vs LLM). KHÔNG bỏ `try/except POINT_ERRORS`
+  trong `_probe` (xem thêm #18/#28 về cô lập lỗi theo check). KHÔNG thêm lại payload
+  chứa `\r`/`\n` vào `host-header.txt`.
+
+---
+
 ## Checklist trước khi commit thay đổi tầng mạng/scan
 
 1. `pytest tests/test_scope_guard.py tests/test_scanner.py tests/test_engine.py -q`

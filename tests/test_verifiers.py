@@ -320,3 +320,182 @@ def test_bang_chung_khong_lan_giua_cac_luong():
         url_bang_chung = finding.exchange["request"]["url"]
         assert f"/diem{i}" in url_bang_chung, (
             f"finding cua diem{i} mang bang chung cua diem khac: {url_bang_chung}")
+
+
+# --- XXE trên điểm chèn THÂN: chèn vào khuôn thật, không dùng <foo> chung -----
+# bWAPP xxe-2.php CHỈ phản chiếu phần tử <login>; payload <foo> chung không được
+# phản chiếu nên oracle trượt (đo 25/12/2026). Mock dưới mô phỏng đúng hành vi đó.
+
+from webproof.models import BODY_MARKER
+
+_XXE_TEMPLATE = f"<reset><login>{BODY_MARKER}</login><secret>Any bugs?</secret></reset>"
+
+
+def _xxe_body_point():
+    return InjectionPoint(
+        url="http://127.0.0.1:8080/xxe-2.php", method="POST", param="login",
+        params={}, source="js-xhr",
+        body=_XXE_TEMPLATE, content_type="text/xml; charset=UTF-8",
+    )
+
+
+def _bwapp_xxe(request):
+    """Mô phỏng bWAPP xxe-2.php: bung external entity (như libxml), rồi CHỈ phản
+    chiếu nội dung phần tử <login>. <foo> không bao giờ được phản chiếu."""
+    body = request.content.decode("utf-8", "replace")
+    m = re.search(r'<!ENTITY\s+\w+\s+SYSTEM\s+"file://([^"]+)"', body)
+    expanded = ""
+    if m:
+        fname = m.group(1)
+        if "passwd" in fname:
+            expanded = "root:x:0:0:root:/root:/bin/bash"
+        elif "hostname" in fname:
+            expanded = "bwapp-container"
+    body = re.sub(r"&\w+;", expanded, body)          # bung entity
+    login = re.search(r"<login>(.*?)</login>", body, re.S)
+    reflected = login.group(1) if login else ""      # chỉ phản chiếu <login>
+    return httpx.Response(200, text=f"{reflected}'s secret has been reset!")
+
+
+def test_verify_xxe_diem_chen_than_dung_khuon_that_thi_verified():
+    """Điểm chèn thân: entity chèn vào <login> của khuôn thật → được phản chiếu
+    → oracle xác nhận. Đây là ca mà Mức 2 mở khoá."""
+    guard = ScopeGuard(["127.0.0.1:8080"], rate_limit=1000,
+                       transport=httpx.MockTransport(_bwapp_xxe), sleep=lambda _: None)
+    finding = _finding("xxe")
+    finding.url = "http://127.0.0.1:8080/xxe-2.php"
+    try:
+        verdict = Verifier(guard).verify(finding, _xxe_body_point())
+    finally:
+        guard.close()
+    assert verdict == "verified", "điểm chèn thân phải xác nhận được XXE trên bWAPP"
+    assert finding.verification["method"] == "entity-expansion"
+    assert finding.verification["target_file"] in ("/etc/hostname", "/etc/passwd")
+
+
+def test_verify_xxe_payload_foo_chung_truot_tren_bwapp():
+    """Chứng minh VÌ SAO cần Mức 2: với cùng server bWAPP (chỉ phản chiếu <login>),
+    điểm chèn KHÔNG-thân dùng <foo> chung không được phản chiếu → không xác nhận.
+    Test này phải ĐỎ nếu ai đó lỡ bỏ nhánh khuôn-thật, quay về <foo> cho mọi ca."""
+    guard = ScopeGuard(["127.0.0.1:8080"], rate_limit=1000,
+                       transport=httpx.MockTransport(_bwapp_xxe), sleep=lambda _: None)
+    finding = _finding("xxe")
+    finding.url = "http://127.0.0.1:8080/xxe-2.php"
+    try:
+        # điểm POST thường (không có body) → verifier dùng <foo>{nonce}&xxe;</foo>
+        plain = InjectionPoint(url="http://127.0.0.1:8080/xxe-2.php", method="POST",
+                               param="value", params={"value": ""}, source="webproof-detector")
+        verdict = Verifier(guard).verify(finding, plain)
+    finally:
+        guard.close()
+    assert verdict == "unconfirmed"
+
+
+# --- NoSQL trên điểm chèn THÂN JSON: chèn toán tử thành JSON HỢP LỆ --------------
+# bWAPP không có MongoDB → nhánh này cho target khác. Mock dưới mô phỏng một
+# endpoint Mongo: parse JSON, đếm "bản ghi" khớp theo toán tử; thay-marker ngây thơ
+# (toán tử kẹt trong nháy) sẽ làm JSON vỡ → 400 → không xác nhận (bằng chứng đỏ).
+
+import json as _json
+
+_NOSQL_TMPL = f'{{"user":"{BODY_MARKER}","pass":"x"}}'
+
+
+def _nosql_body_point():
+    return InjectionPoint(
+        url="http://127.0.0.1:8080/api/login", method="POST", param="user",
+        params={}, source="js-xhr",
+        body=_NOSQL_TMPL, content_type="application/json",
+    )
+
+
+def _mock_mongo(request):
+    """Endpoint kiểu Mongo: trả số 'bản ghi' theo field user. Chuỗi thường khớp
+    đúng 1 nếu == 'bee'; object toán tử ($ne/$gt/$regex/$where) khớp 'gần hết'."""
+    try:
+        q = _json.loads(request.content.decode("utf-8"))
+    except Exception:
+        return httpx.Response(400, text="invalid json")   # JSON vỡ → tiêm hỏng
+    u = q.get("user")
+    # $where ở gốc truy vấn
+    where = q.get("$where", "")
+    if isinstance(where, str) and where:
+        matched = 5 if "true" in where else 0
+    elif isinstance(u, dict):
+        if "$eq" in u:
+            matched = 1 if u["$eq"] == "bee" else 0
+        elif any(k in u for k in ("$ne", "$gt", "$gte", "$regex", "$in", "$exists", "$nin", "$lt", "$lte")):
+            matched = 5
+        else:
+            matched = 0
+    elif isinstance(u, str):
+        matched = 1 if u == "bee" else 0
+    else:
+        matched = 0
+    return httpx.Response(200, text="".join(f"record-row-{i:04d}\n" for i in range(matched)))
+
+
+def test_verify_nosqli_than_json_toan_tu_hop_le_thi_verified():
+    guard = ScopeGuard(["127.0.0.1:8080"], rate_limit=1000,
+                       transport=httpx.MockTransport(_mock_mongo), sleep=lambda _: None)
+    finding = _finding("nosqli")
+    finding.url = "http://127.0.0.1:8080/api/login"
+    try:
+        verdict = Verifier(guard).verify(finding, _nosql_body_point())
+    finally:
+        guard.close()
+    assert verdict == "verified"
+    assert finding.verification["oracle"].startswith("boolean-differential")
+
+
+def test_verify_nosqli_than_json_thay_marker_ngay_tho_thi_truot():
+    """Chứng minh VÌ SAO cần helper tách nháy: nếu chèn toán tử NGÂY THƠ vào trong
+    nháy ({"user":"{...}"}) thì JSON vỡ → mock trả 400 → không xác nhận. Test này
+    phải ĐỎ nếu ai bỏ json_operator_body, quay về thay marker trong nháy."""
+    from webproof.models import BODY_MARKER as _M
+    guard = ScopeGuard(["127.0.0.1:8080"], rate_limit=1000,
+                       transport=httpx.MockTransport(_mock_mongo), sleep=lambda _: None)
+    # mô phỏng thân tiêm ngây thơ: toán tử nằm TRONG nháy
+    naive_true = _NOSQL_TMPL.replace(_M, '{"$ne":"x"}')   # -> {"user":"{"$ne":"x"}","pass":"x"} vỡ
+    r = guard.request("POST", "http://127.0.0.1:8080/api/login",
+                      content=naive_true.encode(), headers={"Content-Type": "application/json"})
+    guard.close()
+    assert r.status_code == 400   # JSON vỡ => backend từ chối => oracle không thể xác nhận
+
+
+def _mock_mongo_no_where(request):
+    """Như _mock_mongo nhưng KHÔNG hỗ trợ $where — chỉ toán tử field-level mới
+    xác nhận được. Khoá riêng đường field-level (json_operator_body) để nó không
+    bị oracle $where che mất khi hồi quy."""
+    try:
+        q = _json.loads(request.content.decode("utf-8"))
+    except Exception:
+        return httpx.Response(400, text="invalid json")
+    u = q.get("user")
+    if isinstance(u, dict):
+        if "$eq" in u:
+            matched = 1 if u["$eq"] == "bee" else 0
+        elif any(k in u for k in ("$ne", "$gt", "$gte", "$regex", "$in", "$exists")):
+            matched = 5
+        else:
+            matched = 0
+    elif isinstance(u, str):
+        matched = 1 if u == "bee" else 0
+    else:
+        matched = 0
+    return httpx.Response(200, text="".join(f"record-row-{i:04d}\n" for i in range(matched)))
+
+
+def test_verify_nosqli_field_level_khong_can_where():
+    """Backend không có $where: chỉ cặp $ne/$eq field-level (qua json_operator_body)
+    mới xác nhận. Nếu ai bỏ helper (thay marker trong nháy) → JSON vỡ → unconfirmed."""
+    guard = ScopeGuard(["127.0.0.1:8080"], rate_limit=1000,
+                       transport=httpx.MockTransport(_mock_mongo_no_where), sleep=lambda _: None)
+    finding = _finding("nosqli")
+    finding.url = "http://127.0.0.1:8080/api/login"
+    try:
+        verdict = Verifier(guard).verify(finding, _nosql_body_point())
+    finally:
+        guard.close()
+    assert verdict == "verified"
+    assert finding.verification["oracle"] == "boolean-differential:field-ne-eq"

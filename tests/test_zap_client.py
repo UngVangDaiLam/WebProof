@@ -2,6 +2,7 @@
 
 from unittest.mock import MagicMock
 
+import httpx
 import pytest
 
 from webproof.models import Session
@@ -256,3 +257,113 @@ def test_setup_context_uses_strict_scope_regex():
     regexes = [c[0][1] for c in calls]
     assert any("127\\.0\\.0\\.1:8080" in r for r in regexes)
     assert any("10\\.0\\.0\\.5" in r for r in regexes)
+
+
+def test_direct_scrape_sinh_diem_chen_than_tu_xhr():
+    """Trang gửi XML qua XHR (như bWAPP xxe-1.php) phải ra điểm chèn THÂN,
+    điều mà form scraper không làm được. Đây là phần mở khoá XXE."""
+    from webproof.http_client import ScopeGuard
+
+    xxe_html = (
+        "<html><body><form><input name='x'></form><script>"
+        "function R(){var h=new XMLHttpRequest();"
+        'h.open("POST","xxe-2.php",true);'
+        'h.setRequestHeader("Content-type","text/xml");'
+        'h.send("<reset><login>bee</login><secret>s</secret></reset>");}'
+        "</script></body></html>"
+    )
+
+    def handler(request):
+        return httpx.Response(200, text=xxe_html,
+                              headers={"Content-Type": "text/html"})
+
+    guard = ScopeGuard(["127.0.0.1:8080"], rate_limit=1000,
+                       transport=httpx.MockTransport(handler), sleep=lambda _: None)
+    zap = _mock_zap()
+    client = ZapClient("http://127.0.0.1:8090", "testkey",
+                       zap_instance=zap, scope_guard=guard)
+    try:
+        points = client._direct_scrape_forms(
+            ["http://127.0.0.1:8080/xxe-1.php"], Session())
+    finally:
+        guard.close()
+
+    body_pts = [p for p in points if p.is_body_point]
+    assert body_pts, "không sinh điểm chèn thân nào từ XHR"
+    assert all(p.source == "js-xhr" for p in body_pts)
+    assert all(p.method == "POST" for p in body_pts)
+    assert all(p.url.endswith("/xxe-2.php") for p in body_pts)
+    assert {p.param for p in body_pts} == {"login", "secret"}
+    # thân mang marker để detector chèn payload vào
+    from webproof.models import BODY_MARKER
+    assert all(BODY_MARKER in p.body and "text/xml" in p.content_type for p in body_pts)
+
+
+def _msg(method, url, ctype, body, host="127.0.0.1:8080"):
+    """Dựng một message kiểu ZAP ghi lại (requestHeader + requestBody)."""
+    header = (f"{method} {url} HTTP/1.1\r\nHost: {host}\r\n"
+              f"Content-Type: {ctype}\r\nContent-Length: {len(body)}\r\n\r\n")
+    return {"id": "1", "requestHeader": header, "requestBody": body,
+            "responseHeader": "HTTP/1.1 200 OK\r\n", "responseBody": "ok"}
+
+
+def test_parse_zap_request_message_lay_dung_method_url_ct_body():
+    msg = _msg("POST", "http://127.0.0.1:8080/rest/user/login",
+               "application/json", '{"email":"a@b.c","password":"x"}')
+    out = ZapClient._parse_zap_request_message(msg)
+    assert out == ("POST", "http://127.0.0.1:8080/rest/user/login",
+                   "application/json", '{"email":"a@b.c","password":"x"}')
+
+
+def test_parse_zap_request_origin_form_ghep_host():
+    """Dòng request dạng origin-form (/path) phải ghép Host thành URL tuyệt đối."""
+    msg = _msg("PUT", "/api/Products/1", "application/json", '{"name":"x"}')
+    out = ZapClient._parse_zap_request_message(msg)
+    assert out[1] == "http://127.0.0.1:8080/api/Products/1"
+
+
+def test_scrape_json_bodies_sinh_diem_chen_tu_request_that():
+    """Thân JSON mà ZAP ghi lại (app SPA/REST như Juice Shop) → điểm chèn thân,
+    thứ mà form-scrape và parser JS-literal đều bỏ sót."""
+    from webproof.http_client import ScopeGuard
+    zap = _mock_zap()
+    zap.core.messages.return_value = [
+        _msg("POST", "http://127.0.0.1:8080/rest/user/login",
+             "application/json", '{"email":"admin@x.io","password":"pw"}'),
+        _msg("GET", "http://127.0.0.1:8080/rest/products", "application/json", ""),  # GET bỏ
+        _msg("POST", "http://127.0.0.1:8080/rest/feedback",
+             "text/html", "notjson"),                                               # không JSON bỏ
+    ]
+    guard = ScopeGuard(["127.0.0.1:8080"], rate_limit=1000,
+                       transport=httpx.MockTransport(lambda r: httpx.Response(200)),
+                       sleep=lambda _: None)
+    client = ZapClient("http://127.0.0.1:8090", "testkey",
+                       zap_instance=zap, scope_guard=guard)
+    try:
+        points = client._scrape_json_bodies_from_messages("http://127.0.0.1:8080")
+    finally:
+        guard.close()
+    assert all(p.is_body_point and p.source == "zap-request" for p in points)
+    assert all(p.method == "POST" for p in points)
+    assert {p.param for p in points} == {"email", "password"}
+    from webproof.models import BODY_MARKER
+    assert all(BODY_MARKER in p.body and "json" in p.content_type for p in points)
+
+
+def test_scrape_json_bodies_bo_url_ngoai_scope():
+    from webproof.http_client import ScopeGuard
+    zap = _mock_zap()
+    zap.core.messages.return_value = [
+        _msg("POST", "http://evil.example/rest/x", "application/json",
+             '{"a":"b"}', host="evil.example"),
+    ]
+    guard = ScopeGuard(["127.0.0.1:8080"], rate_limit=1000,
+                       transport=httpx.MockTransport(lambda r: httpx.Response(200)),
+                       sleep=lambda _: None)
+    client = ZapClient("http://127.0.0.1:8090", "testkey",
+                       zap_instance=zap, scope_guard=guard)
+    try:
+        points = client._scrape_json_bodies_from_messages("http://127.0.0.1:8080")
+    finally:
+        guard.close()
+    assert points == []   # ngoài scope → không tạo điểm chèn

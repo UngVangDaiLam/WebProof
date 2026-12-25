@@ -94,7 +94,69 @@ Ba trạng thái còn lại: **observed** (ghi nhận trực tiếp — thiếu 
 
 ---
 
-## 5. Lớp ra mạng — ScopeGuard là cổng duy nhất
+## 5. Tầng Thu thập: Recon và ZAP — ai làm gì, vì sao cần cả hai
+
+Ba câu hỏi hay gặp khi đọc tầng Thu thập, trả lời gọn ở đây kèm vị trí code.
+
+### 5a. Vai trò của ZAP: hai vai, một ranh giới
+
+ZAP **không** chỉ để crawl. Trong WebProof nó làm **hai việc**, và **cố ý không làm** việc thứ ba:
+
+| | ZAP làm gì | Hàm | Kết quả |
+|---|---|---|---|
+| **Vai 1 — Thu thập** | Spider truyền thống + Client Spider (trình duyệt thật) liệt kê URL | `crawl()` | danh sách URL → điểm chèn |
+| **Vai 2 — Quét bề mặt thụ động** | Đọc alert thụ động: thiếu header, thư viện lỗi thời, lộ thông tin | `surface_alerts()` | các Finding `zap-alert` ở trạng thái `observed` |
+| **KHÔNG làm — tấn công chủ động** | Active-scan rule của ZAP (SQLi, XSS…) bị **tắt** | `disable_rules()` | — |
+
+Trong toàn bộ `zap_client.py`, API `ascan` (active scan) chỉ được gọi một lần, và là để **tắt**, không phải để tấn công.
+
+**Vì sao tắt phần tấn công của ZAP:** đó là nguyên tắc cốt lõi của đề tài — *tách Phát hiện và Xác minh*. ZAP active-scan vừa dò vừa tự kết luận "có lỗi" mà không có tầng oracle, nên sinh nhiều false positive (đúng cái đề tài muốn khắc phục). Để ZAP tấn công song song sẽ (1) trùng việc với bộ dò WebProof, (2) đẻ ra kết quả không đi qua Verifier → phá vỡ nguyên tắc "chỉ oracle mới gán `verified`".
+
+→ Ranh giới: **ZAP lo bề rộng (tìm URL + soi bề mặt), WebProof lo bề sâu (dò + chứng minh).**
+
+### 5b. Recon và ZAP: bổ sung nhau, không trùng lặp
+
+Câu hỏi: ZAP crawl ra URL rồi, có cần Recon nữa không? **Cần** — hai thứ sinh ra kết quả khác nhau:
+
+| | Recon | ZAP |
+|---|---|---|
+| Quét cổng, TLS, cookie, công nghệ | ✅ | ❌ ZAP là crawler HTTP, không làm được |
+| Tìm đường dẫn **ẩn** (đoán path, robots, sitemap, `.well-known`) | ✅ | ❌ crawler chỉ đi theo link |
+| Bò sâu theo link từ các mồi | gieo mồi | ✅ việc chính |
+| Quét bề mặt thụ động (header, lib cũ) | một phần | ✅ |
+
+Hai điều Recon làm mà ZAP **không thể**:
+
+1. **Phát hiện hạ tầng.** ZAP chỉ nói HTTP với trang web; nó không quét cổng, không đọc TLS. Trên lab bWAPP, Recon ra 2 Finding mà ZAP không bao giờ thấy: `exposed-service` (cổng MySQL 3306 mở ra mạng) và `hsts-misconfiguration`. Đây đúng là tầng *hạ tầng*.
+2. **Tìm trang không có liên kết trỏ tới.** Crawler chỉ đi theo link, nên không bao giờ tới được trang mà không trang nào link đến (admin panel, file backup, endpoint ẩn). Recon đoán đường dẫn phổ biến thì tới được.
+
+Ví dụ cho dễ hình dung: *ZAP đi qua mọi cánh cửa nó thấy lối tới. Recon cho biết toà nhà có tầng hầm (cổng 3306), kiểm xem khoá cửa có chắc không (TLS/HSTS), và tìm những cánh cửa không nối với hành lang nào.* Thứ thứ hai không thể thay bằng "đi bộ nhiều hơn".
+
+### 5c. Hợp nhất URL: Recon nuôi ZAP, rồi gộp làm một bộ
+
+Recon **không cạnh tranh** với ZAP — nó chạy trước và **gieo mồi** cho ZAP:
+
+```
+Recon tìm path
+  → engine.py:380  _build_recon_seeds()  → recon_seed_urls
+  → engine.py:394  đưa [target, *recon_seed_urls] vào crawl
+  → zap_client.py  access_url từng seed vào site tree của ZAP
+  → ZAP Spider + Client Spider bò tiếp TỪ các mồi đó
+  → zap_client.py  _extract_injection_points:
+        urls = core.urls(target)   ← site tree ZAP = recon seeds + Spider + Client Spider
+        urls += extra_urls (hợp, khử trùng)
+  → tập URL hợp nhất này mới biến thành điểm chèn
+```
+
+Mấu chốt: `core.urls()` trả về **toàn bộ site tree của ZAP**. Vì recon seed đã được `access_url` nạp vào ZAP từ đầu nên chúng nằm trong site tree. Tập URL đi vào trích điểm chèn chính là **hợp của Recon + Spider + Client Spider**, không phải hai danh sách rời. Trên lab: Recon gieo 305 mồi → Spider bò lên 368 URL.
+
+Hệ thống còn **tự kiểm tra độ phủ** (`engine.py:192`): nếu Recon thấy nhiều path hơn hẳn số URL crawl phủ được, nó ghi cảnh báo thẳng vào báo cáo thay vì giấu.
+
+**Phân biệt quan trọng:** bộ URL thì đã hoàn chỉnh và hợp nhất đúng. Nhưng *"hoàn chỉnh về URL"* khác *"hoàn chỉnh về bề mặt tấn công"*: tới mỗi URL, hiện mình chỉ dựng điểm chèn từ query và form HTML. Trang phơi bề mặt qua **thân XML/JSON** (như `xxe-1.php`) thì URL có trong bộ hoàn chỉnh đó nhưng vẫn ra 0 điểm chèn. Lỗ hổng độ phủ còn lại nằm ở **tầng mô hình hoá điểm chèn** (`InjectionPoint` chỉ có `params`, chưa có thân có cấu trúc), **không phải** ở tầng tìm URL. Xem thêm `05-so-sanh-crawler-zap-katana.md`.
+
+---
+
+## 6. Lớp ra mạng — ScopeGuard là cổng duy nhất
 
 Tất cả nằm trong `webproof/http_client.py`. Một request đi qua các bước, theo đúng thứ tự:
 
@@ -109,7 +171,7 @@ Chromium (oracle XSS) tự mở kết nối riêng nên **được truyền Scop
 
 ---
 
-## 6. Ranh giới an toàn (bắt buộc)
+## 7. Ranh giới an toàn (bắt buộc)
 
 - `scope_hosts` rỗng → Engine từ chối chạy.
 - Payload chỉ đọc/thăm dò; bộ lọc loại payload ghi/xoá/DoS trước khi gửi, kể cả payload do LLM sinh.
@@ -119,7 +181,7 @@ Chromium (oracle XSS) tự mở kết nối riêng nên **được truyền Scop
 
 ---
 
-## 7. Vẽ lại sơ đồ
+## 8. Vẽ lại sơ đồ
 
 Hai sơ đồ là SVG nhúng trong HTML, render ra PNG bằng Edge/Chrome headless:
 

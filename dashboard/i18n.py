@@ -119,6 +119,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "fsrc.script": {"vi": "Bộ dò WebProof", "en": "WebProof detector"},  # alias báo cáo cũ (slug cũ: "script")
     "fsrc.zap-alert": {"vi": "ZAP — quét bề mặt", "en": "ZAP — surface scan"},
     "fsrc.recon": {"vi": "Trinh sát (Recon)", "en": "Recon"},
+    "fsrc.js-xhr": {"vi": "Thân qua JS (XHR/fetch)", "en": "JS body (XHR/fetch)"},
+    "fsrc.zap-request": {"vi": "Thân request (ZAP ghi)", "en": "Request body (ZAP-recorded)"},
     # --- Độ phủ quét & công cụ (panel "Phạm vi đã quét") ---
     "cov.title": {"vi": "Phạm vi đã quét", "en": "Scan coverage"},
     "cov.caption": {"vi": "Công cụ nào chạm tới đâu", "en": "Which tool reached what"},

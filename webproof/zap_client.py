@@ -16,8 +16,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from webproof.models import Finding, InjectionPoint, Session
 from webproof.url_discovery import (
-    SITE_WIDE_SOURCE, ShapeLimiter, is_index_sort_param, is_static, is_unsafe_link,
-    parse_page, path_shape,
+    SITE_WIDE_SOURCE, ShapeLimiter, body_injection_variants, is_index_sort_param,
+    is_static, is_unsafe_link, parse_page, parse_xhr_bodies, path_shape,
     site_wide_signatures, url_shape,
 )
 
@@ -433,6 +433,15 @@ class ZapClient:
                     points.append(fp)
             logger.info("ZAP form scraping: %d URLs → %d points", len(urls), len(form_points))
 
+        # --- Bước 1b: Thân JSON từ request thật ZAP đã ghi (API SPA/REST) ---
+        # Nguồn này bắt bề mặt mà form-scrape/JS-literal bỏ sót: thân JSON dựng động.
+        # Đăng ký vào seen (3-phần tử) để bước 2 không thêm lại field đó dạng param yếu.
+        for jp in self._scrape_json_bodies_from_messages(target):
+            key = (jp.url, jp.method, jp.param)
+            if key not in seen:
+                seen.add(key)
+                points.append(jp)
+
         # --- Bước 2: ZAP params API (bổ sung thêm nếu chưa có) ---
         raw_params = self._fetch_zap_params(target)
         if raw_params:
@@ -663,6 +672,82 @@ class ZapClient:
                 continue
         return points
 
+    @staticmethod
+    def _parse_zap_request_message(msg: dict) -> tuple[str, str, str, str] | None:
+        """Từ một message ZAP ghi được, lấy (method, url, content_type, body).
+
+        AJAX/Client Spider chạy app SPA (Angular/React) rồi gửi XHR/fetch thật; thân
+        JSON dựng động bằng JSON.stringify — parser JS-literal không thấy, nhưng ZAP
+        ghi lại request thật ở `requestHeader`+`requestBody`. Đây mới là nguồn thân
+        JSON cho API thật (vd OWASP Juice Shop)."""
+        if not isinstance(msg, dict):
+            return None
+        header = msg.get("requestHeader", "") or ""
+        body = msg.get("requestBody", "") or ""
+        if not header or not body.strip():
+            return None
+        lines = header.split("\r\n")
+        first = lines[0].split()
+        if len(first) < 2:
+            return None
+        method, raw_url = first[0].upper(), first[1]
+        content_type = ""
+        host = ""
+        for line in lines[1:]:
+            low = line.lower()
+            if low.startswith("content-type:"):
+                content_type = line.split(":", 1)[1].strip()
+            elif low.startswith("host:"):
+                host = line.split(":", 1)[1].strip()
+        if raw_url.startswith("/") and host:
+            raw_url = f"http://{host}{raw_url}"   # dòng request dạng origin-form
+        return method, raw_url, content_type, body
+
+    def _scrape_json_bodies_from_messages(self, target: str) -> list[InjectionPoint]:
+        """Trích điểm chèn THÂN JSON từ request thật mà ZAP đã ghi trong lúc crawl.
+
+        Chỉ lấy method ghi dữ liệu (POST/PUT/PATCH) có thân JSON hợp lệ. Mỗi giá trị
+        chuỗi trong JSON thành một điểm chèn (qua body_injection_variants)."""
+        import json
+        points: list[InjectionPoint] = []
+        seen: set[tuple] = set()
+        try:
+            messages = self._zap.core.messages(baseurl=target, start="0", count="5000")
+        except Exception as e:
+            logger.debug("Không đọc được ZAP messages: %s", e)
+            return points
+        if not isinstance(messages, list):
+            return points
+        for msg in messages:
+            parsed = self._parse_zap_request_message(msg)
+            if not parsed:
+                continue
+            method, url, content_type, body = parsed
+            if method not in ("POST", "PUT", "PATCH"):
+                continue
+            ct = content_type.lower()
+            if "json" not in ct and not body.lstrip().startswith(("{", "[")):
+                continue
+            try:
+                json.loads(body)          # chỉ nhận JSON hợp lệ
+            except Exception:
+                continue
+            if self._scope_guard is not None and not self._scope_guard.is_in_scope(url):
+                continue
+            for pname, tmpl in body_injection_variants(body, content_type or "application/json"):
+                key = (url, method, pname, "zap-request")
+                if key in seen:
+                    continue
+                seen.add(key)
+                points.append(InjectionPoint(
+                    url=url, method=method, param=pname, params={},
+                    source="zap-request", body=tmpl,
+                    content_type=content_type or "application/json"))
+                logger.info("  ZAP-request JSON: %s %s param=%s", method, url, pname)
+        if points:
+            logger.info("Thân JSON từ ZAP messages: %d điểm chèn", len(points))
+        return points
+
     def _direct_scrape_forms(self, urls: list[str], session: Session) -> list[InjectionPoint]:
         """Fetch HTML trực tiếp bằng ScopeGuard + session cookies, trích form và tham số
         query → injection points."""
@@ -745,6 +830,24 @@ class ZapClient:
                         if link_query:
                             _add(link.split("?", 1)[0], "GET", link_query,
                                  list(link_query), "link-query")
+                    # Request thân có cấu trúc gửi qua JS (XHR/fetch): form scraper
+                    # bỏ sót vì không phải form HTML. Vd bWAPP xxe-1.php gửi XML tới
+                    # xxe-2.php → điểm chèn thân cho XXE/NoSQL.
+                    for call in parse_xhr_bodies(resp.text, page_url):
+                        if is_unsafe_link(call.url) or not self._scope_guard.is_in_scope(call.url):
+                            continue
+                        for pname, tmpl in body_injection_variants(call.body, call.content_type):
+                            key = (call.url, call.method, pname, "js-xhr")
+                            if key in seen:
+                                continue
+                            seen.add(key)
+                            points.append(InjectionPoint(
+                                url=call.url, method=call.method, param=pname,
+                                params={}, source="js-xhr",
+                                body=tmpl, content_type=call.content_type))
+                            logger.info("  JS-XHR: %s %s param=%s (thân %s)",
+                                        call.method, call.url, pname,
+                                        call.content_type or "?")
             except Exception as e:
                 logger.debug("Direct scrape lỗi %s: %s", url[:60], e)
                 continue
@@ -852,7 +955,10 @@ def _dedupe_across_sources(points: list[InjectionPoint]) -> list[InjectionPoint]
     """
     groups: dict[tuple, list[int]] = {}
     for i, p in enumerate(points):
-        groups.setdefault((p.url, p.method, p.param), []).append(i)
+        # is_body_point trong khoá: điểm chèn THÂN (XML/JSON) và điểm form cùng
+        # (url, method, param) vẫn là hai bề mặt khác nhau, không được gộp —
+        # nếu gộp, điểm thân (params rỗng) sẽ thua và bị bỏ.
+        groups.setdefault((p.url, p.method, p.param, p.is_body_point), []).append(i)
 
     keep: set[int] = set()
     dropped = 0

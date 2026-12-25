@@ -89,14 +89,32 @@ class ScanConfig:
             )
 
 
+# Vị trí chèn payload trong InjectionPoint.body. Khuôn thân (XML/JSON) chứa
+# đúng một marker này ở chỗ sẽ thay bằng payload. Chọn chuỗi khó đụng độ nội
+# dung thật của request. Xem InjectionPoint.body và scan_helpers.request_kwargs.
+BODY_MARKER = "__WP_INJECT__"
+
+
 @dataclass
 class InjectionPoint:
     url: str
-    method: str                   # GET | POST
+    method: str                   # GET | POST | PUT
     param: str
     params: dict[str, str]
     source: str                   # nguồn phát hiện: "webproof-detector" | "zap-alert" | "recon"
-                                  # (điểm chèn dùng nguồn crawl riêng: "zap-spider"/"zap-params"/"form-scrape"…)
+                                  # (điểm chèn dùng nguồn crawl riêng: "zap-spider"/"zap-params"/"form-scrape"/"js-xhr"…)
+    # Điểm chèn THÂN có cấu trúc (XML/JSON) — cho XXE, NoSQL body, API JSON...
+    # Khi body khác None: request gửi thân thô này (marker thay bằng payload),
+    # KHÔNG dùng params urlencoded. param giữ tên phần tử bị chèn (vd "login")
+    # để báo cáo đọc được. content_type đặt header Content-Type.
+    # Khi body là None: điểm chèn query/form thường như trước.
+    body: Optional[str] = None
+    content_type: Optional[str] = None
+
+    @property
+    def is_body_point(self) -> bool:
+        """Điểm chèn vào thân có cấu trúc, không phải query/form param."""
+        return self.body is not None
 
 
 @dataclass
