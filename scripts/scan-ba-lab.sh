@@ -42,12 +42,21 @@ reset_bwapp_account() {
 run_one() {
   local name="$1" config="$2"
   [ "$name" = "bwapp" ] && reset_bwapp_account
-  echo "==================================================================="
-  echo ">>> QUÉT: $name   (config=$config)   $(date '+%F %T')"
-  echo "==================================================================="
-  docker compose exec -T webproof sh -c \
-    "echo yes | python run_scan.py --config $config --output output/results-$name.json"
-  echo ">>> XONG: $name   → output/results-$name.{json,html}"
+  # Ghi log TỪNG lần quét vào logs/ (thư mục ĐƯỢC git track) với timestamp để không
+  # đè nhau → commit + push log lên git, bên kia pull về đọc/phân tích biết cần làm gì.
+  mkdir -p logs
+  local ts logfile
+  ts=$(date '+%Y%m%d-%H%M%S')
+  logfile="logs/scan-${name}-${ts}.log"
+  {
+    echo "==================================================================="
+    echo ">>> QUÉT: $name   (config=$config)   $(date '+%F %T')"
+    echo "==================================================================="
+    docker compose exec -T webproof sh -c \
+      "echo yes | python run_scan.py --config $config --output output/results-$name.json"
+  } 2>&1 | tee "$logfile"
+  echo ">>> XONG: $name   → output/results-$name.{json,html}   | LOG: $logfile"
+  echo ">>> Nhớ: git add $logfile && git commit && git push  (để bên kia pull về phân tích)"
   echo
 }
 

@@ -644,6 +644,11 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
   `test_host_header_isolates_poison_probe_and_still_finds_reflection` (bỏ try/except →
   FAIL do "bỏ qua check"), `test_host_header_loc_bo_gia_tri_crlf` (bỏ lọc init → FAIL).
   Full suite **851 passed** (từ 849; +2).
+- **Xác thực run thật (quét lại bWAPP sạch sau rebuild):** login OK (auto-reset bee),
+  scan hoàn tất, **"bỏ qua check" = 0** (trước 20), host-header finding=1 giữ nguyên.
+  Các disconnect chập chờn của Apache bWAPP (HTTP/1.0 keep-alive) nay được retry +
+  cô lập per-probe nên KHÔNG check nào bị bỏ (nhiều log RemoteProtocolError hơn chỉ vì
+  check giờ chạy HẾT probe thay vì bail sớm) → bug ĐÓNG.
 - **Lưu ý tránh đè #4:** KHÔNG gỡ `_HOST_HEADER_UNSAFE_RE` khỏi `__init__` lẫn `_probe`
   (hai tầng phòng thủ khác nguồn: file vs LLM). KHÔNG bỏ `try/except POINT_ERRORS`
   trong `_probe` (xem thêm #18/#28 về cô lập lỗi theo check). KHÔNG thêm lại payload

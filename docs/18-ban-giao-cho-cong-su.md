@@ -32,6 +32,12 @@
   `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>` (nếu dùng Claude Code);
   mô tả PR kết thúc bằng `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - **Push:** mỗi người tự push nhánh của mình; review chéo trước khi merge vào `main`.
+- **⭐ GHI LOG MỖI LẦN QUÉT + PUSH (bắt buộc):** script tự ghi log vào `logs/scan-<lab>-<ts>.log`
+  (thư mục được git track, có timestamp nên không đè). Sau mỗi lần quét:
+  `git add logs/ && git commit -m "scan: log quét <lab> — <tóm tắt>" && git push`
+  — để bên kia pull về đọc/phân tích, biết lần quét gặp lỗi gì/cần làm gì. CHỈ commit
+  log; KHÔNG commit `output/results*.json|html` (gitignore, nặng). Soi log nhanh:
+  `grep -cE "bỏ qua check" <log>`, `grep -nE "Traceback|AuthFailed|Re-login thất bại" <log>`.
 
 ---
 
