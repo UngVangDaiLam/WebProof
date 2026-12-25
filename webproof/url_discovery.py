@@ -20,6 +20,13 @@ _UNSAFE_LINK_RE = re.compile(
     r'(?<![a-z0-9_])(?:log-?out|log-?off|sign-?out|delete|remove|destroy|purge|unsubscribe)'
     r'(?![a-z_-]*\.(?:css|js|png|jpe?g|gif|svg)\b)', re.I)
 
+# Tham số "mật khẩu mới / nhập lại": URL có nó là form đổi mật khẩu đã gửi bằng GET, mở
+# lại là đổi mật khẩu thật. Chuỗi thường (không compile) vì ZAP cũng dùng regex này.
+PASSWORD_CHANGE_PARAM = (
+    r'[?&][^=&]*(?:(?:new|conf|repeat|retype)[^=&]*(?:pass|pwd)'
+    r'|(?:pass|pwd)[^=&]*(?:new|conf|repeat|retype))[^=&]*=')
+_PASSWORD_CHANGE_RE = re.compile(PASSWORD_CHANGE_PARAM, re.I)
+
 _STATIC_EXT_RE = re.compile(
     r'\.(?:css|png|jpe?g|gif|svg|ico|webp|avif|bmp|woff2?|ttf|eot|otf|mp[34]|webm|avi|mov|'
     r'pdf|zip|gz|rar|7z|docx?|xlsx?|pptx?|map)$', re.I)
@@ -82,7 +89,8 @@ def is_index_sort_param(path: str, name: str, value: str) -> bool:
 
 def is_unsafe_link(url: str) -> bool:
     parts = urlsplit(url)
-    return bool(_UNSAFE_LINK_RE.search(f"{parts.path}?{parts.query}"))
+    target = f"{parts.path}?{parts.query}"
+    return bool(_UNSAFE_LINK_RE.search(target) or _PASSWORD_CHANGE_RE.search(target))
 
 
 def is_static(url: str) -> bool:

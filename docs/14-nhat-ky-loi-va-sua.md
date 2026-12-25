@@ -656,6 +656,46 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 
 ---
 
+## #31 — bWAPP mất đăng nhập giữa scan vì Spider tự gửi form đổi mật khẩu (bug C)
+
+- **Triệu chứng:** `Re-login thất bại sau Spider: Đăng nhập thất bại tại
+  http://bwapp:80/login.php`, sau đó hàng loạt trang bị `redirect về login`. Coverage
+  bWAPP thấp (54 findings). Sau khi quét, hash của `bee` khác `SHA1('bug')`.
+- **Bằng chứng:** `output/scan-bwapp-rescan3.log` có request
+  `GET /csrf_1.php?action=change&password_conf=ZAP&password_new=ZAP`. `ZAP` là giá trị
+  ZAP Spider tự điền vào ô form. User rác `ZAP` trong bảng `users` cùng nguồn này.
+- **Gốc rễ (hai lớp):**
+  1. ZAP Spider mặc định tự điền và gửi mọi form, kể cả form đổi mật khẩu và form tạo
+     user. Crawler riêng (`recon.py`) không phải thủ phạm: nó đã bỏ qua form có ô nhập.
+  2. `csrf_1.php` gửi bằng GET nên URL đổi mật khẩu nằm lại trong kết quả Spider và site
+     tree. WebProof mở lại URL đó khi seed và khi trích điểm chèn, tức là đổi mật khẩu
+     thêm lần nữa. Vì vậy chỉ reset `bee` rồi đăng nhập lại giữa scan là không đủ.
+- **Cách sửa:**
+  1. `ZapClient.crawl` gọi `spider.set_option_process_form("false")` trước khi chạy Spider.
+     Điểm chèn của form vẫn đủ vì `_direct_scrape_forms` tự đọc form trên từng trang.
+  2. `is_unsafe_link` nhận thêm URL có tham số mật khẩu mới/nhập lại
+     (`PASSWORD_CHANGE_PARAM`). `SPIDER_EXCLUDE_REGEXES` dùng chung mẫu này, nên Client
+     Spider cũng không ghé.
+  3. Vòng seed lại URL của Spider bỏ qua mọi link không an toàn.
+- **Test:** `test_crawl_khong_de_spider_gui_form`,
+  `test_crawl_khong_seed_lai_url_doi_mat_khau`, thêm ca cho `test_unsafe_links` và
+  `test_zap_spider_exclude_looks_at_path_not_hostname`. 6 ca FAIL trên code cũ, PASS sau
+  khi sửa. Full suite 862 passed.
+- **Đã xác thực trên bWAPP thật (25/12/2026, 21:03–22:05, full 22 check, tắt LLM):**
+  `Re-login sau Spider: 2 cookies`. Access log Apache của bWAPP: 0 request
+  `password_new=ZAP`. Sau khi quét, hash của `bee` vẫn là `SHA1('bug')`. Điểm chèn tăng
+  từ 87 (rescan3) lên 124; 211 findings, 29 verified.
+- **Còn sót:** Client Spider (Firefox) vẫn tự gửi form POST. Access log có 4 lần
+  `POST /password_change.php` và 4 lần `POST /user_extra.php` của Firefox, nên user rác
+  `ZAP` vẫn xuất hiện. `bee` không bị đổi mật khẩu trong lần quét này.
+- **Đánh đổi:** trang chỉ tới được bằng cách gửi form có ô nhập sẽ không còn được Spider
+  tìm ra. Menu `<select>` vẫn do `discover_authenticated_urls` xử lý.
+- **Lưu ý tránh đè:** KHÔNG bật lại `process_form` của Spider. KHÔNG bỏ
+  `PASSWORD_CHANGE_PARAM` khỏi `is_unsafe_link`: ZAP giữ site tree từ lần quét trước, nên
+  URL cũ vẫn có thể quay lại. Giữ `reset_bwapp_account` trong `scripts/scan-ba-lab.sh`.
+
+---
+
 ## Checklist trước khi commit thay đổi tầng mạng/scan
 
 1. `pytest tests/test_scope_guard.py tests/test_scanner.py tests/test_engine.py -q`

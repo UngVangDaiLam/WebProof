@@ -150,6 +150,28 @@ def test_crawl_uses_plain_spider_scan():
     zap.spider.scan_as_user.assert_not_called()
 
 
+def test_crawl_khong_de_spider_gui_form():
+    """Spider tự điền 'ZAP' vào form đổi mật khẩu → khoá tài khoản đang quét (#31)."""
+    zap = _mock_zap()
+    order = []
+    zap.spider.set_option_process_form.side_effect = lambda v: order.append(("form", v))
+    zap.spider.scan.side_effect = lambda **kw: order.append("scan") or "0"
+    ZapClient("http://127.0.0.1:8090", "testkey", zap_instance=zap).crawl(
+        "http://127.0.0.1:8080", Session(), max_duration=1, poll_interval=0.1)
+    assert order == [("form", "false"), "scan"]
+
+
+def test_crawl_khong_seed_lai_url_doi_mat_khau():
+    """Site tree của ZAP còn URL từ lần quét cũ: mở lại là đổi mật khẩu lần nữa."""
+    zap = _mock_zap()
+    bad = "http://127.0.0.1:8080/csrf_1.php?password_new=ZAP&password_conf=ZAP&action=change"
+    zap.spider.results.return_value = [bad, "http://127.0.0.1:8080/ok"]
+    ZapClient("http://127.0.0.1:8090", "testkey", zap_instance=zap).crawl(
+        "http://127.0.0.1:8080", Session(), max_duration=1, poll_interval=0.1)
+    opened = [c.kwargs["url"] for c in zap.core.access_url.call_args_list]
+    assert bad not in opened and "http://127.0.0.1:8080/ok" in opened
+
+
 def test_refresh_session_reinjects_cookies():
     """refresh_session (sau re-login) xoá rule cũ rồi tiêm cookie mới."""
     zap = _mock_zap()

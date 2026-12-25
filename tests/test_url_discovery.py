@@ -55,6 +55,11 @@ def test_parser_handles_real_world_html():
     ("/logout", True), ("/user/sign-out", True), ("/item/delete?id=3", True),
     ("/?action=deleteUser", True), ("/api/remove/3", True),
     ("/ba_logout.php", False), ("/products", False), ("/undeleted", False),
+    # Form đổi mật khẩu gửi bằng GET: mở lại URL là đổi mật khẩu thật (docs/14 #31).
+    ("/csrf_1.php?action=change&password_conf=ZAP&password_new=ZAP", True),
+    ("/account?newPassword=x", True), ("/account?confirm_pwd=x", True),
+    ("/csrf_1.php", False), ("/password_change.php", False),
+    ("/login?user=a&password=b", False), ("/list?new=1&page=2", False),
 ])
 def test_unsafe_links(url, unsafe):
     assert is_unsafe_link(BASE + url) is unsafe
@@ -136,6 +141,8 @@ def test_seeds_with_subdirectory_target_and_robots_patterns():
     ("http://shop.test/item/delete?id=3", True), ("http://shop.test/delete/3", True),
     ("http://shop.test/?do=remove", True), ("http://remove.shop.test/about", False),
     ("http://shop.test/products", False),
+    ("http://shop.test/csrf_1.php?password_new=ZAP&password_conf=ZAP&action=change", True),
+    ("http://shop.test/csrf_1.php", False),
 ])
 def test_zap_spider_exclude_looks_at_path_not_hostname(url, excluded):
     assert any(re.fullmatch(rx, url) for rx in SPIDER_EXCLUDE_REGEXES) is excluded

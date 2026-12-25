@@ -17,7 +17,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from webproof.models import Finding, InjectionPoint, Session
 from webproof.url_discovery import (
     SITE_WIDE_SOURCE, ShapeLimiter, body_injection_variants, is_index_sort_param,
-    is_static, is_unsafe_link, parse_page, parse_xhr_bodies, path_shape,
+    PASSWORD_CHANGE_PARAM, is_static, is_unsafe_link, parse_page, parse_xhr_bodies, path_shape,
     site_wide_signatures, url_shape,
 )
 
@@ -43,6 +43,7 @@ SPIDER_EXCLUDE_REGEXES = [
     r".*[/.]logoff.*",
     r".*[/.]signout.*",
     r".*[/.]sign-out.*",
+    rf"(?i).*{PASSWORD_CHANGE_PARAM}.*",
 ]
 
 
@@ -286,7 +287,15 @@ class ZapClient:
                 self._zap.spider.exclude_from_scan(regex)
             except Exception as e:
                 logger.warning("Spider exclude '%s' lỗi: %s", regex, e)
-        logger.info("Spider exclude: %d regex (logout/logoff/signout)", len(SPIDER_EXCLUDE_REGEXES))
+        logger.info("Spider exclude: %d regex (logout/xoá/đổi mật khẩu)", len(SPIDER_EXCLUDE_REGEXES))
+
+        # Spider tự điền "ZAP" vào mọi form rồi gửi: đổi mật khẩu tài khoản đang quét, tạo
+        # user rác. Form đã được WebProof tự đọc (_direct_scrape_forms) nên không mất điểm chèn.
+        try:
+            self._zap.spider.set_option_process_form("false")
+        except Exception as e:
+            logger.warning("Không tắt được gửi form của Spider — có thể đổi mật khẩu "
+                           "tài khoản quét: %s", e)
 
         # --- Spider thường (ưu tiên crawl CÓ xác thực qua forced-user) ---
         _progress("spider", "ZAP Traditional Spider bắt đầu...")
@@ -308,6 +317,8 @@ class ZapClient:
         # --- Seed thêm: truy cập từng URL Spider tìm được qua ZAP proxy ---
         seeded = 0
         for url in spider_urls:
+            if is_unsafe_link(url):
+                continue
             if self._scope_guard is not None and not self._scope_guard.is_in_scope(url):
                 continue
             try:
