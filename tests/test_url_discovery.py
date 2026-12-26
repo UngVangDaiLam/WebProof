@@ -1,5 +1,6 @@
 """Tìm URL/điểm chèn trên các kiểu web chung, không riêng web lab nào."""
 
+import json
 import re
 from unittest.mock import MagicMock
 from urllib.parse import urlsplit
@@ -143,6 +144,13 @@ def test_seeds_with_subdirectory_target_and_robots_patterns():
     ("http://shop.test/products", False),
     ("http://shop.test/csrf_1.php?password_new=ZAP&password_conf=ZAP&action=change", True),
     ("http://shop.test/csrf_1.php", False),
+    ("http://shop.test/password_change.php", True),
+    ("http://shop.test/account/change-password", True),
+    ("http://shop.test/2fa/assets/public/assets/public/main.js", True),
+    ("http://shop.test/assets/public/main.js", False),
+    ("http://shop.test/api/1/1", False),
+    ("http://shop.test/a/b?next=/x/y/x/y", False),
+    ("http://shop.test/passwords.php", False),
 ])
 def test_zap_spider_exclude_looks_at_path_not_hostname(url, excluded):
     assert any(re.fullmatch(rx, url) for rx in SPIDER_EXCLUDE_REGEXES) is excluded
@@ -344,3 +352,19 @@ def test_bien_the_khong_lon_qua_gioi_han():
     body = "".join(f"<f{i}>v{i}</f{i}>" for i in range(20))
     vs = body_injection_variants(f"<root>{body}</root>", "text/xml", limit=4)
     assert len(vs) == 4
+
+
+def test_link_trong_json_khong_giu_dau_escape():
+    r"""API trả JSON chứa HTML: href=\"https://x\" từng thành /api/\"https:/x (#32)."""
+    body = json.dumps({"description": (
+        '<a href="https://example.org/p?id=1">x</a> <a href="/ftp/legal.md">y</a>'
+        '<a href="javascript:alert(1)">z</a> <iframe src="/player/?url=a"></iframe>')})
+    for text in (body, body.replace("/", r"\/")):   # PHP json_encode đổi / thành \/
+        page = parse_page(text, "http://t/api/Challenges")
+        assert page.links == ["https://example.org/p?id=1", "http://t/ftp/legal.md",
+                              "http://t/player/?url=a"]
+
+
+def test_link_html_thuong_khong_bi_doi():
+    page = parse_page('''<a href="/a?q='x'">1</a><a href='/b"c'>2</a>''', "http://t/")
+    assert page.links == ["http://t/a?q='x'", 'http://t/b"c']

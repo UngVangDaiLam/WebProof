@@ -44,6 +44,11 @@ SPIDER_EXCLUDE_REGEXES = [
     r".*[/.]signout.*",
     r".*[/.]sign-out.*",
     rf"(?i).*{PASSWORD_CHANGE_PARAM}.*",
+    # Client Spider (trình duyệt) không có tuỳ chọn tắt gửi form → không cho vào trang này.
+    r"(?i)https?://[^/]+/[^?]*(change[_-]?(password|pwd)|(password|pwd)[_-]?change).*",
+    # Cụm 2-3 đoạn đường dẫn lặp liền nhau (/assets/public/assets/public/...): SPA trả trang
+    # chủ cho mọi đường dẫn lạ nên link tương đối đẻ URL vô tận, làm web đích hết bộ nhớ.
+    r"https?://[^/]+/(?:[^?#]*/)?([^/?#]+(?:/[^/?#]+){1,2})/\1(?:[/?#].*)?",
 ]
 
 
@@ -274,9 +279,10 @@ class ZapClient:
         root = base + "/"
         if root not in seed_urls:
             seed_urls.append(root)
+        # Không theo redirect: ZAP sẽ đi thẳng ra host ngoài scope, kèm cookie của phiên.
         for seed in seed_urls:
             try:
-                self._zap.core.access_url(url=seed, followredirects="true")
+                self._zap.core.access_url(url=seed, followredirects="false")
             except Exception:
                 pass
         logger.info("ZAP seed %d URLs xong", len(seed_urls))
@@ -287,7 +293,7 @@ class ZapClient:
                 self._zap.spider.exclude_from_scan(regex)
             except Exception as e:
                 logger.warning("Spider exclude '%s' lỗi: %s", regex, e)
-        logger.info("Spider exclude: %d regex (logout/xoá/đổi mật khẩu)", len(SPIDER_EXCLUDE_REGEXES))
+        logger.info("Spider exclude: %d regex (logout/xoá/đổi mật khẩu/lặp đường dẫn)", len(SPIDER_EXCLUDE_REGEXES))
 
         # Spider tự điền "ZAP" vào mọi form rồi gửi: đổi mật khẩu tài khoản đang quét, tạo
         # user rác. Form đã được WebProof tự đọc (_direct_scrape_forms) nên không mất điểm chèn.
@@ -322,7 +328,7 @@ class ZapClient:
             if self._scope_guard is not None and not self._scope_guard.is_in_scope(url):
                 continue
             try:
-                self._zap.core.access_url(url=url, followredirects="true")
+                self._zap.core.access_url(url=url, followredirects="false")
                 seeded += 1
             except Exception:
                 pass
@@ -332,6 +338,9 @@ class ZapClient:
         # --- Client Spider (cần Selenium) ---
         try:
             _progress("spider", "ZAP Client Spider bắt đầu...")
+            # Mặc định "Flexible" để trình duyệt mở link ra ngoài. Không đặt được thì bỏ qua hẳn.
+            if (r := self._zap.clientSpider.set_option_scope_check("Strict")) != "OK":
+                raise RuntimeError(f"không khoá được scope cho Client Spider: {r}")
             logger.info("ZAP Client Spider bắt đầu: %s", target)
             cs_id = self._zap.clientSpider.scan(url=target, contextname=context_name)
             if str(cs_id).isdigit():

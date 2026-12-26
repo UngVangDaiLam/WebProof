@@ -203,8 +203,13 @@ class _PageParser(HTMLParser):
         self._in_script = False
 
     def _url(self, value: str) -> str:
+        value = value.strip()
+        # HTML nằm trong JSON: href=\"https://x\" → bỏ dấu escape, nếu không urljoin ghép
+        # thành đường dẫn nội bộ /api/\"https:/x và máy quét đi quét trang không tồn tại.
+        if value.startswith(('\\"', "\\'")):
+            value = value.strip('\\"\'').replace("\\/", "/")
         try:
-            return urldefrag(urljoin(self.base, value.strip()))[0]
+            return urldefrag(urljoin(self.base, value))[0]
         except ValueError:
             return ""
 

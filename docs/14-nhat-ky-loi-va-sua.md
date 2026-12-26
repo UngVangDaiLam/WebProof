@@ -696,6 +696,113 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 
 ---
 
+## #32 — Link nằm trong JSON thành URL dị dạng `/api/\"https:/...` (bug B)
+
+- **Triệu chứng:** quét Juice Shop (25/12/2026) có 11 điểm chèn dạng
+  `/rest/admin/\"https:/w.soundcloud.com/player/`. Server trả 500 cho gần như mọi request
+  tới đó: tốn hàng nghìn request và sinh 11 SSRF không có bằng chứng.
+- **Gốc rễ:** API trả JSON có chứa HTML, dấu nháy bị escape: `<a href=\"https://x\">`.
+  `_PageParser` lấy nguyên `\"https://x\"` làm href, rồi `urljoin` coi là đường dẫn tương
+  đối. ZAP không phải nguồn: site tree của ZAP có 884 URL, 0 URL dị dạng.
+- **Cách sửa:** `_PageParser._url` bỏ dấu nháy escape và đổi `\/` về `/`, chỉ khi giá trị bắt
+  đầu bằng `\"` hoặc `\'`. Link ra ngoài trở lại đúng là link ngoài scope nên bị loại.
+- **Test:** `test_link_trong_json_khong_giu_dau_escape` (FAIL trên code cũ),
+  `test_link_html_thuong_khong_bi_doi`. Chạy lại trên 15 phản hồi thật ZAP đã lưu: link dị
+  dạng từ 110 còn 0, link của trang HTML thường không đổi.
+- **Không liên quan:** 12 check `InvalidURL` trên bWAPP. Chúng nằm ở `ReturnUrl` và `url`
+  của trang chuyển hướng, URL điểm chèn không dị dạng.
+- **Lưu ý tránh đè:** KHÔNG bỏ bước gỡ escape trong `_url`; KHÔNG gỡ nháy cho mọi href, vì
+  dấu nháy trong URL HTML thường là hợp lệ.
+
+---
+
+## #33 — ScopeGuard gắn lại query cũ sau redirect (bug A)
+
+- **Triệu chứng:** DVWA mất 16 check tại `/security.php` param `phpids` với
+  `TooManyRedirectsError`.
+- **Gốc rễ:** `ScopeGuard.request` truyền nguyên `kwargs` cho mọi chặng. Server trả 302 về
+  `/security.php`, tool lại gắn `?phpids=on` vào, server lại trả 302. Lỗi của tool, không
+  phải của DVWA; xảy ra với mọi trang nhận tham số rồi chuyển hướng về chính nó. Trang
+  chuyển hướng sang nơi khác thì bị gửi thừa tham số cũ.
+- **Cách sửa:** bỏ `params` khỏi `kwargs` khi đi sang chặng sau, vì `Location` đã là URL đầy đủ.
+- **Test:** `test_redirect_khong_gan_lai_params_cua_request_dau` (FAIL trên code cũ).
+- **Kèm theo (phần còn sót của #31):** `SPIDER_EXCLUDE_REGEXES` thêm trang đổi mật khẩu theo
+  tên đường dẫn, để Client Spider không vào đó gửi form. Regex này chỉ áp cho Spider; trang
+  vẫn được trích điểm chèn. Chưa xác thực trên bWAPP thật. Client Spider vẫn có thể tạo user
+  rác ở trang khác (vd `user_extra.php`); `scripts/scan-ba-lab.sh` dọn trước mỗi lần quét.
+- **Xác thực trên DVWA thật (26/12/2026):** `TooManyRedirectsError` từ 16 còn 0, `phpids` đã
+  được kiểm tra. Còn 6 check bị bỏ, đều do `ReadTimeout`.
+- **Lưu ý tránh đè:** KHÔNG truyền lại `params` sau redirect.
+
+---
+
+## #34 — ZAP tự gửi request ra ngoài scope, kèm cookie phiên
+
+- **Triệu chứng:** cây URL của ZAP sau các lần quét 25/12/2026 có `github.com`, `linkedin.com`,
+  `twitter.com`, `itsecgames.blogspot.com`, `www.mmeit.be`. Đây là request thật, đã nhận 200.
+- **Gốc rễ:** ScopeGuard chỉ chặn request do WebProof gửi, không chặn request do ZAP gửi.
+  - `core.access_url(followredirects="true")`: trang chuyển hướng của bWAPP đưa ZAP sang
+    LinkedIn, Twitter... Replacer gắn luôn cookie phiên (`PHPSESSID`) vào các request đó.
+  - Client Spider để `scope_check = Flexible` (mặc định): trình duyệt mở link GitHub trong
+    Juice Shop và tải mọi tài nguyên của trang đó.
+- **Mức độ:** chỉ là request xem trang, không có payload; cookie bị gửi là của lab. Nhưng quét
+  web thật thì phiên đăng nhập sẽ lộ ra bên thứ ba.
+- **Cách sửa:** `followredirects="false"` ở cả hai chỗ; đặt Client Spider sang `Strict` trước
+  khi chạy, không đặt được thì bỏ qua Client Spider.
+- **Test:** `test_crawl_khong_de_zap_ra_ngoai_scope`,
+  `test_khong_khoa_duoc_scope_thi_bo_client_spider` (cả hai FAIL trên code cũ).
+- **Lưu ý tránh đè:** KHÔNG đổi lại `followredirects="true"`; KHÔNG để Client Spider ở `Flexible`.
+
+---
+
+## #35 — Crawl lặp đường dẫn vô tận làm Juice Shop hết bộ nhớ
+
+- **Triệu chứng:** quét lại Juice Shop 26/12/2026 (log `130011`) chỉ gửi 681 request, 0 verified.
+  Container thoát mã 139, `JavaScript heap out of memory`, ngay trong pha crawl. Kết quả lần
+  quét này bỏ, không dùng.
+- **Gốc rễ:** Juice Shop trả trang chủ cho mọi đường dẫn lạ, link trong trang là tương đối, nên
+  Spider đi mãi `/assets/public/assets/public/...`. ZAP giữ cây URL giữa các lần quét nên lần
+  sau phình thêm: 634 lên 3149 URL. Container cũng đã chạy hơn 15 giờ, qua một lần quét.
+- **Cách sửa:** `SPIDER_EXCLUDE_REGEXES` thêm regex cụm 2-3 đoạn đường dẫn lặp liền nhau. Áp lên
+  danh sách URL thật: Juice Shop loại 2154/3149 và 263/634; bWAPP 0/294; DVWA 0/172.
+- **Test:** 4 ca trong `test_zap_spider_exclude_looks_at_path_not_hostname`.
+- **Khi quét lại:** khởi động lại container Juice Shop; phiên ZAP mới thì script tự mở (#36).
+- **Lưu ý tránh đè:** KHÔNG nới thành loại cả một đoạn lặp đơn, vì `/api/1/1` là hợp lệ.
+
+---
+
+## #36 — Dùng lại phiên ZAP làm Client Spider dừng ngay ở trang chủ
+
+- **Triệu chứng:** quét Juice Shop lần hai (26/12/2026, log `145714`) chỉ còn 21 điểm chèn, mất
+  `/api/Feedbacks/`, `/rest/user/reset-password`, `/redirect`. Báo cáo lại có 2676 cảnh báo CSP
+  dù chỉ crawl 437 URL.
+- **Gốc rễ:** ZAP giữ dữ liệu client giữa các lần quét, trang đã thấy thì Client Spider không đi
+  tiếp. Xoá cây URL không xoá phần này. Cảnh báo cũ cũng còn nguyên.
+- **Đo:** cùng cấu hình, phiên mới 347 request/47 đường dẫn, dùng lại phiên cũ 29 request/19 đường
+  dẫn rồi dừng sau 11 giây. `Strict` (#34) không phải nguyên nhân.
+- **Cách sửa:** `scripts/scan-ba-lab.sh` mở phiên ZAP mới có tên trước mỗi lần quét. Phiên cũ vẫn
+  nằm trong container ZAP.
+- **Còn hạn chế:** quét qua dashboard chưa mở phiên mới. Cần khởi động lại ZAP trước khi quét.
+- **Xác thực trên Juice Shop thật (26/12/2026, log `152216`):** 22 phút, 24.513 request, 31 điểm
+  chèn, 0 URL dị dạng (#32), app không sập (#35), ZAP chỉ có đúng một site là Juice Shop (#34).
+  Có lại `/api/Feedbacks/` và `/redirect`, thêm `/rest/user/login`; `/rest/user/reset-password`
+  không thấy lần này vì Client Spider hết 300 giây. Bỏ 8 check: 6 WebSocket, 2 SQLi do timeout.
+- **Lưu ý tránh đè:** KHÔNG bỏ `new_zap_session` khỏi script.
+
+---
+
+## Còn mở (26/12/2026)
+
+- Bộ xác minh còn báo sai ở NoSQL, SSRF và SQLi, nên số `verified` của DVWA và Juice Shop
+  chưa dùng cho báo cáo được. Phần này để Hiệp soát.
+- Juice Shop: 6 `verified` đều là CORS, server trả `Access-Control-Allow-Origin: *` thật, nhưng
+  nhãn `reflected-origin` là sai. Các mục SQLi, NoSQL còn ở mức `unconfirmed`.
+- DVWA có lúc bật PHPIDS: chưa kết luận nguyên nhân, để Hiệp soát.
+- Đã soát tay trên DVWA: Command Injection (`/vulnerabilities/exec/`) và Local File Inclusion
+  (`/vulnerabilities/fi/`) là đúng, dựa trên response đã lưu.
+
+---
+
 ## Checklist trước khi commit thay đổi tầng mạng/scan
 
 1. `pytest tests/test_scope_guard.py tests/test_scanner.py tests/test_engine.py -q`

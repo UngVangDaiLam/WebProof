@@ -325,6 +325,9 @@ class ScopeGuard:
                 resp.history = history[:-1]
                 return resp
 
+            # Location đã là URL đầy đủ: gắn lại params của request đầu thì trang kiểu
+            # ?mode=on → 302 → /settings sẽ chuyển hướng lặp mãi.
+            kwargs.pop("params", None)
             if (resp.status_code == 303 and method != "HEAD") or (
                 resp.status_code in (301, 302) and method == "POST"
             ):

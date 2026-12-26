@@ -69,6 +69,7 @@ def _mock_zap():
     # replacer
     zap.replacer.add_rule.return_value = "OK"
 
+    zap.clientSpider.set_option_scope_check.return_value = "OK"
     return zap
 
 
@@ -170,6 +171,27 @@ def test_crawl_khong_seed_lai_url_doi_mat_khau():
         "http://127.0.0.1:8080", Session(), max_duration=1, poll_interval=0.1)
     opened = [c.kwargs["url"] for c in zap.core.access_url.call_args_list]
     assert bad not in opened and "http://127.0.0.1:8080/ok" in opened
+
+
+def test_crawl_khong_de_zap_ra_ngoai_scope():
+    """ZAP theo redirect/link ra github.com, linkedin.com kèm cookie của phiên (#34)."""
+    zap = _mock_zap()
+    zap.clientSpider.scan.return_value = "0"
+    zap.clientSpider.status.return_value = "100"
+    client = ZapClient("http://127.0.0.1:8090", "testkey", zap_instance=zap)
+    client.crawl("http://127.0.0.1:8080", Session(), max_duration=1, poll_interval=0.1)
+    calls = zap.core.access_url.call_args_list
+    assert calls and all(c.kwargs["followredirects"] == "false" for c in calls)
+    zap.clientSpider.set_option_scope_check.assert_called_with("Strict")
+    assert zap.clientSpider.scan.called
+
+
+def test_khong_khoa_duoc_scope_thi_bo_client_spider():
+    zap = _mock_zap()
+    zap.clientSpider.set_option_scope_check.return_value = "illegal_parameter"
+    ZapClient("http://127.0.0.1:8090", "testkey", zap_instance=zap).crawl(
+        "http://127.0.0.1:8080", Session(), max_duration=1, poll_interval=0.1)
+    assert not zap.clientSpider.scan.called
 
 
 def test_refresh_session_reinjects_cookies():
