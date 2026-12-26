@@ -483,6 +483,9 @@ a.chip-link:hover { border-color: var(--border-active); color: var(--text); }
 .form-row-1-2 { grid-template-columns: 1fr 2fr; }
 .form-row-1-1-2 { grid-template-columns: 1fr 1fr 2fr; }
 .form-row-1-1 { grid-template-columns: 1fr 1fr; margin-top: 10px; }
+.password-field { display: flex; gap: 8px; }
+.password-field input { flex: 1; min-width: 0; }
+.password-field .btn { min-width: 64px; min-height: 44px; padding: 0 12px; }
 .form-hint { display: block; color: var(--text-2); font-size: 0.85rem; margin-top: 6px; line-height: 1.55; }
 .form-hint code, .form-group code { font-family: var(--font-mono); color: var(--text-2); background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 .checkbox-label {
@@ -826,12 +829,12 @@ kbd {
 .gauge {
   width: 112px; height: 112px; border-radius: 50%;
   display: grid; place-items: center;
-  background: conic-gradient(var(--indigo) var(--score), var(--surface-2) 0);
+  background: conic-gradient(currentColor var(--score), var(--surface-2) 0);
   position: relative; flex-shrink: 0;
 }
 .gauge::after { content: ''; position: absolute; inset: 9px; border-radius: 50%; background: var(--surface); }
 .gauge div { z-index: 1; text-align: center; }
-.gauge strong { display: block; font: 700 1.5rem var(--font-display); font-variant-numeric: tabular-nums; }
+.gauge strong { display: block; color: var(--text); font: 700 1.5rem var(--font-display); font-variant-numeric: tabular-nums; }
 .gauge small { display: block; color: var(--text-2); font-size: 0.75rem; }
 .detail-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
 .detail-grid > * { min-width: 0; }

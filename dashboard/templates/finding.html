@@ -17,7 +17,7 @@
       <span class="badge badge-plain mono">{{ finding.check_id }}</span>
     </div>
   </div>
-  {% if finding.cvss %}<div class="gauge" style="--score: {{ (finding.cvss.score / 10 * 360)|round|int }}deg"><div><strong>{{ finding.cvss.score }}</strong><small>CVSS 3.1</small></div></div>{% endif %}
+  {% if finding.cvss %}<div class="gauge c-{{ finding.cvss.severity }}" style="--score: {{ (finding.cvss.score / 10 * 360)|round|int }}deg"><div><strong>{{ finding.cvss.score }}</strong><small>CVSS 3.1</small></div></div>{% endif %}
 </header>
 
 {# Xác minh lên đầu: với phát hiện đã chứng minh, đây là thứ đáng đọc nhất,

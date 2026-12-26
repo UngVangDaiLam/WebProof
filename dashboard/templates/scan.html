@@ -82,9 +82,13 @@
         </div>
         <div class="form-group">
           <label for="auth_password">{{ t('scan.password') }}</label>
-          <input type="text" id="auth_password" name="auth_password"
-                 value="{{ config.get('auth', {}).get('password', '') }}"
-                 placeholder="password" autocomplete="off" class="input-mono">
+          <div class="password-field">
+            <input type="password" id="auth_password" name="auth_password"
+                   value="{{ config.get('auth', {}).get('password', '') }}"
+                   placeholder="password" autocomplete="off" class="input-mono">
+            <button type="button" class="btn" id="toggle-password" aria-controls="auth_password"
+                    aria-label="{{ t('scan.show_password') }}">{{ t('scan.show') }}</button>
+          </div>
         </div>
         <div class="form-group">
           <label for="auth_indicator">{{ t('scan.indicator') }} <small>{{ t('scan.indicator_hint') }}</small></label>
@@ -339,6 +343,14 @@ var T = {
   requests: {{ t('history.requests')|tojson }},
   findingsIn: {{ t('scan.findings_in')|tojson }}
 };
+
+document.getElementById('toggle-password').addEventListener('click', function () {
+  const input = document.getElementById('auth_password');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  this.textContent = show ? {{ t('scan.hide')|tojson }} : {{ t('scan.show')|tojson }};
+  this.setAttribute('aria-label', show ? {{ t('scan.hide_password')|tojson }} : {{ t('scan.show_password')|tojson }});
+});
 (function(){
   var CHECK_DESCRIPTIONS = {
     'sqli':'SQL Injection — error-based, boolean, time-based',

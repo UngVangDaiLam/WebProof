@@ -435,6 +435,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     "scan.login_url": {"vi": "URL đăng nhập", "en": "Login URL"},
     "scan.username": {"vi": "Tên đăng nhập", "en": "Username"},
     "scan.password": {"vi": "Mật khẩu", "en": "Password"},
+    "scan.show": {"vi": "Hiện", "en": "Show"},
+    "scan.hide": {"vi": "Ẩn", "en": "Hide"},
+    "scan.show_password": {"vi": "Hiện mật khẩu", "en": "Show password"},
+    "scan.hide_password": {"vi": "Ẩn mật khẩu", "en": "Hide password"},
     "scan.indicator": {"vi": "Dấu hiệu đã đăng nhập", "en": "Logged-in indicator"},
     "scan.indicator_hint": {
         "vi": "(chuỗi chỉ thấy sau khi đăng nhập)", "en": "(text visible after login)",
