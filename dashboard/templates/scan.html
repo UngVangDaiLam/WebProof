@@ -55,7 +55,7 @@
         {{ t('scan.requires_login') }}
       </label>
     <div id="auth-fields" style="{% if not config.get('auth') %}display:none{% endif %}">
-      <div class="form-row" style="grid-template-columns:1fr 2fr">
+      <div class="form-row form-row-1-2">
         <div class="form-group">
           <label for="auth_method">{{ t('scan.method') }}</label>
           <select id="auth_method" name="auth_method">
@@ -73,7 +73,7 @@
                  placeholder="http://target/login.php" class="input-mono">
         </div>
       </div>
-      <div class="form-row" style="grid-template-columns:1fr 1fr 2fr">
+      <div class="form-row form-row-1-1-2">
         <div class="form-group">
           <label for="auth_username">{{ t('scan.username') }}</label>
           <input type="text" id="auth_username" name="auth_username"
@@ -93,7 +93,7 @@
                  placeholder="Logout">
         </div>
       </div>
-      <div class="form-row" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="form-row">
         <div class="form-group">
           <label for="auth_username_field">{{ t('scan.username_field') }}</label>
           <input type="text" id="auth_username_field" name="auth_username_field"
@@ -140,7 +140,7 @@
       </div>
       <div id="mode-tooltip" class="mode-tooltip"></div>
     </div>
-    <div class="form-row" style="grid-template-columns:1fr 1fr;margin-top:10px">
+    <div class="form-row form-row-1-1">
       <div class="form-group">
         <label for="rate_limit">{{ t('scan.rate_limit') }}</label>
         <input type="number" id="rate_limit" name="rate_limit" min="1" max="100"

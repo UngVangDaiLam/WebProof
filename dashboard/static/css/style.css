@@ -480,6 +480,9 @@ a.chip-link:hover { border-color: var(--border-active); color: var(--text); }
 .form-group select { cursor: pointer; }
 .form-group .input-mono { font-family: var(--font-mono); font-size: 0.9rem; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.form-row-1-2 { grid-template-columns: 1fr 2fr; }
+.form-row-1-1-2 { grid-template-columns: 1fr 1fr 2fr; }
+.form-row-1-1 { grid-template-columns: 1fr 1fr; margin-top: 10px; }
 .form-hint { display: block; color: var(--text-2); font-size: 0.85rem; margin-top: 6px; line-height: 1.55; }
 .form-hint code, .form-group code { font-family: var(--font-mono); color: var(--text-2); background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 .checkbox-label {
@@ -831,13 +834,14 @@ kbd {
 .gauge strong { display: block; font: 700 1.5rem var(--font-display); font-variant-numeric: tabular-nums; }
 .gauge small { display: block; color: var(--text-2); font-size: 0.75rem; }
 .detail-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; }
+.detail-grid > * { min-width: 0; }
 .detail-section {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--r-lg); padding: 20px; margin-bottom: 14px;
 }
 .facts { display: grid; grid-template-columns: 104px 1fr; gap: 10px; margin: 0; }
 .facts dt { color: var(--text-2); font-size: 0.84rem; }
-.facts dd { margin: 0; }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .kv-table td:first-child { color: var(--text-2); width: 32%; }
 pre {
   overflow: auto; background: var(--bg); border: 1px solid var(--border);
@@ -1051,7 +1055,7 @@ pre {
   .stat-strip > div { border-left: 0; border-top: 1px solid var(--border); }
   .stat-strip > div:first-child { border-top: 0; }
   .table-shell { overflow-x: auto; }
-  table { min-width: 850px; }
+  .table-shell table { min-width: 850px; }
   .pipeline { flex-direction: column; gap: 10px; }
   .pipeline-step { padding: 0; }
 }
