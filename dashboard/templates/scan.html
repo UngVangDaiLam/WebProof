@@ -302,9 +302,16 @@
   </div>
 </div>
 
+<!-- Scan failed or lost: tách khỏi khối hoàn tất để không ai đọc nhầm -->
+<div id="scan-failed" class="scan-error" role="alert" style="display:none">
+  <strong id="scan-failed-msg"></strong><br>
+  {{ t('scan.partial_hint') }} <a href="{{ url_for('history_page') }}">{{ t('scan.partial_link') }}</a>.
+</div>
+
 <!-- Live event feed -->
 <div id="event-feed" class="panel" style="display:none">
   <h2>{{ t('scan.live_feed') }} <span class="live-dot" id="sse-dot" style="display:none"></span></h2>
+  <p id="sse-reconnect" class="chip chip-warn" role="status" style="display:none">{{ t('scan.reconnecting') }}</p>
   <div id="event-list" class="event-list" role="log" aria-live="polite" aria-relevant="additions"></div>
 </div>
 
@@ -318,7 +325,10 @@ var T = {
   confirm: {{ t('scan.confirm', target='__TARGET__')|tojson }},
   done: {{ t('scan.done_msg')|tojson }},
   stopping: {{ t('scan.stopping')|tojson }},
-  errorPrefix: {{ t('scan.error_prefix')|tojson }},
+  preparing: {{ t('scan.preparing')|tojson }},
+  initializing: {{ t('scan.initializing')|tojson }},
+  unknownError: {{ t('scan.unknown_error')|tojson }},
+  interrupted: {{ t('scan.interrupted')|tojson }},
   failed: {{ t('scan.failed')|tojson }},
   feature: {{ t('scan.feature')|tojson }},
   on: {{ t('scan.on')|tojson }},
@@ -475,13 +485,8 @@ var T = {
       body: JSON.stringify(payload)
     }).then(function(r){ return r.json(); }).then(function(data){
       if(data.error){ alert(data.error); return; }
-      banner.style.display = '';
-      banner.classList.add('active');
-      detail.style.display = '';
-      launchBtn.disabled = true;
-      scanStartedAt = Date.now();
-      document.getElementById('prog-bar').classList.add('active');
-      startPolling();
+      resetProgress();
+      showRunning();
     });
   });
 
@@ -508,6 +513,8 @@ var T = {
   });
 
   var findingsCount = 0;
+  var lastPhase = null;
+  var outcomeShown = false;
   var PHASE_MAP = {
     recon:'phase-recon', recon_done:'phase-recon',
     auth:'phase-auth', auth_done:'phase-auth',
@@ -523,6 +530,7 @@ var T = {
     if(!elId) return;
     var el = document.getElementById(elId);
     if(!el) return;
+    lastPhase = phase;
     if(DONE_PHASES.indexOf(phase) >= 0){
       el.classList.remove('active');
       el.classList.add('done');
@@ -543,8 +551,8 @@ var T = {
     return Math.floor(s/60) + 'm ' + (s%60) + 's';
   }
 
-  function startPolling(){ pollTimer = setInterval(pollStatus, 2000); }
-  function stopPolling(){ if(pollTimer) clearInterval(pollTimer); }
+  function startPolling(){ stopPolling(); pollTimer = setInterval(pollStatus, 2000); }
+  function stopPolling(){ if(pollTimer) clearInterval(pollTimer); pollTimer = null; }
   function pollStatus(){
     fetch('/api/scan/status').then(function(r){ return r.json(); }).then(function(data){
       if(data.checkpoint){
@@ -555,21 +563,102 @@ var T = {
         var pct = cp.total_injection_points ? (cp.completed_injection_points / cp.total_injection_points * 100) : 0;
         document.getElementById('prog-bar').style.width = pct + '%';
       }
-      if(scanStartedAt){
-        document.getElementById('prog-duration').textContent = formatDuration(Date.now() - scanStartedAt);
+      // Giờ bắt đầu lấy từ máy chủ nên tải lại trang vẫn đếm đúng.
+      if(data.started_at) scanStartedAt = Date.parse(data.started_at);
+      if(scanStartedAt && data.running){
+        document.getElementById('prog-duration').textContent =
+          formatDuration(Math.max(0, Date.now() - scanStartedAt));
       }
-      if(!data.running){
-        stopPolling();
-        banner.classList.remove('active');
-        banner.style.display = 'none';
-        launchBtn.disabled = false;
-        stopBtn.disabled = false;
-        document.getElementById('prog-bar').classList.remove('active');
-        if(data.error){
-          alert(T.failed + ' ' + data.error);
+      setFindingsCount(data.findings_count);
+      if(data.running){
+        if(!outcomeShown){
+          syncPhase(data.phase);
+          startSSE();   // không làm gì nếu kết nối còn; mở lại nếu đã đóng hẳn
         }
+        return;
       }
+      // Lỡ sự kiện scan_completed / scan_error thì trạng thái này vẫn cho biết kết quả.
+      stopPolling();
+      showOutcome(data);
+      banner.classList.remove('active');
+      banner.style.display = 'none';
+      launchBtn.disabled = false;
+      stopBtn.disabled = false;
+      document.getElementById('prog-bar').classList.remove('active');
+    }).catch(function(){ /* mất mạng tạm thời: lần poll sau thử lại */ });
+  }
+
+  function setFindingsCount(n){
+    findingsCount = Math.max(findingsCount, n || 0);
+    document.getElementById('prog-findings').textContent = findingsCount;
+  }
+
+  // Bù giai đoạn khi vừa tải lại trang hoặc SSE đang đứt. Còn SSE thì để SSE lo.
+  function syncPhase(phase){
+    if(!PHASE_MAP[phase] || phase === lastPhase) return;
+    if(lastPhase && evtSource && evtSource.readyState === 1) return;
+    var current = document.getElementById(PHASE_MAP[phase]);
+    var steps = Array.prototype.slice.call(document.querySelectorAll('.phase-step'));
+    steps.slice(0, steps.indexOf(current)).forEach(function(el){
+      el.classList.add('done');
+      el.classList.remove('active');
     });
+    setPhase(phase);
+    var label = current.querySelector('.phase-label').textContent;
+    document.getElementById('prog-detail').textContent = label;
+    document.getElementById('scan-progress-text').textContent = label;
+  }
+
+  function resetProgress(){
+    findingsCount = 0;
+    lastPhase = null;
+    currentPhaseEl = null;
+    outcomeShown = false;
+    scanStartedAt = 0;
+    document.querySelectorAll('.phase-step').forEach(function(el){ el.classList.remove('done', 'active'); });
+    ['prog-points', 'prog-requests', 'prog-duration'].forEach(function(id){
+      document.getElementById(id).textContent = '-';
+    });
+    document.getElementById('prog-findings').textContent = '0';
+    document.getElementById('prog-detail').textContent = T.preparing;
+    document.getElementById('scan-progress-text').textContent = T.initializing;
+    document.getElementById('prog-bar').style.width = '0%';
+    completeEl.style.display = 'none';
+    failedEl.style.display = 'none';
+    listEl.textContent = '';
+  }
+
+  function showRunning(){
+    banner.style.display = '';
+    banner.classList.add('active');
+    detail.style.display = '';
+    launchBtn.disabled = true;
+    document.getElementById('prog-bar').classList.add('active');
+    startPolling();
+    startSSE();
+  }
+
+  // SSE và polling đều gọi vào đây; bên nào tới trước thì hiện, bên sau bỏ qua.
+  function showOutcome(state){
+    if(outcomeShown) return;
+    outcomeShown = true;
+    stopSSE();
+    if(!state.result){
+      var msg = state.error ? T.failed + ' ' + state.error : T.interrupted;
+      document.getElementById('scan-failed-msg').textContent = msg;
+      document.getElementById('prog-detail').textContent = msg;
+      failedEl.style.display = '';
+      return;
+    }
+    document.querySelectorAll('.phase-step').forEach(function(el){ el.classList.add('done'); el.classList.remove('active'); });
+    document.getElementById('prog-detail').textContent = T.done;
+    document.getElementById('prog-bar').style.width = '100%';
+    fillStats([
+      [T.findings, state.result.total_findings || 0],
+      [T.duration, state.result.duration_sec ? fmtDur(state.result.duration_sec) : '-'],
+      [T.requests, document.getElementById('prog-requests').textContent || '-']
+    ]);
+    completeEl.style.display = '';
   }
 
   function fillStats(rows){
@@ -579,7 +668,9 @@ var T = {
       var cell = document.createElement('div');
       var label = document.createElement('strong');
       label.textContent = row[0] + ':';
-      cell.append(label, ' ' + row[1]);
+      var value = document.createElement('span');
+      value.textContent = row[1];
+      cell.append(label, ' ', value);
       box.appendChild(cell);
     });
   }
@@ -589,11 +680,14 @@ var T = {
   var feedEl = document.getElementById('event-feed');
   var listEl = document.getElementById('event-list');
   var sseDot = document.getElementById('sse-dot');
+  var reconnectEl = document.getElementById('sse-reconnect');
+  var completeEl = document.getElementById('scan-complete');
+  var failedEl = document.getElementById('scan-failed');
 
   function startSSE(){
     if(evtSource) return;
     feedEl.style.display = '';
-    sseDot.style.display = '';
+    if(reconnectEl.style.display === 'none') sseDot.style.display = '';
     evtSource = new EventSource('/api/events');
     evtSource.onmessage = function(e){
       try { var evt = JSON.parse(e.data); } catch(_){ return; }
@@ -632,39 +726,31 @@ var T = {
 
       // Real-time finding count
       if(evt.type === 'finding_new'){
-        findingsCount++;
-        document.getElementById('prog-findings').textContent = findingsCount;
+        setFindingsCount(evt.count || findingsCount + 1);
       }
 
-      // Scan complete — show summary instead of redirecting
-      if(evt.type === 'scan_completed'){
-        document.querySelectorAll('.phase-step').forEach(function(el){ el.classList.add('done'); el.classList.remove('active'); });
-        document.getElementById('prog-detail').textContent = T.done;
-        document.getElementById('prog-bar').style.width = '100%';
-        var dur = evt.duration_sec ? fmtDur(evt.duration_sec) : '-';
-        fillStats([
-          [T.findings, evt.total_findings || 0],
-          [T.duration, dur],
-          [T.requests, document.getElementById('prog-requests').textContent || '-']
-        ]);
-        document.getElementById('scan-complete').style.display = '';
-        stopSSE();
-      }
-      if(evt.type === 'scan_error'){
-        document.getElementById('prog-detail').textContent = T.errorPrefix + ' ' + (evt.error || 'unknown');
-        stopSSE();
-      }
+      if(evt.type === 'scan_completed') showOutcome({result: evt});
+      if(evt.type === 'scan_error') showOutcome({error: evt.error || T.unknownError});
     };
-    evtSource.onerror = function(){ stopSSE(); };
+    // Trình duyệt tự nối lại sau lỗi mạng, nên không close() ở đây. Chỉ khi nó
+    // bỏ hẳn (readyState 2) mới xoá tham chiếu, để lần poll sau mở kết nối mới.
+    evtSource.onerror = function(){
+      setReconnecting(true);
+      if(evtSource && evtSource.readyState === 2) evtSource = null;
+    };
+    evtSource.onopen = function(){ setReconnecting(false); };
+  }
+  function setReconnecting(on){
+    reconnectEl.style.display = on ? '' : 'none';
+    sseDot.style.display = on ? 'none' : '';
   }
   function stopSSE(){
     if(evtSource){ evtSource.close(); evtSource = null; }
+    reconnectEl.style.display = 'none';
     sseDot.style.display = 'none';
   }
 
-  form.addEventListener('submit', function(){ setTimeout(startSSE, 500); }, true);
-
-  {% if scan_state.running %}startPolling(); detail.style.display=''; startSSE();{% endif %}
+  {% if scan_state.running %}showRunning(); pollStatus();{% endif %}
 })();
 </script>
 {% endblock %}

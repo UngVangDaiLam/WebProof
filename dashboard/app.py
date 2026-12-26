@@ -129,6 +129,20 @@ _scan_state: dict = {
     # Engine của lần quét đang chạy, để /api/scan/stop bảo được nó dừng.
     # None khi không có lần quét nào.
     "engine": None,
+    # Tiến độ giữ ở máy chủ để trang tải lại, hoặc lỡ sự kiện SSE, vẫn dựng lại
+    # được. result chỉ có giá trị khi lần quét gần nhất kết thúc bình thường.
+    "phase": None,
+    "findings_count": 0,
+    "result": None,
+}
+
+# Giai đoạn ứng với thanh 5 bước trên trang quét (PHASE_MAP trong scan.html).
+# Engine còn phát những phase khác (screenshot, waf_detected...) không thuộc
+# bước nào, lưu chúng thì trang tải lại sẽ không biết đang ở đâu.
+_PIPELINE_PHASES = {
+    "recon", "recon_done", "auth", "auth_done",
+    "spider", "spider_progress", "spider_done",
+    "detect", "detect_progress", "report",
 }
 
 
@@ -608,6 +622,9 @@ def api_scan_start():
         "llm_lang": current_lang(),
     }
 
+    _scan_state["phase"] = None
+    _scan_state["findings_count"] = 0
+    _scan_state["result"] = None
     _scan_state["running"] = True
     _scan_state["error"] = None
     _scan_state["started_at"] = datetime.now(timezone.utc).isoformat()
@@ -1026,6 +1043,8 @@ def _run_scan(scan_config: dict) -> None:
         )
 
         def on_progress(phase, detail, **kwargs):
+            if phase in _PIPELINE_PHASES:
+                _scan_state["phase"] = phase
             evt = {"phase": phase, "detail": detail}
             if "completed" in kwargs:
                 evt["completed"] = kwargs["completed"]
@@ -1036,7 +1055,11 @@ def _run_scan(scan_config: dict) -> None:
             event_bus.publish("scan_progress", evt)
             if phase == "finding_new" and "finding" in kwargs:
                 f = kwargs["finding"]
+                # Engine luôn báo finding_new từ một luồng tại một thời điểm
+                # (trong result_lock hoặc luồng chính) nên cộng thẳng được.
+                _scan_state["findings_count"] += 1
                 event_bus.publish("finding_new", {
+                    "count": _scan_state["findings_count"],
                     "check_id": f.check_id,
                     "url": f.url,
                     "param": f.param,
@@ -1070,6 +1093,7 @@ def _run_scan(scan_config: dict) -> None:
             "llm_lang": cfg.llm_lang,
         })
 
+        _scan_state["phase"] = "report"
         event_bus.publish("scan_progress", {
             "phase": "report",
             "detail": "Engine xong — bắt đầu tạo báo cáo (LLM enrichment)...",
@@ -1083,10 +1107,11 @@ def _run_scan(scan_config: dict) -> None:
 
         logger.info("Scan completed: %d findings", len(result.findings))
 
-        event_bus.publish("scan_completed", {
+        _scan_state["result"] = {
             "total_findings": len(result.findings),
             "duration_sec": result.duration_sec,
-        })
+        }
+        event_bus.publish("scan_completed", dict(_scan_state["result"]))
 
     except Exception as exc:
         # exception() để log có traceback: thiếu nó thì lần quét hỏng chỉ để lại một
@@ -1109,6 +1134,9 @@ def api_scan_status():
         "error": _scan_state["error"],
         "started_at": _scan_state["started_at"],
         "checkpoint": checkpoint,
+        "phase": _scan_state["phase"],
+        "findings_count": _scan_state["findings_count"],
+        "result": _scan_state["result"],
     })
 
 
