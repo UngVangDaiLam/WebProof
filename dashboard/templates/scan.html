@@ -572,6 +572,18 @@ var T = {
     });
   }
 
+  function fillStats(rows){
+    var box = document.getElementById('complete-stats');
+    box.textContent = '';
+    rows.forEach(function(row){
+      var cell = document.createElement('div');
+      var label = document.createElement('strong');
+      label.textContent = row[0] + ':';
+      cell.append(label, ' ' + row[1]);
+      box.appendChild(cell);
+    });
+  }
+
   // SSE
   var evtSource = null;
   var feedEl = document.getElementById('event-feed');
@@ -585,23 +597,20 @@ var T = {
     evtSource = new EventSource('/api/events');
     evtSource.onmessage = function(e){
       try { var evt = JSON.parse(e.data); } catch(_){ return; }
-      var line = document.createElement('div');
-      line.style.padding = '2px 0';
-      line.style.borderBottom = '1px solid var(--border)';
-      var time = new Date().toLocaleTimeString();
-      var color = 'var(--text-2)';
-      if(evt.type === 'finding_new') color = 'var(--amber)';
-      if(evt.type === 'scan_error') color = 'var(--red)';
-      if(evt.type === 'scan_completed') color = 'var(--accent)';
-      if(evt.type === 'scan_progress') color = 'var(--indigo)';
-
-      var text = '[' + time + '] <span style="color:' + color + '">' + evt.type + '</span>';
+      // detail, url, error có thể chứa nội dung do website mục tiêu trả về:
+      // chỉ đưa vào trang dưới dạng văn bản, không bao giờ qua innerHTML.
+      var text = '';
       if(evt.detail) text += ' — ' + evt.detail;
       else if(evt.phase) text += ' — ' + evt.phase;
       if(evt.check_id) text += ' — ' + evt.check_id + ' @ ' + (evt.url||'').substring(0,60) + ' (' + evt.status + ')';
       if(evt.error) text += ' — ' + evt.error;
       if(evt.total_findings !== undefined) text += ' — ' + evt.total_findings + ' ' + T.findingsIn + ' ' + fmtDur(evt.duration_sec);
-      line.innerHTML = text;
+      var kind = document.createElement('span');
+      kind.className = 'event-type event-' + evt.type;
+      kind.textContent = evt.type;
+      var line = document.createElement('div');
+      line.className = 'event-line';
+      line.append('[' + new Date().toLocaleTimeString() + '] ', kind, text);
       listEl.appendChild(line);
       listEl.scrollTop = listEl.scrollHeight;
 
@@ -633,10 +642,11 @@ var T = {
         document.getElementById('prog-detail').textContent = T.done;
         document.getElementById('prog-bar').style.width = '100%';
         var dur = evt.duration_sec ? fmtDur(evt.duration_sec) : '-';
-        document.getElementById('complete-stats').innerHTML =
-          '<div><strong>' + T.findings + ':</strong> ' + (evt.total_findings||0) + '</div>' +
-          '<div><strong>' + T.duration + ':</strong> ' + dur + '</div>' +
-          '<div><strong>' + T.requests + ':</strong> ' + (document.getElementById('prog-requests').textContent || '-') + '</div>';
+        fillStats([
+          [T.findings, evt.total_findings || 0],
+          [T.duration, dur],
+          [T.requests, document.getElementById('prog-requests').textContent || '-']
+        ]);
         document.getElementById('scan-complete').style.display = '';
         stopSSE();
       }
