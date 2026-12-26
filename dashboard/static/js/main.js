@@ -1,7 +1,27 @@
 (function(){
   var toast=document.getElementById('toast');
   function notify(msg){if(!toast)return;toast.textContent=msg;toast.classList.add('show');setTimeout(function(){toast.classList.remove('show')},1800)}
-  document.querySelectorAll('[data-copy-target]').forEach(function(btn){btn.addEventListener('click',function(){var el=document.getElementById(btn.dataset.copyTarget);if(!el)return;navigator.clipboard.writeText(el.textContent).then(function(){notify('Copied to clipboard')})})});
+  document.querySelectorAll('[data-copy-target]').forEach(function(btn){btn.addEventListener('click',function(){var el=document.getElementById(btn.dataset.copyTarget);if(!el)return;navigator.clipboard.writeText(el.textContent).then(function(){notify(toast.dataset.copied)})})});
+
+  /* Khối "Đã chứng minh": nội dung do server dựng sẵn, JS chỉ đổi mục đang mở. */
+  var tabs=Array.from(document.querySelectorAll('.stage-list [role=tab]'));
+  function openProof(n,focus){
+    n=(n+tabs.length)%tabs.length;
+    tabs.forEach(function(tab,i){
+      tab.setAttribute('aria-selected',i===n?'true':'false');
+      tab.tabIndex=i===n?0:-1;
+      document.getElementById(tab.getAttribute('aria-controls')).hidden=i!==n;
+    });
+    if(focus) tabs[n].focus();
+  }
+  tabs.forEach(function(tab,i){
+    tab.onclick=function(){openProof(i)};
+    tab.onkeydown=function(e){
+      var to={ArrowDown:i+1,ArrowRight:i+1,ArrowUp:i-1,ArrowLeft:i-1,Home:0,End:tabs.length-1}[e.key];
+      if(to!==undefined){e.preventDefault();openProof(to,true)}
+    };
+  });
+  document.querySelectorAll('[data-next-proof]').forEach(function(btn,i){btn.onclick=function(){openProof(i+1,true)}});
 
   var table=document.getElementById('findings-table');
   if(!table) return;
@@ -14,6 +34,11 @@
       count=document.getElementById('result-count'),
       pagination=document.getElementById('pagination'),
       page=1, pageSize=20;
+
+  var CI={};
+  try{ CI=JSON.parse(document.getElementById('chart-i18n').textContent); }catch(e){}
+  var strip=document.querySelector('.strip'),
+      statusBtns=Array.from(document.querySelectorAll('[data-status-filter]'));
 
   function filtered(){
     var q=(search.value||'').toLowerCase();
@@ -31,6 +56,9 @@
     rows.forEach(function(r){r.style.display='none'});
     list.slice((page-1)*pageSize,page*pageSize).forEach(function(r){r.style.display=''});
     if(count) count.textContent=list.length;
+    document.getElementById('no-result').hidden=list.length>0;
+    if(strip) strip.dataset.on=status.value;
+    statusBtns.forEach(function(b){b.setAttribute('aria-pressed',b.dataset.statusFilter===status.value?'true':'false')});
     if(pagination) renderPagination(pages,list.length);
   }
 
@@ -60,7 +88,7 @@
       return b;
     }
     if(pages>1){
-      pagination.appendChild(stepBtn('Prev',page-1,page<=1));
+      pagination.appendChild(stepBtn(CI.prev,page-1,page<=1));
       pageNumbers(pages,page).forEach(function(n){
         if(n==='gap'){
           var s=document.createElement('span');
@@ -74,18 +102,22 @@
         b.onclick=go(n);
         pagination.appendChild(b);
       });
-      pagination.appendChild(stepBtn('Next',page+1,page>=pages));
+      pagination.appendChild(stepBtn(CI.next,page+1,page>=pages));
     }
     var info=document.createElement('span');
     info.className='page-info';
     var from=totalRows?((page-1)*pageSize+1):0, to=Math.min(page*pageSize,totalRows);
-    info.textContent=from+'–'+to+' of '+totalRows;
+    info.textContent=CI.info.replace('{from}',from).replace('{to}',to).replace('{total}',totalRows);
     pagination.appendChild(info);
   }
 
   [search,status,severity,type].forEach(function(el){if(el)el.addEventListener('input',function(){page=1;render()})});
   var clear=document.getElementById('clear-filters');
   if(clear) clear.onclick=function(){search.value='';status.value='';severity.value='';type.value='';page=1;render()};
+
+  statusBtns.forEach(function(b){b.onclick=function(){
+    status.value=status.value===b.dataset.statusFilter?'':b.dataset.statusFilter; page=1; render();
+  }});
 
   var showVerified=document.getElementById('show-verified');
   if(showVerified) showVerified.onclick=function(){
@@ -132,9 +164,11 @@
      painted `verified` grey and `observed` proof-green, and swapped Low/Medium. */
   var data=window.WEBPROOF_REPORT||{}, sum=data.summary||{};
   if(window.Chart){
-    var gridColor='#1e2633', tickColor='#98a2b3';
-    var STATUS_COLORS={verified:'#30d59b',suspected:'#e9a73c',observed:'#4f9bf0',unconfirmed:'#6b7686',refuted:'#f2555a'};
-    var SEVERITY_COLORS={Critical:'#f2555a',High:'#f5913f',Medium:'#e9b949',Low:'#6fae98',Unrated:'#5f6b7e'};
+    var css=getComputedStyle(document.documentElement);
+    function token(name){ return css.getPropertyValue(name).trim(); }
+    var gridColor=token('--border'), tickColor=token('--text-2');
+    var STATUS_COLORS={verified:token('--verified'),suspected:token('--suspected'),observed:token('--observed'),unconfirmed:token('--unconfirmed'),refuted:token('--refuted')};
+    var SEVERITY_COLORS={Critical:token('--sev-crit'),High:token('--sev-high'),Medium:token('--sev-med'),Low:token('--sev-low'),Unrated:token('--sev-none')};
     var STATUS_ORDER=['verified','suspected','observed','unconfirmed','refuted'];
     var SEVERITY_ORDER=['Critical','High','Medium','Low','Unrated'];
 
@@ -154,11 +188,6 @@
     var bs=sum.by_status||{}, bv=sum.by_severity||{}, bt=sum.by_type||{};
 
     // Status — doughnut, legend below so the ring is not squeezed to one side.
-    var CI={};
-    try{
-      var ciEl=document.getElementById('chart-i18n');
-      if(ciEl) CI=JSON.parse(ciEl.textContent);
-    }catch(e){}
     function label(k){ return CI[k]||k; }
     function wrapLabel(k){ var v=label(k); return v.indexOf(' ')>0?v.split(' '):v; }
 
@@ -167,11 +196,11 @@
     if(statusEl && sKeys.length) new Chart(statusEl,{
       type:'doughnut',
       data:{labels:sKeys.map(label),datasets:[{data:sKeys.map(function(k){return bs[k]}),
-        backgroundColor:paint(sKeys,STATUS_COLORS,'#6b7686'),borderWidth:0}]},
+        backgroundColor:paint(sKeys,STATUS_COLORS,token('--unconfirmed')),borderWidth:0}]},
       options:{responsive:true,maintainAspectRatio:false,cutout:'58%',
         layout:{padding:4},
         plugins:{legend:{position:'bottom',labels:{color:tickColor,boxWidth:10,boxHeight:10,
-          padding:12,font:{family:'Inter',size:11},usePointStyle:true,pointStyle:'rectRounded'}}}}
+          padding:12,font:{family:'Inter',size:12},usePointStyle:true,pointStyle:'rectRounded'}}}}
     });
 
     // Severity — Unrated is excluded: it dwarfed the bars that matter
@@ -188,11 +217,11 @@
     if(sevEl && vKeys.length) new Chart(sevEl,{
       type:'bar',
       data:{labels:vKeys.map(wrapLabel),datasets:[{data:vKeys.map(function(k){return bv[k]}),
-        backgroundColor:paint(vKeys,SEVERITY_COLORS,'#5f6b7e'),borderWidth:0,borderRadius:3,maxBarThickness:46}]},
+        backgroundColor:paint(vKeys,SEVERITY_COLORS,token('--sev-none')),borderWidth:0,borderRadius:3,maxBarThickness:46}]},
       options:{responsive:true,maintainAspectRatio:false,
         plugins:{legend:{display:false},tooltip:{displayColors:false}},
-        scales:{x:{ticks:{color:tickColor,font:{family:'Inter',size:11},maxRotation:0,minRotation:0,autoSkip:false},grid:{display:false}},
-                y:{beginAtZero:true,ticks:{color:tickColor,precision:0,font:{family:'Inter',size:11}},grid:{color:gridColor}}}}
+        scales:{x:{ticks:{color:tickColor,font:{family:'Inter',size:12},maxRotation:0,minRotation:0,autoSkip:false},grid:{display:false}},
+                y:{beginAtZero:true,ticks:{color:tickColor,precision:0,font:{family:'Inter',size:12}},grid:{color:gridColor}}}}
     });
 
     // Vulnerability types — horizontal bars. Vertical ones overlapped their
@@ -204,11 +233,11 @@
       new Chart(typeEl,{
         type:'bar',
         data:{labels:tKeys,datasets:[{data:tKeys.map(function(k){return bt[k]}),
-          backgroundColor:'#8b93f8',borderWidth:0,borderRadius:3,maxBarThickness:16}]},
+          backgroundColor:token('--indigo'),borderWidth:0,borderRadius:3,maxBarThickness:16}]},
         options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
           plugins:{legend:{display:false},tooltip:{displayColors:false}},
-          scales:{x:{beginAtZero:true,ticks:{color:tickColor,precision:0,font:{family:'Inter',size:11}},grid:{color:gridColor}},
-                  y:{ticks:{color:tickColor,font:{family:'Inter',size:11},autoSkip:false,
+          scales:{x:{beginAtZero:true,ticks:{color:tickColor,precision:0,font:{family:'Inter',size:12}},grid:{color:gridColor}},
+                  y:{ticks:{color:tickColor,font:{family:'Inter',size:12},autoSkip:false,
                       callback:function(v){var s=this.getLabelForValue(v);return s.length>26?s.slice(0,25)+'…':s}},
                      grid:{display:false}}}}
       });

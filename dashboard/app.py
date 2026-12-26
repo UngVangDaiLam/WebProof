@@ -345,6 +345,49 @@ def size_text(num) -> str:
 app.jinja_env.filters["markdown"] = render_markdown
 
 
+def proof_view(finding: dict, lang: str) -> dict:
+    """Đã gửi gì, nhận lại gì, dựng từ `verification` mà lần quét đã ghi.
+
+    Trả về chuỗi thường để template tự escape: payload và phản hồi đến từ mục
+    tiêu. `mark` là đoạn cần tô. Báo cáo cũ thiếu trường nào thì rơi về payload
+    và evidence, không tự điền."""
+    recorded = finding.get("verification")
+    v = recorded if isinstance(recorded, dict) else {}
+    method, nonce = v.get("method"), str(v.get("nonce") or "")
+    payload = str(finding.get("payload") or "")
+    evidence = evidence_i18n.render(finding.get("evidence") or "", lang)
+    param = f"{finding['param']}=" if finding.get("param") else ""
+
+    if method == "id-swap" and v.get("swapped_id") not in (None, ""):
+        new_id = str(v["swapped_id"])
+        same = v.get("similarity")
+        note = (i18n.translate("proof.swap_same", lang, n=round(float(same) * 100))
+                if isinstance(same, (int, float)) else evidence)
+        return {"sent": param + new_id, "sent_mark": new_id, "got_mark": "",
+                "got": i18n.translate("proof.swap_got", lang), "note": note}
+    if v.get("oracle") == "host-reflection" and payload:
+        return {"sent": f"Host: {payload}", "sent_mark": payload,
+                "got": payload, "got_mark": payload,
+                "note": i18n.translate("proof.host_note", lang)}
+    if nonce:
+        sent = payload
+        if method == "union-marker" and v.get("template"):
+            try:
+                cols = ["NULL"] * int(v["columns"])
+                cols[int(v["marker_position"])] = f"'{nonce}'"
+                sent = str(v["template"]).replace("{cols}", ", ".join(cols))
+            except (KeyError, TypeError, ValueError, IndexError):
+                pass
+        elif method == "data-uri-marker":
+            sent = i18n.translate("proof.data_uri", lang, nonce=nonce)
+        elif v.get("payload_template"):
+            sent = str(v["payload_template"])
+        return {"sent": param + sent, "sent_mark": nonce, "got": nonce,
+                "got_mark": nonce, "note": evidence}
+    return {"sent": param + payload, "sent_mark": "", "got": evidence,
+            "got_mark": "", "note": ""}
+
+
 @app.context_processor
 def inject_i18n():
     lang = current_lang()
@@ -353,6 +396,7 @@ def inject_i18n():
         "languages": i18n.LANGUAGES,
         "t": lambda key, **kw: i18n.translate(key, lang, **kw),
         "ranked": ranked_findings,
+        "proof": lambda finding: proof_view(finding, lang),
         "incomplete_notice": lambda meta: incomplete_notice(meta, lang),
         # Nhãn cho khóa máy sinh trong dict `verification`; khóa lạ giữ nguyên.
         "tv": lambda key: i18n.verif_label(key, lang),

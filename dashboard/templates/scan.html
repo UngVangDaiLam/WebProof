@@ -28,6 +28,7 @@
   <!-- Target -->
   <section class="panel">
     <h2>{{ t('scan.target') }}</h2>
+    <div class="section-body">
     <div class="form-group">
       <label for="target">{{ t('scan.target_url') }}</label>
       <input type="url" id="target" name="target" required
@@ -35,24 +36,24 @@
              placeholder="http://target:port" class="input-mono">
     </div>
     <div class="form-group">
-      <label for="scope_hosts">{{ t('scan.scope_hosts') }} <small style="color:var(--text-3)">{{ t('scan.scope_hint') }}</small></label>
+      <label for="scope_hosts">{{ t('scan.scope_hosts') }} <small>{{ t('scan.scope_hint') }}</small></label>
       <input type="text" id="scope_hosts" name="scope_hosts"
              value="{{ config.get('scope_hosts', [])|join(', ') }}"
              placeholder="host:port" class="input-mono">
+    </div>
     </div>
   </section>
 
   <!-- Authentication -->
   <section class="panel" id="auth-section">
-    <div class="auth-toggle">
-      <h2 style="margin:0">{{ t('scan.auth') }}</h2>
+    <h2>{{ t('scan.auth') }}</h2>
+    <div class="section-body">
       <label class="checkbox-label">
         <input type="checkbox" id="auth_enabled" name="auth_enabled"
                {% if config.get('auth') %}checked{% endif %}
                onchange="document.getElementById('auth-fields').style.display=this.checked?'':'none'">
         {{ t('scan.requires_login') }}
       </label>
-    </div>
     <div id="auth-fields" style="{% if not config.get('auth') %}display:none{% endif %}">
       <div class="form-row" style="grid-template-columns:1fr 2fr">
         <div class="form-group">
@@ -86,7 +87,7 @@
                  placeholder="password" autocomplete="off" class="input-mono">
         </div>
         <div class="form-group">
-          <label for="auth_indicator">{{ t('scan.indicator') }} <small style="color:var(--text-3)">{{ t('scan.indicator_hint') }}</small></label>
+          <label for="auth_indicator">{{ t('scan.indicator') }} <small>{{ t('scan.indicator_hint') }}</small></label>
           <input type="text" id="auth_indicator" name="auth_indicator"
                  value="{{ config.get('auth', {}).get('logged_in_indicator', '') }}"
                  placeholder="Logout">
@@ -106,7 +107,7 @@
                  placeholder="password" class="input-mono">
         </div>
         <div class="form-group">
-          <label for="auth_csrf_field">{{ t('scan.csrf_field') }} <small style="color:var(--text-3)">{{ t('scan.csrf_hint') }}</small></label>
+          <label for="auth_csrf_field">{{ t('scan.csrf_field') }} <small>{{ t('scan.csrf_hint') }}</small></label>
           <input type="text" id="auth_csrf_field" name="auth_csrf_field"
                  value="{{ config.get('auth', {}).get('csrf_field', '') }}"
                  placeholder="user_token" class="input-mono">
@@ -114,7 +115,7 @@
       </div>
       <div class="form-group">
         <label for="auth_extra_params">{{ t('scan.extra_params') }}
-          <small style="color:var(--text-3)">{{ t('scan.extra_hint')|safe }}</small>
+          <small>{{ t('scan.extra_hint')|safe }}</small>
         </label>
         <input type="text" id="auth_extra_params" name="auth_extra_params"
                value="{% for k, v in config.get('auth', {}).get('extra_login_params', {}).items() %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}"
@@ -122,13 +123,15 @@
         <small class="form-hint">{{ t('scan.extra_example')|safe }}</small>
       </div>
     </div>
+    </div>
   </section>
 
   <!-- Scan settings -->
   <section class="panel">
     <h2>{{ t('scan.intensity') }}</h2>
-    <div class="form-group">
-      <div class="mode-selector">
+    <div class="section-body">
+    <div class="form-group mode-pick">
+      <div class="mode-selector" role="radiogroup" aria-label="{{ t('scan.intensity') }}">
         <label class="mode-btn" data-mode="passive"><input type="radio" name="scan_mode" value="passive" {% if config.get('scan_mode') == 'passive' %}checked{% endif %}> {{ t('mode.passive') }}</label>
         <label class="mode-btn" data-mode="safe"><input type="radio" name="scan_mode" value="safe" {% if config.get('scan_mode', 'safe') == 'safe' %}checked{% endif %}> {{ t('mode.safe') }}</label>
         <label class="mode-btn" data-mode="moderate"><input type="radio" name="scan_mode" value="moderate" {% if config.get('scan_mode') == 'moderate' %}checked{% endif %}> {{ t('mode.moderate') }}</label>
@@ -143,7 +146,7 @@
         <input type="number" id="rate_limit" name="rate_limit" min="1" max="100"
                value="{{ config.get('rate_limit', 10) }}">
       </div>
-      <div class="form-group" style="display:flex;align-items:flex-end;padding-bottom:14px">
+      <div class="form-group" style="display:flex;align-items:flex-end">
         <label class="checkbox-label">
           <input type="checkbox" id="use_llm" name="use_llm"
                  {% if config.get('use_llm') %}checked{% endif %}>
@@ -152,17 +155,19 @@
       </div>
     </div>
     <small class="form-hint">{{ t('scan.llm_hint') }}</small>
+    </div>
   </section>
 
   <!-- Checks grouped by category -->
   <section class="panel">
-    <div class="auth-toggle">
-      <h2 style="margin:0">{{ t('scan.checks') }}</h2>
+    <div class="section-head">
+      <h2>{{ t('scan.checks') }}</h2>
       <div class="form-actions-inline">
         <button type="button" class="btn btn-ghost btn-sm" id="select-all-checks">{{ t('scan.select_all') }}</button>
         <button type="button" class="btn btn-ghost btn-sm" id="deselect-all-checks">{{ t('scan.deselect_all') }}</button>
       </div>
     </div>
+    <div class="section-body">
 
     {% set enabled = config.get('enabled_checks', ['sqli','xss','cmdi','ssti','xxe','nosqli','path-traversal','lfi','rfi','ssrf','http-smuggling','deserialization','csrf','open-redirect','cors','crlf','session-fixation','security-headers','host-header','jwt','websocket','idor']) %}
 
@@ -225,9 +230,11 @@
         {% endfor %}
       </div>
     </div>
+    </div>
   </section>
 
-  <div class="form-actions">
+  <div class="form-actions launch-bar">
+    <span class="launch-target">{{ t('scan.target') }}: <strong id="launch-target">{{ config.get('target', '') }}</strong></span>
     <button type="submit" class="btn btn-primary btn-lg" id="launch-btn"
             {% if scan_state.running %}disabled{% endif %}>
       {{ t('scan.submit') }}
@@ -245,22 +252,18 @@
       <span class="phase-icon"></span>
       <span class="phase-label">{{ t('scan.p_recon') }}</span>
     </div>
-    <div class="phase-arrow"></div>
     <div class="phase-step" id="phase-auth" data-phase="auth">
       <span class="phase-icon"></span>
       <span class="phase-label">{{ t('scan.p_auth') }}</span>
     </div>
-    <div class="phase-arrow"></div>
     <div class="phase-step" id="phase-spider" data-phase="spider">
       <span class="phase-icon"></span>
       <span class="phase-label">{{ t('scan.p_spider') }}</span>
     </div>
-    <div class="phase-arrow"></div>
     <div class="phase-step" id="phase-detect" data-phase="detect">
       <span class="phase-icon"></span>
       <span class="phase-label">{{ t('scan.p_detect') }}</span>
     </div>
-    <div class="phase-arrow"></div>
     <div class="phase-step" id="phase-report" data-phase="report">
       <span class="phase-icon"></span>
       <span class="phase-label">{{ t('scan.p_report') }}</span>
@@ -289,7 +292,7 @@
 <!-- Scan complete summary -->
 <div id="scan-complete" class="panel scan-complete" style="display:none">
   <div class="scan-complete-header">
-    <span class="scan-complete-icon">✓</span>
+    <span class="scan-complete-icon" aria-hidden="true">✓</span>
     <h2>{{ t('scan.complete') }}</h2>
   </div>
   <div class="progress-stats" id="complete-stats"></div>
@@ -306,6 +309,9 @@
 </div>
 
 <script>
+document.getElementById('target').addEventListener('input', function() {
+  document.getElementById('launch-target').textContent = this.value;
+});
 // Chuỗi cho phần JS: render từ cùng bảng dịch với HTML, nên đổi ngôn ngữ là
 // cả thông báo động (confirm, tiến trình, lỗi) cũng đổi theo.
 var T = {

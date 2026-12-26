@@ -102,7 +102,7 @@ def test_section_order_and_closed_details(get):
     html = get(_report(
         MIXED, executive_summary="tom tat", recon_summary={"open_ports": []},
         scan_metadata={"scan_mode": "moderate"}))
-    marks = ["verdict-line", "tally-track", "panel proven", "findings-table",
+    marks = ["verdict-line", "strip-legend", "panel proven", "findings-table",
              "charts-grid", "executive-summary", ">Trinh sát<", ">Cấu hình quét<",
              ">Phạm vi đã quét<"]
     pos = [html.index(m) for m in marks]
@@ -135,3 +135,37 @@ def test_filters_have_labels(get):
     html = get(_report(MIXED))
     for name in ("status", "severity", "type"):
         assert re.search(rf'id="filter-{name}" aria-label="[^"]+"', html)
+
+
+class TestProofView:
+    """Khối "đã gửi / đã trả về" chỉ dựng từ thứ lần quét ghi lại."""
+
+    def view(self, **f):
+        return dash.proof_view(f, "vi")
+
+    def test_union_marker_puts_nonce_in_its_column(self):
+        v = self.view(param="q", payload="x", verification={
+            "method": "union-marker", "columns": 3, "marker_position": 1,
+            "template": "' UNION SELECT {cols}-- ", "nonce": "WP1"})
+        assert v["sent"] == "q=' UNION SELECT NULL, 'WP1', NULL-- "
+        assert (v["sent_mark"], v["got"], v["got_mark"]) == ("WP1", "WP1", "WP1")
+
+    def test_id_swap_and_host(self):
+        v = self.view(param="id", verification={
+            "method": "id-swap", "swapped_id": 1, "similarity": 1.0})
+        assert v["sent"] == "id=1" and "100%" in v["note"] and not v["got_mark"]
+        v = self.view(payload="evil.test", verification={"oracle": "host-reflection"})
+        assert v["sent"] == "Host: evil.test" and v["got"] == "evil.test"
+
+    @pytest.mark.parametrize("verification", [
+        None, {}, "old", {"method": "id-swap"},
+        {"method": "union-marker", "template": "{cols}", "nonce": "W", "columns": "?"},
+        {"method": "union-marker", "template": "{cols}", "nonce": "W",
+         "columns": 1, "marker_position": 9}])
+    def test_missing_fields_fall_back_to_payload(self, verification):
+        assert self.view(param="q", payload="pp", verification=verification)["sent"] == "q=pp"
+
+    def test_target_data_is_escaped_around_the_mark(self, get):
+        block = _proven(get(_report([_f("x", "verified", 9.0, payload="<b>WP9</b>",
+                                        verification={"nonce": "WP9"})])))
+        assert "&lt;b&gt;<mark>WP9</mark>&lt;/b&gt;" in block

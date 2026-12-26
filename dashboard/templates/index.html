@@ -20,67 +20,94 @@
 {% set suspected = s.get('suspected', rows|selectattr('1.status', 'equalto', 'suspected')|list|length) %}
 {% set observed = s.get('observed', rows|selectattr('1.status', 'equalto', 'observed')|list|length) %}
 {% set other = [total - verified - suspected - observed, 0]|max %}
-{% set denom = total if total > 0 else 1 %}
 
+{% macro marked(text, mark) %}{% if mark and mark in text %}{% set cut = text.split(mark, 1) %}{{ cut[0] }}<mark>{{ mark }}</mark>{{ cut[1] }}{% else %}{{ text }}{% endif %}{% endmacro %}
 <section class="verdict">
-  <p class="verdict-line">
-    {% if total > 0 %}
-    {{ t('index.verdict',
-          verified='<b>' ~ verified ~ '</b>',
-          total='<b>' ~ total ~ '</b>')|safe }}
-    {% else %}
-    {{ t('index.verdict_none') }} — <span class="proven">{{ t('index.verdict_held') }}</span>
-    {% endif %}
-  </p>
-  <div class="verdict-sub">
-    <span class="mono">{{ report.target }}</span>
-    <span><span title="{{ td_full(report.started_at) }}">{{ td(report.started_at) }}</span></span>
+  <div class="verdict-top">
+    <h1 class="verdict-line">
+      {% if total > 0 %}
+      {{ t('index.verdict',
+            verified='<b>' ~ verified ~ '</b>',
+            total='<b>' ~ total ~ '</b>')|safe }}
+      {% else %}
+      {{ t('index.verdict_none') }}. {{ t('index.verdict_held') }}
+      {% endif %}
+    </h1>
+    <div class="export-actions">
+      {% if archived %}
+      <a href="/output/{{ archived }}" download class="btn">JSON</a>
+      {% else %}
+      <a href="/output/results.html" download class="btn">{{ t('index.html_report') }}</a>
+      <a href="/output/results.json" download class="btn">JSON</a>
+      {% endif %}
+    </div>
+  </div>
+  <p class="verdict-sub">
+    <strong>{{ report.target }}</strong>
+    <span title="{{ td_full(report.started_at) }}">{{ td(report.started_at) }}</span>
     <span>{{ dur(report.duration_sec|default(none)) }}</span>
     {% if s.get('false_positives_filtered', 0) %}<span>{{ t('index.fp_filtered', n=s.get('false_positives_filtered', 0)) }}</span>{% endif %}
-    <span class="export-actions">
-      {% if archived %}
-      <a href="/output/{{ archived }}" download class="btn btn-ghost btn-sm">JSON</a>
-      {% else %}
-      <a href="/output/results.html" download class="btn btn-ghost btn-sm">{{ t('index.html_report') }}</a>
-      <a href="/output/results.json" download class="btn btn-ghost btn-sm">JSON</a>
-      {% endif %}
-    </span>
+  </p>
+  {% if rows %}
+  <div class="strip" aria-hidden="true">
+    {% for idx, f in rows %}{% set score = (f.cvss or {}).score or 0 %}<i class="t-{{ f.status }}" style="--h:{{ [14, (score * 10)|round|int]|max if score else 9 }}"></i>{% endfor %}
   </div>
-</section>
-
-<section class="tally">
-  <div class="tally-track">
-    <i class="t-verified" style="width:{{ (verified / denom * 100)|round(2) }}%"></i>
-    <i class="t-suspected" style="width:{{ (suspected / denom * 100)|round(2) }}%"></i>
-    <i class="t-observed" style="width:{{ (observed / denom * 100)|round(2) }}%"></i>
-    <i style="width:{{ (other / denom * 100)|round(2) }}%;background:var(--unconfirmed)"></i>
+  {% endif %}
+  <div class="strip-legend">
+    {% for st, n in [('verified', verified), ('suspected', suspected), ('unconfirmed', other), ('observed', observed)] %}
+    <button type="button" class="t-{{ st }}" data-status-filter="{{ st }}" aria-pressed="false"><b>{{ n }}</b> {{ t('common.' ~ st) }}</button>
+    {% endfor %}
   </div>
-  <div class="tally-legend">
-    <div class="tally-item"><span class="dot d-verified"></span><span class="n">{{ verified }}</span><span class="k">{{ t('common.verified') }}</span></div>
-    <div class="tally-item"><span class="dot d-suspected"></span><span class="n">{{ suspected }}</span><span class="k">{{ t('common.suspected') }}</span></div>
-    <div class="tally-item"><span class="dot d-observed"></span><span class="n">{{ observed }}</span><span class="k">{{ t('common.observed') }}</span></div>
-    {% if other %}<div class="tally-item"><span class="dot" style="background:var(--unconfirmed)"></span><span class="n">{{ other }}</span><span class="k">{{ t('common.unconfirmed') }}</span></div>{% endif %}
-  </div>
+  {% if rows %}<p class="strip-note">{{ t('index.strip_note') }}</p>{% endif %}
 </section>
 
 <section class="panel proven">
-  <div class="panel-heading"><h2>{{ t('index.proven') }}</h2></div>
+  <div class="panel-heading">
+    <h2>{{ t('index.proven') }}</h2>
+    {% if proven|length > 6 %}<button class="btn" id="show-verified" type="button">{{ t('index.proven_all', n=proven|length) }}</button>{% endif %}
+  </div>
   {% if proven %}
-  <ul class="proven-list">
-    {% for idx, f in proven[:6] %}
-    {% set cvss = f.cvss or {} %}
-    <li><a href="/finding/{{ idx }}{{ qs }}">
-      <span class="badge sev-{{ cvss.severity or 'Unrated' }}">CVSS {{ cvss.score or '—' }}</span>
-      <span class="proven-body">
-        <strong>{{ f.vuln_type }}</strong>
-        <span class="mono">{{ f.url }}</span>
-        <small>{{ t('common.param') }}: <span class="mono">{{ f.param or '—' }}</span></small>
-        <small>{{ t('index.proven_method') }}: {% if f.verification and f.verification.method %}<span class="mono">{{ f.verification.method }}</span>{% else %}{{ t('index.proven_no_method') }}{% endif %}</small>
-      </span>
-    </a></li>
-    {% endfor %}
-  </ul>
-  {% if proven|length > 6 %}<button class="btn btn-primary" id="show-verified" type="button">{{ t('index.proven_all', n=proven|length) }}</button>{% endif %}
+  <div class="stage">
+    <div class="stage-list" role="tablist" aria-orientation="vertical" aria-label="{{ t('index.proven') }}">
+      {% for idx, f in proven[:6] %}
+      {% set cvss = f.cvss or {} %}
+      <button type="button" role="tab" id="proof-tab-{{ loop.index0 }}" aria-controls="proof-{{ loop.index0 }}" aria-selected="{{ 'true' if loop.first else 'false' }}"{% if not loop.first %} tabindex="-1"{% endif %}>
+        <span class="score c-{{ cvss.severity or 'Unrated' }}">{{ cvss.score or '—' }}</span>
+        <span class="stage-name">{{ f.vuln_type }}<small>{{ f.url }}</small></span>
+      </button>
+      {% endfor %}
+    </div>
+    <div class="stage-body">
+      {% for idx, f in proven[:6] %}
+      {% set cvss = f.cvss or {} %}
+      {% set sev = cvss.severity or 'Unrated' %}
+      {% set pf = proof(f) %}
+      <div class="proof" role="tabpanel" id="proof-{{ loop.index0 }}" aria-labelledby="proof-tab-{{ loop.index0 }}"{% if not loop.first %} hidden{% endif %}>
+        <div class="proof-head">
+          <div>
+            <h3>{{ f.vuln_type }}</h3>
+            <p><span class="mono">{{ f.http_method or f.method }} {{ f.url }}</span></p>
+            <p>{{ t('common.param') }}: <span class="mono">{{ f.param or '—' }}</span>. {{ t('index.proven_method') }}: {% if f.verification and f.verification.method %}<span class="mono">{{ f.verification.method }}</span>{% else %}{{ t('index.proven_no_method') }}{% endif %}</p>
+          </div>
+          <p class="proof-score c-{{ sev }}">{{ cvss.score or '—' }}<small>CVSS, {{ t('sev.' ~ sev) }}</small></p>
+        </div>
+        <div class="proof-side">
+          <h4>{{ t('proof.sent') }}</h4>
+          <p class="proof-text">{{ marked(pf.sent, pf.sent_mark) }}</p>
+        </div>
+        <div class="proof-side proof-got">
+          <h4>{{ t('proof.got') }}</h4>
+          <p class="proof-text">{% if pf.got %}{{ marked(pf.got, pf.got_mark) }}{% else %}{{ t('proof.none') }}{% endif %}</p>
+          {% if pf.note %}<p class="proof-note">{{ pf.note }}</p>{% endif %}
+        </div>
+        <div class="proof-actions">
+          <a class="btn btn-primary" href="/finding/{{ idx }}{{ qs }}">{{ t('index.see_detail') }}</a>
+          {% if proven|length > 1 %}<button type="button" class="btn" data-next-proof>{{ t('index.next_proof') }}</button>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
   {% else %}
   <p class="note-line">{{ t('index.proven_none') }}</p>
   {% endif %}
@@ -94,7 +121,7 @@
     <span class="hint"><kbd>/</kbd> {{ t('index.kbd_search') }} &nbsp; <kbd>j</kbd> <kbd>k</kbd> {{ t('index.kbd_navigate') }}</span>
   </div>
   <div class="filters">
-    <label class="search-box">⌕ <input type="search" id="search" placeholder="{{ t('index.search_placeholder') }}" autocomplete="off"></label>
+    <label class="search-box"><input type="search" id="search" aria-label="{{ t('index.search_placeholder') }}" placeholder="{{ t('index.search_placeholder') }}" autocomplete="off"></label>
     <select id="filter-status" aria-label="{{ t('common.status') }}"><option value="">{{ t('index.all_status') }}</option><option value="verified">{{ t('common.verified') }}</option><option value="suspected">{{ t('common.suspected') }}</option><option value="observed">{{ t('common.observed') }}</option><option value="unconfirmed">{{ t('common.unconfirmed') }}</option></select>
     <select id="filter-severity" aria-label="{{ t('common.severity') }}"><option value="">{{ t('index.all_severity') }}</option><option value="Critical">{{ t('sev.Critical') }}</option><option value="High">{{ t('sev.High') }}</option><option value="Medium">{{ t('sev.Medium') }}</option><option value="Low">{{ t('sev.Low') }}</option></select>
     <select id="filter-type" aria-label="{{ t('common.type') }}"><option value="">{{ t('index.all_types') }}</option>{% for vt in s.get('by_type', {}).keys() %}<option value="{{ vt }}">{{ vt }}</option>{% endfor %}</select>
@@ -120,16 +147,17 @@
           <td>{% if f.status %}<span class="badge status-{{ f.status }}">{{ t('common.' ~ f.status) }}</span>{% else %}—{% endif %}</td>
           <td><span class="badge sev-{{ sev }}">{{ t('sev.' ~ sev) }}</span></td>
           <td class="type-cell">{{ f.vuln_type }}<small>{{ f.subtype }}</small></td>
-          <td class="mono url-cell" title="{{ f.url }}">{{ (f.url or '')|truncate(64) }}</td>
-          <td class="mono">{{ f.param }}</td>
-          <td class="mono payload-cell" title="{{ f.payload }}">{{ (f.payload or '')|truncate(40) }}</td>
-          <td class="cvss-score">{{ cvss.score or '—' }}</td>
+          <td data-label="{{ t('common.location') }}" class="mono url-cell" title="{{ f.url }}">{{ (f.url or '')|truncate(64) }}</td>
+          <td data-label="{{ t('common.param') }}" class="mono">{{ f.param }}</td>
+          <td data-label="{{ t('common.payload') }}" class="mono payload-cell" title="{{ f.payload }}">{{ (f.payload or '')|truncate(40) }}</td>
+          <td data-label="CVSS" class="cvss-score">{{ cvss.score or '—' }}</td>
           <td><a class="details-link" href="/finding/{{ idx }}{{ qs }}">{{ t('common.open') }}</a></td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  <div id="no-result" class="note-line" hidden>{{ t('index.no_result') }}</div>
   <div id="pagination" class="pagination"></div>
 </section>
 
@@ -150,6 +178,7 @@
   'refuted': t('common.refuted'),
   'Critical': t('sev.Critical'), 'High': t('sev.High'), 'Medium': t('sev.Medium'),
   'Low': t('sev.Low'), 'Unrated': t('sev.Unrated'),
+  'prev': t('index.page_prev'), 'next': t('index.page_next'), 'info': t('index.page_info'),
   'note_one': t('index.unrated_one'), 'note_many': t('index.unrated_many')
 }|tojson }}</script>
   </div>
