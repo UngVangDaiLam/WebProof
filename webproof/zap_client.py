@@ -97,6 +97,27 @@ class ZapClient:
         self._context_id: str | None = None
         self._forced_user_id: str | None = None
 
+    # ---- phiên ZAP riêng cho mỗi lần quét --------------------------------------
+
+    def new_session(self, target: str) -> bool:
+        """Mở phiên ZAP mới, có tên theo host + giờ. Phiên cũ vẫn nằm trên đĩa của ZAP.
+
+        ZAP nhớ trang đã thấy: dùng lại phiên cũ thì Client Spider dừng ngay sau trang chủ
+        (mất điểm chèn) và cảnh báo của lần quét trước lẫn vào báo cáo.
+        """
+        host = re.sub(r"[^\w.]+", "-", urlsplit(target).netloc)
+        name = f"webproof-{host}-{datetime.now():%Y%m%d-%H%M%S}"
+        try:
+            result = self._zap.core.new_session(name=name, overwrite="false")
+        except Exception as e:
+            result = e
+        if result != "OK":
+            logger.warning("Không mở được phiên ZAP mới (%s), kết quả có thể lẫn lần quét trước",
+                           result)
+            return False
+        logger.info("Phiên ZAP mới: %s", name)
+        return True
+
     # ---- tắt rule trùng -------------------------------------------------------
 
     def disable_rules(self, rule_ids: list[int] | None = None) -> None:

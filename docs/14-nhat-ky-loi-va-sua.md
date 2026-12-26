@@ -766,7 +766,7 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 - **Cách sửa:** `SPIDER_EXCLUDE_REGEXES` thêm regex cụm 2-3 đoạn đường dẫn lặp liền nhau. Áp lên
   danh sách URL thật: Juice Shop loại 2154/3149 và 263/634; bWAPP 0/294; DVWA 0/172.
 - **Test:** 4 ca trong `test_zap_spider_exclude_looks_at_path_not_hostname`.
-- **Khi quét lại:** khởi động lại container Juice Shop; phiên ZAP mới thì script tự mở (#36).
+- **Khi quét lại:** khởi động lại container Juice Shop; phiên ZAP mới thì tool tự mở (#36).
 - **Lưu ý tránh đè:** KHÔNG nới thành loại cả một đoạn lặp đơn, vì `/api/1/1` là hợp lệ.
 
 ---
@@ -780,14 +780,17 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
   tiếp. Xoá cây URL không xoá phần này. Cảnh báo cũ cũng còn nguyên.
 - **Đo:** cùng cấu hình, phiên mới 347 request/47 đường dẫn, dùng lại phiên cũ 29 request/19 đường
   dẫn rồi dừng sau 11 giây. `Strict` (#34) không phải nguyên nhân.
-- **Cách sửa:** `scripts/scan-ba-lab.sh` mở phiên ZAP mới có tên trước mỗi lần quét. Phiên cũ vẫn
-  nằm trong container ZAP.
-- **Còn hạn chế:** quét qua dashboard chưa mở phiên mới. Cần khởi động lại ZAP trước khi quét.
+- **Cách sửa:** `Engine` gọi `ZapClient.new_session()` trước `setup_context`, nên quét bằng script,
+  dòng lệnh hay dashboard đều có phiên riêng tên `webproof-<host>-<giờ>`. Phiên cũ vẫn nằm trong
+  container ZAP (`/home/zap/.ZAP/session`). Mở không được thì cảnh báo rồi quét tiếp.
 - **Xác thực trên Juice Shop thật (26/12/2026, log `152216`):** 22 phút, 24.513 request, 31 điểm
   chèn, 0 URL dị dạng (#32), app không sập (#35), ZAP chỉ có đúng một site là Juice Shop (#34).
   Có lại `/api/Feedbacks/` và `/redirect`, thêm `/rest/user/login`; `/rest/user/reset-password`
   không thấy lần này vì Client Spider hết 300 giây. Bỏ 8 check: 6 WebSocket, 2 SQLi do timeout.
-- **Lưu ý tránh đè:** KHÔNG bỏ `new_zap_session` khỏi script.
+- **Test:** `test_new_session_*` trong `tests/test_zap_client.py`,
+  `test_engine_mo_phien_zap_moi_truoc_khi_dung_context` trong `tests/test_engine.py`.
+- **Lưu ý tránh đè:** KHÔNG chuyển `new_session` xuống sau `setup_context`: context nằm trong phiên,
+  mở phiên sau là mất context.
 
 ---
 
@@ -800,6 +803,20 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 - DVWA có lúc bật PHPIDS: chưa kết luận nguyên nhân, để Hiệp soát.
 - Đã soát tay trên DVWA: Command Injection (`/vulnerabilities/exec/`) và Local File Inclusion
   (`/vulnerabilities/fi/`) là đúng, dựa trên response đã lưu.
+- bWAPP quét lại (`logs/scan-bwapp-20261226-170823.log`, 59,6 phút, 99.667 request): 204 finding,
+  28 `verified`, 15 check bị bỏ qua (12 `InvalidURL`, 3 `ReadTimeout`). Soát tay 28 mục theo
+  response đã lưu:
+  - Đúng: 3 open redirect, host header `ws_soap.php`, path traversal và LFI
+    `directory_traversal_1.php` (cùng một lỗi, báo hai lần), path traversal `rlfi.php`,
+    Command Injection `commandi.php`.
+  - 7 SQLi: input làm hỏng câu SQL thật, nhưng marker chỉ nằm trong thông báo lỗi cú pháp của
+    MySQL. Bằng chứng đã lưu không chứng minh UNION chạy được như nhãn ghi.
+  - 12 XSS: dựa vào bước chạy trình duyệt của tool, response đã lưu không tự chứng minh được.
+  - LFI `rlfi.php` qua php filter: chưa tự giải mã để kiểm tra.
+  - CRLF `xss_stored_2.php` (`genre`): không thấy header chứa marker trong response đã lưu,
+    chưa xác nhận được.
+- Scanner vẫn gửi GET có `password_new`/`password_conf` tới `csrf_1.php` của bWAPP (1302 request).
+  Mật khẩu `bee` không đổi sau lần quét, nhưng cần Hiệp xem có nên loại các tham số này.
 
 ---
 

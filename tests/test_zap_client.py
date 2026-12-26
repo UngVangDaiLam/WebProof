@@ -1,5 +1,6 @@
 """Test zap_client.py — dùng mock ZAP object, không cần ZAP daemon."""
 
+import re
 from unittest.mock import MagicMock
 
 import httpx
@@ -411,3 +412,25 @@ def test_scrape_json_bodies_bo_url_ngoai_scope():
     finally:
         guard.close()
     assert points == []   # ngoài scope → không tạo điểm chèn
+
+
+def test_new_session_mo_phien_co_ten_va_khong_de_phien_cu():
+    zap = _mock_zap()
+    zap.core.new_session.return_value = "OK"
+    client = ZapClient("http://127.0.0.1:8090", "testkey", zap_instance=zap)
+
+    assert client.new_session("http://127.0.0.1:8080/bWAPP/") is True
+    kwargs = zap.core.new_session.call_args.kwargs
+    assert re.fullmatch(r"webproof-127\.0\.0\.1-8080-\d{8}-\d{6}", kwargs["name"])
+    assert kwargs["overwrite"] == "false"
+
+
+@pytest.mark.parametrize("loi", [{"return_value": "url_not_found"},
+                                 {"side_effect": ConnectionError("zap")}])
+def test_new_session_loi_thi_canh_bao_va_quet_tiep(loi, caplog):
+    zap = _mock_zap()
+    zap.core.new_session.configure_mock(**loi)
+    client = ZapClient("http://127.0.0.1:8090", "testkey", zap_instance=zap)
+
+    assert client.new_session("http://127.0.0.1:8080") is False
+    assert "phiên ZAP" in caplog.text

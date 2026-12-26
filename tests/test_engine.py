@@ -399,3 +399,21 @@ def test_invalid_detect_concurrency_rejected(bad):
         ScanConfig(target="http://127.0.0.1:8080", scope_hosts=["127.0.0.1:8080"],
                    enabled_checks=["xss"], use_llm=False, rate_limit=1,
                    scan_mode="safe", zap={}, detect_concurrency=bad)
+
+
+def test_engine_mo_phien_zap_moi_truoc_khi_dung_context():
+    calls = []
+
+    class SessionZap(FakeZap):
+        def new_session(self, target):
+            calls.append("new_session")
+
+        def setup_context(self, *args, **kwargs):
+            calls.append("setup_context")
+
+    guard = _guard()
+    Engine(_cfg(), guard=guard, zap_client=SessionZap(),
+           detector_factory=FakeDetector, verifier_factory=FakeVerifier,
+           consent_fn=lambda cfg: True).run()
+    guard.close()
+    assert calls == ["new_session", "setup_context"]

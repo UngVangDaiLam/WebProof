@@ -39,23 +39,6 @@ reset_bwapp_account() {
   fi
 }
 
-# ZAP nhớ trang đã thấy: quét lần hai trên cùng phiên thì Client Spider dừng ngay sau trang
-# chủ (mất điểm chèn) và cảnh báo của lần trước lẫn vào báo cáo. Mỗi lần quét một phiên
-# riêng có tên; phiên cũ vẫn nằm trong container ZAP (/home/zap/.ZAP/session).
-new_zap_session() {
-  if docker compose exec -T -e ZAP_SESSION="$1" webproof python -c '
-import os
-from zapv2 import ZAPv2
-p = "http://zap:8090"
-z = ZAPv2(apikey=os.environ["WEBPROOF_ZAP_KEY"], proxies={"http": p, "https": p})
-assert z.core.new_session(name=os.environ["ZAP_SESSION"], overwrite="false") == "OK"
-' 2>/dev/null; then
-    echo ">>> Phiên ZAP mới: $1"
-  else
-    echo ">>> CẢNH BÁO: không mở được phiên ZAP mới, kết quả có thể lẫn lần quét trước." >&2
-  fi
-}
-
 run_one() {
   local name="$1" config="$2"
   [ "$name" = "bwapp" ] && reset_bwapp_account
@@ -64,7 +47,6 @@ run_one() {
   mkdir -p logs
   local ts logfile
   ts=$(date '+%Y%m%d-%H%M%S')
-  new_zap_session "webproof-${name}-${ts}"
   logfile="logs/scan-${name}-${ts}.log"
   {
     echo "==================================================================="
