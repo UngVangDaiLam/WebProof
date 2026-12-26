@@ -163,7 +163,7 @@
      Colours are looked up BY KEY, never by position: the old positional arrays
      painted `verified` grey and `observed` proof-green, and swapped Low/Medium. */
   var data=window.WEBPROOF_REPORT||{}, sum=data.summary||{};
-  if(window.Chart){
+  function drawCharts(){
     var css=getComputedStyle(document.documentElement);
     function token(name){ return css.getPropertyValue(name).trim(); }
     var gridColor=token('--border'), tickColor=token('--text-2');
@@ -238,9 +238,11 @@
           plugins:{legend:{display:false},tooltip:{displayColors:false}},
           scales:{x:{beginAtZero:true,ticks:{color:tickColor,precision:0,font:{family:'Inter',size:12}},grid:{color:gridColor}},
                   y:{ticks:{color:tickColor,font:{family:'Inter',size:12},autoSkip:false,
-                      callback:function(v){var s=this.getLabelForValue(v);return s.length>26?s.slice(0,25)+'…':s}},
+                      callback:function(v){var s=this.getLabelForValue(v),max=Math.floor(this.chart.width/14.5);return s.length>max?s.slice(0,max-1)+'…':s}},
                      grid:{display:false}}}}
       });
     }
   }
+  // Chart.js measures labels once, so Inter must be ready first or they get clipped.
+  if(window.Chart) document.fonts.load('12px Inter','aăộ').then(drawCharts,drawCharts);
 })();

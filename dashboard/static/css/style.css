@@ -615,8 +615,8 @@ tbody tr:hover { background: var(--surface-2); }
 
 /* ===== Charts ===== */
 .charts-grid { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 24px; margin: 24px 0; align-items: stretch; }
-.charts-grid .panel { display: flex; flex-direction: column; }
-.chart-wrap { height: 230px; position: relative; flex: 1; min-width: 0; }
+.charts-grid .panel { display: flex; flex-direction: column; min-width: 0; }
+.chart-wrap { height: 230px; position: relative; flex: 1 0 auto; min-width: 0; }
 .donut-wrap { max-width: 100%; margin: 0; }
 
 /* ===== Findings Table (Evidence Ledger) ===== */
