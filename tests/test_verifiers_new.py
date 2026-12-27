@@ -139,16 +139,50 @@ def test_ssrf_chu_ky_khong_on_dinh_thi_khong_verified():
     assert verdict == "unconfirmed"
 
 
-def test_http_smuggling_repeated_slow_oracle(monkeypatch):
-    clock = {"value": 0}
-    def tick():
-        current = clock["value"]
-        clock["value"] += 6
-        return current
-    monkeypatch.setattr("webproof.verifier.time.monotonic", tick)
-    verdict, finding_obj = run("http-smuggling", lambda request: httpx.Response(200))
+def _smuggling_verdict(monkeypatch, probe_seconds, control_seconds):
+    """Chạy oracle http-smuggling với đồng hồ giả: probe framing mơ hồ tốn
+    `probe_seconds`, POST thường tốn `control_seconds`.
+
+    Thay `guard.request` hẳn thay vì đếm mốc đồng hồ, vì patch `time.monotonic`
+    tác động lên cả module `time` dùng chung (ScopeGuard cũng gọi nó cho rate-limit)
+    nên đếm mốc không còn tất định."""
+    now = {"t": 0.0}
+    monkeypatch.setattr("webproof.verifier.time.monotonic", lambda: now["t"])
+    guard = ScopeGuard(["test.local"], 1000,
+                       transport=httpx.MockTransport(lambda r: httpx.Response(200)),
+                       sleep=lambda _: None)
+
+    def fake_request(method, url, **kw):
+        headers = {k.lower() for k in (kw.get("headers") or {})}
+        ambiguous = "transfer-encoding" in headers and "content-length" in headers
+        now["t"] += probe_seconds if ambiguous else control_seconds
+        return httpx.Response(200)
+
+    monkeypatch.setattr(guard, "request", fake_request)
+    f = finding("http-smuggling")
+    try:
+        return Verifier(guard, browser_factory=lambda: None).verify(f, IP), f
+    finally:
+        guard.close()
+
+
+def test_http_smuggling_chi_probe_cham_thi_verified(monkeypatch):
+    # Probe mất 6s NHƯNG POST thường ngay cạnh chỉ 0.01s → máy chủ giữ riêng
+    # request framing mơ hồ → đúng là dấu hiệu smuggling.
+    verdict, finding_obj = _smuggling_verdict(monkeypatch, probe_seconds=6.0,
+                                              control_seconds=0.01)
     assert verdict == "verified"
-    assert finding_obj.verification["oracle"] == "timing-differential"
+    assert finding_obj.verification["oracle"] == "timing-differential-vs-paired-control"
+
+
+def test_http_smuggling_ca_server_cham_thi_khong_verified(monkeypatch):
+    """RED: MỌI request đều chậm 6s, kể cả POST thường → không phải smuggling.
+
+    Hai nguồn đã gặp thật: cả máy chủ đang khựng vì 4 luồng quét dùng chung một
+    PHPSESSID (lỗi #50), và chính ta ngủ chờ retry tới 12 giây (#49) nằm trong cửa
+    sổ đo (lỗi #51). Bản cũ đếm "2/3 lần chậm" nên gán verified oan cả hai ca."""
+    verdict, _ = _smuggling_verdict(monkeypatch, probe_seconds=6.0, control_seconds=6.0)
+    assert verdict == "unconfirmed"
 
 
 # --- time-based SQLi: min(payload) vs max(baseline) + chặn trên, thay vì trung bình ---
@@ -170,12 +204,40 @@ def _time_verifier(monkeypatch, clock):
 
 
 def test_sqli_time_on_dinh_trong_bien_thi_verified(monkeypatch):
-    # baseline ~0.1; payload ~2.5 (mọi mẫu đều trễ, trong biên [1.2, 4.0]) → verified
-    clock = [0.0, 0.1, 0.2, 0.3,   1.0, 3.5, 4.0, 6.5]
+    # baseline ~0.1; payload ~2.5 (mọi mẫu đều trễ, trong biên [1.2, 4.0]).
+    # Vòng xác nhận: mẫu kẹp vô hại NHANH (0.1) còn payload vẫn 2.5 → verified.
+    clock = [0.0, 0.1,  0.2, 0.3,        # baseline x2
+             1.0, 3.5,  4.0, 6.5,        # sàng lọc SLEEP x2 (2.5s mỗi mẫu)
+             10.0, 10.1, 11.0, 13.5, 14.0, 14.1,   # xác nhận lần 1: kẹp-payload-kẹp
+             15.0, 15.1, 16.0, 18.5, 19.0, 19.1]   # xác nhận lần 2
     v, guard = _time_verifier(monkeypatch, clock)
     try:
         res = v._verify_sqli_time(IP)
-        assert res is not None and res["oracle"] == "stable-delay-within-band"
+        assert res is not None
+        assert res["oracle"] == "stable-delay-beyond-paired-control"
+    finally:
+        guard.close()
+
+
+def test_sqli_time_ca_server_khung_thi_khong_verified(monkeypatch):
+    """RED: độ trễ KHÔNG do payload mà do cả server đang khựng.
+
+    Quét song song 4 luồng dùng chung một PHPSESSID; PHP khoá file session theo
+    từng request, nên một luồng khác đang chạy SLEEP(2) thật làm MỌI request còn
+    lại đứng ~2 giây. Đo thật trên DVWA 27/12: `POST /security.php` (chỉ đặt
+    cookie, không có SQL) chậm 2007ms 344 lần → oracle cũ gán verified oan cho
+    `/vulnerabilities/csp/?include`.
+
+    Ở đây baseline đo lúc server rảnh (0.1s) nên vòng sàng lọc vẫn thấy "trễ 1.9s";
+    nhưng vòng xác nhận cho thấy mẫu kẹp VÔ HẠI cũng chậm 2.0s → không phải payload."""
+    clock = [0.0, 0.1,  0.2, 0.3,        # baseline lúc server còn rảnh
+             1.0, 3.0,  3.0, 5.0,        # sàng lọc SLEEP: 2.0s -> lọt vòng rẻ
+             10.0, 12.0, 12.0, 14.0, 14.0, 16.0,   # xác nhận 1: KẸP cũng 2.0s
+             16.0, 18.0, 18.0, 20.0, 20.0, 22.0,   # xác nhận 2: KẸP cũng 2.0s
+             30.0, 30.05, 31.0, 31.05]   # pg_sleep: nhanh, trượt ngay vòng rẻ
+    v, guard = _time_verifier(monkeypatch, clock)
+    try:
+        assert v._verify_sqli_time(IP) is None
     finally:
         guard.close()
 

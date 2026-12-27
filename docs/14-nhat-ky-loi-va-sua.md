@@ -1130,6 +1130,80 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
   và disconnect là hai loại lỗi ngược nhau: một cái đã ăn trọn cửa sổ chờ, một cái trả lời
   tức thì. Giữ trần 12s để lần quét không phình thời gian.
 
+## #50 — SQLi time-based verified oan: độ trễ do CHÍNH ta gây ra, không phải target ✅
+
+- **Phát hiện:** lượt quét sau khi sửa #46–#49, DVWA ra **2 `verified` MỚI**, cả hai là
+  `sqli` time-based: `/vulnerabilities/sqli/?id` (đúng) và **`/vulnerabilities/csp/?include`
+  (SAI — trang CSP không hề truy vấn SQL)**. Bằng chứng trông rất đẹp: baseline 0,03s →
+  payload 2,01s, lặp 2 lần, khớp đúng mức `SLEEP(2)` đã tiêm.
+- **Không tái hiện được khi chạy một mình:** gửi tay `' AND SLEEP(2)-- ` vào trang đó
+  (cả GET lẫn POST, có đăng nhập, `security=medium`) → **0,010s**, không trễ chút nào.
+  Kể cả trang SQLi thật của DVWA cũng không trễ với payload này.
+- **Gốc rễ (giả định của oracle sai khi quét song song):** oracle ngầm giả định *"thời gian
+  trôi qua = thời gian server xử lý request CỦA TA"*. Sai. `engine.py` chạy **4 luồng**, mỗi
+  luồng tự detect + verify, và **tất cả dùng chung MỘT `PHPSESSID`**. PHP khoá file session
+  theo từng request → một luồng đang chạy `SLEEP(2)` thật (trên trang `brute`/`sqli` vốn
+  injectable) làm **mọi request còn lại đứng đúng ~2 giây**. Bằng chứng quyết định trong log:
+  | URL | số lần chậm ~2000ms |
+  |---|---|
+  | `POST /security.php` (chỉ đặt cookie, **không có SQL**) | 344 |
+  | `POST /vulnerabilities/upload/` | 142 |
+  | `POST /vulnerabilities/csp/` | 428 |
+  Một trang chỉ set cookie mà chậm 2007ms thì độ trễ không thể do payload SQL.
+- **Sửa triệt để:** thêm **vòng XÁC NHẬN có mẫu kẹp**. Vòng sàng lọc rẻ giữ nguyên; chỉ khi
+  nó nghi ngờ mới chạy vòng xác nhận: mỗi mẫu payload được **kẹp giữa hai request vô hại**
+  (`kẹp → payload → kẹp`). Hai điều kiện mới:
+  (a) không mẫu kẹp nào được chậm quá sàn — chậm nghĩa là cả server đang khựng;
+  (b) **mọi** lần tiêm phải trễ hơn mẫu kẹp của **chính nó**, trong biên.
+  Khi server khựng, mẫu kẹp chậm theo → delta ≈ 0 → loại. Khi lỗ hổng thật, mẫu kẹp nhanh
+  còn payload trễ ~2s → giữ. Oracle đổi tên `stable-delay-within-band` →
+  **`stable-delay-beyond-paired-control`** cho đúng việc nó thật sự chứng minh.
+- **Chi phí:** vòng xác nhận chỉ chạy khi vòng rẻ đã nghi ngờ, nên trường hợp phổ biến
+  (không có lỗ hổng) không tốn thêm request nào.
+- **Test (RED/GREEN):** `test_sqli_time_ca_server_khung_thi_khong_verified` — code cũ trả về
+  `verified` với `observed_min_delta: 1.9` (tái hiện đúng ca thật) → FAIL;
+  `test_sqli_time_on_dinh_trong_bien_thi_verified` giữ true positive.
+- **Lưu ý tránh đè #4:** KHÔNG bỏ vòng xác nhận, và KHÔNG thay mẫu kẹp bằng baseline đo từ
+  đầu — mấu chốt là mẫu đối chứng phải đo **sát ngay cạnh** mẫu payload, cùng điều kiện tải.
+  Nếu sau này cho mỗi luồng một session riêng thì tranh chấp khoá giảm, nhưng **vẫn giữ**
+  vòng xác nhận: ZAP và các luồng khác vẫn có thể làm target chậm.
+
+## #51 — Oracle http-smuggling tự chế ra lỗ hổng từ thời gian chờ của chính mình ✅
+
+- **Phát hiện:** soi tiếp sau #50 thì thấy `_verify_http_smuggling` mắc **đúng cùng một giả
+  định sai**, nhưng nặng hơn: nó gán `verified` chỉ vì *"2/3 lần probe chậm quá 5 giây"*,
+  **không có mẫu đối chứng nào**. Chưa thấy trong kết quả thật, nhưng đã đủ điều kiện nổ.
+- **Gốc rễ (hai đường, đều đã tồn tại thật):**
+  1. **Cả máy chủ đang khựng** — y như #50: 4 luồng dùng chung một `PHPSESSID`, PHP khoá
+     file session theo từng request → mọi request chậm, không riêng probe. Log 27/12 cho
+     thấy back-off đã lên tới **x8.0**, tức target khựng nặng nhiều lần.
+  2. **Ta ngủ chờ retry** — `_SEND_TIMEOUT_RETRY_MAX` của #49 chờ tới **12 giây**, mà cửa
+     sổ đo của oracle chỉ lấy ngưỡng **5 giây**, và `guard.request()` ôm trọn giấc ngủ đó.
+     Một probe timeout → ngủ 1,5s + 3s → `time.monotonic() - started > 5` thành đúng.
+     Hai lần như vậy là ra một phát hiện **HTTP request smuggling mức nghiêm trọng** hoàn
+     toàn do thời gian chờ của chính ta. Đây là **tương tác xấu do #49 sinh ra**: trước #49
+     chờ chỉ 0,2s nên không chạm ngưỡng 5s.
+- **Sửa triệt để (2 chỗ):**
+  1. `verifier.py` — mỗi probe framing được **kẹp cặp với một POST thường** tới cùng URL;
+     chỉ tính là chậm khi probe chậm **mà** request thường ngay cạnh vẫn nhanh, và thêm
+     điều kiện chặn `max(control_samples) <= 5s`. Oracle đổi tên `timing-differential` →
+     **`timing-differential-vs-paired-control`**.
+  2. `http_client.py` — mở rộng `_is_framing_probe` từ chỗ chỉ chặn retry với
+     `RemoteProtocolError` sang **mọi lỗi vận chuyển**. Timeout trên probe framing cũng là
+     kết quả đo (máy chủ đang đợi nốt body theo `Content-Length`), retry không cứu được,
+     và quan trọng nhất là **không được ngủ trong cửa sổ đo của oracle**.
+- **Test (RED/GREEN):**
+  - `test_http_smuggling_ca_server_cham_thi_khong_verified` — code cũ trả `verified` → FAIL.
+  - `test_http_smuggling_chi_probe_cham_thi_verified` — giữ true positive (probe 6s, đối
+    chứng 0,01s).
+  - `test_probe_framing_mo_ho_bi_timeout_cung_khong_retry` — code cũ retry 3 lần và ngủ
+    chờ → FAIL. Lưu ý: test này phải thay hẳn `guard.request` chứ không đếm mốc
+    `time.monotonic`, vì patch `time.monotonic` tác động lên cả module `time` dùng chung
+    (ScopeGuard cũng gọi nó cho rate-limit) nên đếm mốc không còn tất định.
+- **Lưu ý tránh đè #4:** ngưỡng 5 giây của oracle này **phải luôn lớn hơn** thời gian chờ
+  retry tối đa, hoặc probe phải tuyệt đối không retry. Nếu sau này nâng
+  `_SEND_TIMEOUT_RETRY_MAX` thì kiểm lại ràng buộc này. Và KHÔNG bỏ POST đối chứng.
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan

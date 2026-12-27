@@ -644,16 +644,50 @@ class Verifier:
         finding.verification = {"oracle": "error-signature-only"}; return "unconfirmed"
 
     def _verify_http_smuggling(self, finding: Finding, ip: InjectionPoint) -> str:
+        """Oracle so sánh CẶP: probe framing mơ hồ phải chậm TRONG KHI request thường nhanh.
+
+        Bản cũ chỉ đếm "2/3 lần chậm quá 5 giây" mà không có mẫu đối chứng nào. Hai cách
+        nó gán verified oan (đều đã xảy ra thật, xem lỗi #50 và #51):
+          - cả máy chủ đang khựng (4 luồng quét dùng chung một PHPSESSID, PHP khoá file
+            session theo từng request) → MỌI request đều chậm, không riêng probe;
+          - chính ta ngủ chờ retry — timeout retry chờ tới 12 giây (#49) nằm trọn trong
+            cửa sổ đo → "thời gian trôi qua" là giấc ngủ của ta, không phải của máy chủ.
+        Nên mỗi probe được kẹp cặp với một POST thường tới cùng URL: chỉ tính là chậm khi
+        probe chậm MÀ request thường ngay cạnh vẫn nhanh.
+        """
+        slow_threshold = 5.0
         slow = 0
+        probe_samples: list[float] = []
+        control_samples: list[float] = []
         for _ in range(3):
             started = time.monotonic()
             try:
-                self.guard.request("POST", ip.url, content=b"0\r\n\r\n", headers={"Content-Length": "0", "Transfer-Encoding": "chunked"})
+                self.guard.request("POST", ip.url, content=b"0\r\n\r\n",
+                                   headers={"Content-Length": "0", "Transfer-Encoding": "chunked"})
             except Exception:
                 pass
-            if time.monotonic() - started > 5: slow += 1
-        if slow >= 2:
-            finding.verification = {"oracle": "timing-differential", "slow_count": slow}; return "verified"
+            probe_elapsed = time.monotonic() - started
+            # Đối chứng: POST hợp lệ, KHÔNG mơ hồ khung tin, tới đúng URL đó.
+            started = time.monotonic()
+            try:
+                self.guard.request("POST", ip.url, content=b"",
+                                   headers={"Content-Length": "0"})
+            except Exception:
+                pass
+            control_elapsed = time.monotonic() - started
+            probe_samples.append(probe_elapsed)
+            control_samples.append(control_elapsed)
+            if probe_elapsed > slow_threshold and control_elapsed <= slow_threshold:
+                slow += 1
+        if slow >= 2 and max(control_samples) <= slow_threshold:
+            finding.verification = {
+                "oracle": "timing-differential-vs-paired-control",
+                "slow_count": slow,
+                "threshold_seconds": slow_threshold,
+                "probe_samples": probe_samples,
+                "control_samples": control_samples,
+            }
+            return "verified"
         return "unconfirmed"
 
     def _verify_websocket(self, finding: Finding, ip: InjectionPoint) -> str:
@@ -735,16 +769,18 @@ class Verifier:
         Payload SLEEP được build nội bộ, KHÔNG đi qua payloads.safety_filter()
         (filter đó chặn SLEEP có chủ đích — xem ghi chú trong payloads.py).
         """
+        benign = ip.params.get(ip.param, "")
         candidates = (
-            f"{ip.params.get(ip.param, '')}' AND SLEEP({int(self.time_delay)})-- ",
-            f"{ip.params.get(ip.param, '')}' AND pg_sleep({int(self.time_delay)})-- ",
+            f"{benign}' AND SLEEP({int(self.time_delay)})-- ",
+            f"{benign}' AND pg_sleep({int(self.time_delay)})-- ",
         )
-        baseline_samples: list[float] = []
-        for _ in range(self.time_repetitions):
+
+        def _do(value: str) -> float:
             start = time.monotonic()
-            self._request(ip, ip.params.get(ip.param, ""))
-            baseline_samples.append(time.monotonic() - start)
-        baseline = sum(baseline_samples) / len(baseline_samples)
+            self._request(ip, value)
+            return time.monotonic() - start
+
+        baseline_samples: list[float] = [_do(benign) for _ in range(self.time_repetitions)]
 
         # Ngưỡng: độ trễ quan sát phải nằm trong BIÊN hợp lý quanh sleep đã tiêm.
         # - sàn: ít nhất ~0.6×sleep (giữ như cũ) để bỏ nhiễu nhỏ.
@@ -756,22 +792,49 @@ class Verifier:
         for payload in candidates:
             samples: list[float] = []
             for _ in range(self.time_repetitions):
-                start = time.monotonic()
-                self._request(ip, payload)
-                samples.append(time.monotonic() - start)
+                samples.append(_do(payload))
             # Dùng MIN mẫu payload so MAX mẫu baseline: mẫu payload NHANH NHẤT vẫn phải
             # trễ hơn baseline CHẬM NHẤT → MỌI lần tiêm đều trễ (ổn định), một outlier
             # đơn lẻ (vd 98s) không kéo kết luận lên như khi dùng trung bình.
             observed = min(samples) - max_baseline
-            if delta_floor <= observed <= delta_ceiling:
-                return {
-                    "method": "time-based",
-                    "oracle": "stable-delay-within-band",
-                    "delay_seconds": self.time_delay,
-                    "observed_min_delta": observed,
-                    "baseline_samples": baseline_samples,
-                    "payload_samples": samples,
-                }
+            if not (delta_floor <= observed <= delta_ceiling):
+                continue
+            # ---- Vòng XÁC NHẬN: loại độ trễ do CHÍNH ta gây ra ------------------
+            # Phép đo trên giả định "thời gian trôi qua = thời gian server xử lý request
+            # CỦA TA". Giả định đó SAI khi quét song song: 4 luồng dùng chung một
+            # PHPSESSID, mà PHP khoá file session theo từng request — nên một luồng khác
+            # đang chạy SLEEP(2) thật sẽ làm MỌI request còn lại đứng đúng ~2 giây.
+            # Đo 27/12 trên DVWA: `POST /security.php` (chỉ đặt cookie, không có SQL)
+            # chậm 2007ms 344 lần, `/upload/` 142 lần → oracle cũ gán verified oan cho
+            # `/vulnerabilities/csp/?include` vốn không hề truy vấn SQL.
+            # Cách loại: kẹp mỗi mẫu payload giữa HAI request vô hại. Nếu độ trễ là do
+            # payload thì hai mẫu kẹp phải NHANH; nếu do cả server đang khựng thì chúng
+            # cũng chậm theo. Vòng này chỉ chạy khi vòng rẻ ở trên đã nghi ngờ.
+            confirm_payload: list[float] = []
+            confirm_control: list[float] = []
+            for _ in range(self.time_repetitions):
+                before = _do(benign)
+                t_payload = _do(payload)
+                after = _do(benign)
+                confirm_payload.append(t_payload)
+                confirm_control.append(max(before, after))
+            # (a) Không mẫu kẹp nào được chậm — chậm nghĩa là cả server đang khựng.
+            if max(confirm_control) >= delta_floor:
+                continue
+            # (b) MỌI lần tiêm đều phải trễ hơn mẫu kẹp của chính nó, trong biên.
+            deltas = [p - c for p, c in zip(confirm_payload, confirm_control)]
+            if not all(delta_floor <= d <= delta_ceiling for d in deltas):
+                continue
+            return {
+                "method": "time-based",
+                "oracle": "stable-delay-beyond-paired-control",
+                "delay_seconds": self.time_delay,
+                "observed_min_delta": min(deltas),
+                "baseline_samples": baseline_samples,
+                "payload_samples": samples,
+                "confirm_payload_samples": confirm_payload,
+                "confirm_control_samples": confirm_control,
+            }
         return None
 
     def _verify_sqli_boolean(self, ip: InjectionPoint) -> dict | None:

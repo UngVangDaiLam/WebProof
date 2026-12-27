@@ -440,11 +440,16 @@ class ScopeGuard:
                     return httpx.Response(status_code=0, request=httpx.Request(method, url))
                 except httpx.TransportError as e:
                     retryable = isinstance(e, _RETRYABLE_TRANSPORT)
-                    # Ngoại lệ: với probe framing mơ hồ của check http-smuggling, việc máy
-                    # chủ đóng kết nối CHÍNH LÀ kết quả đo, không phải lỗi vận chuyển →
-                    # retry không bao giờ cứu được (đo 504/504 ca hỏng). Xem _is_framing_probe.
-                    if retryable and isinstance(e, httpx.RemoteProtocolError) \
-                            and _is_framing_probe(request):
+                    # Ngoại lệ: với probe framing mơ hồ của check http-smuggling, phản ứng
+                    # của máy chủ CHÍNH LÀ kết quả đo, không phải lỗi vận chuyển → retry
+                    # không bao giờ cứu được (đo 504/504 ca hỏng). Xem _is_framing_probe.
+                    # Áp cho MỌI lỗi vận chuyển, không riêng RemoteProtocolError: timeout
+                    # trên probe framing cũng là kết quả đo (máy chủ đang đợi nốt body theo
+                    # Content-Length). Quan trọng hơn: `_verify_http_smuggling` kết luận
+                    # bằng thời gian trôi qua, nên nếu ta ngủ chờ retry (tới 12s, xem #49)
+                    # thì chính giấc ngủ đó bị tính là "máy chủ giữ request" → tự chế ra
+                    # một lỗ hổng mức nghiêm trọng. Xem lỗi #51.
+                    if retryable and _is_framing_probe(request):
                         retryable = False
                     if retryable and attempt < _SEND_MAX_TRIES - 1:
                         self._log_event("retry", method, str(url),

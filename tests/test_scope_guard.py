@@ -438,6 +438,28 @@ def test_probe_framing_mo_ho_bi_dong_ket_noi_thi_khong_retry():
     assert len(seen) == 1, f"phải gửi 1 lần, thực tế {len(seen)} lần"
 
 
+def test_probe_framing_mo_ho_bi_timeout_cung_khong_retry():
+    """Mở rộng bản sửa trên sang MỌI lỗi vận chuyển, không riêng disconnect.
+
+    Timeout trên probe framing cũng là kết quả đo (máy chủ đang đợi nốt body theo
+    Content-Length). Quan trọng hơn: `_verify_http_smuggling` kết luận bằng thời gian
+    trôi qua và ngưỡng của nó chỉ 5 giây, trong khi timeout retry chờ tới 12 giây
+    (#49). Giấc ngủ đó nằm trọn trong cửa sổ đo → ta tự chế ra một lỗ hổng
+    'HTTP request smuggling' mức nghiêm trọng từ chính thời gian chờ của mình (#51).
+    Phải gửi ĐÚNG 1 lần và KHÔNG ngủ chờ."""
+    def handler(request):
+        raise httpx.ReadTimeout("timed out")
+    waits: list[float] = []
+    g, seen = _guard(["bwapp:80"], handler=handler, sleep=waits.append)
+    with pytest.raises(httpx.ReadTimeout):
+        g.request("POST", "http://bwapp/xss_post.php",
+                  headers={"Content-Length": "0", "Transfer-Encoding": "chunked"},
+                  content=b"0\r\n\r\n")
+    assert len(seen) == 1, f"phải gửi 1 lần, thực tế {len(seen)} lần"
+    assert not [w for w in waits if w > 0], (
+        f"không được ngủ chờ trong cửa sổ đo của oracle smuggling, thực tế {waits}")
+
+
 def test_request_binh_thuong_bi_dong_ket_noi_van_retry():
     """Ranh giới của bản sửa trên: request BÌNH THƯỜNG (không tự đặt framing mơ hồ) bị
     đóng kết nối thì vẫn có thể là chập chờn thật (worker Apache bị tái sinh giữa chừng)
