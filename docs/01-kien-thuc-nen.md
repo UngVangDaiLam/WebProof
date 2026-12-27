@@ -80,7 +80,7 @@
 - **Hai kiểu crawl:**
   - **Tĩnh** (parse HTML): nhanh, nhưng mù với SPA (React/Angular) vì link và form do JS sinh ra.
   - **Động** (chạy trình duyệt thật): để JS chạy rồi ghi lại mọi request app gửi đi, bắt được XHR/fetch, cần cho Juice Shop.
-- **ĐÃ CHỐT dùng ZAP làm crawler** (xem `05-so-sanh-crawler-zap-katana.md`): Spider thường lo phần tĩnh, **Client Spider** (ZAP ≥ 2.16, mở trình duyệt + gắn extension theo dõi DOM) lo phần động. Prototype dùng crawler tự viết chỉ để chạy tạm; bản thật thay bằng ZAP.
+- **ĐÃ CHỐT dùng ZAP làm crawler** (xem `archive/05-so-sanh-crawler-zap-katana.md`): Spider thường lo phần tĩnh, **Client Spider** (ZAP ≥ 2.16, mở trình duyệt + gắn extension theo dõi DOM) lo phần động. Prototype dùng crawler tự viết chỉ để chạy tạm; bản thật thay bằng ZAP.
 - **Phiên đăng nhập:** dùng context/user của ZAP; giữ cookie, tự lấy lại CSRF token (mã chống giả mạo request) mỗi lần gửi form.
 - **Phạm vi và an toàn:** chỉ quét host trong allowlist, tránh link `logout`/`reset`/`delete`, giới hạn tốc độ request.
 

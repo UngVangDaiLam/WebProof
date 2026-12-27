@@ -1,8 +1,14 @@
-# WebProof — Tài liệu Hệ thống Chi tiết
+# WebProof — Sổ tay tham chiếu chi tiết
 
-> **Phiên bản:** 1.2 — Cập nhật 21/12/2026
+> **Phiên bản:** 1.3 — Cập nhật 27/12/2026
 > **Tác giả hệ thống:** Hồ Đắc Hiệp
 > **Stack:** Python 3.12 · httpx (HTTP/2) · OWASP ZAP · Selenium · Ollama LLM · Flask Dashboard · Docker
+>
+> **Đọc cái nào trước:** muốn *hiểu kiến trúc* thì mở
+> [`02-kien-truc-he-thong.md`](02-kien-truc-he-thong.md) — đó là tài liệu kiến trúc chính
+> thức, có sơ đồ tổng thể, sơ đồ từng tầng và ERD. File này là **sổ tay tra cứu chi tiết
+> từng module**: tham số, kỹ thuật dò, công thức, lệnh chạy. Chỗ nào hai bên nói khác nhau
+> thì `02` đúng.
 
 ---
 
@@ -10,7 +16,7 @@
 
 1. [Tổng quan dự án](#1-tổng-quan-dự-án)
 2. [Kiến trúc hệ thống](#2-kiến-trúc-hệ-thống)
-3. [Pipeline quét chi tiết](#3-pipeline-quét-chi-tiết)GuardDogGuardDogGuardDogGuardDog
+3. [Pipeline quét chi tiết](#3-pipeline-quét-chi-tiết)
 4. [Cấu trúc thư mục](#4-cấu-trúc-thư-mục)
 5. [Data Model](#5-data-model)
 6. [Config & Khởi chạy](#6-config--khởi-chạy)
@@ -264,7 +270,7 @@ WebProof/
 │   │   └── about.html           # Kiến trúc + capabilities
 │   └── static/css/style.css     # Dark theme, responsive
 │
-├── tests/                       # 336 test cases
+├── tests/                       # 50 file, 949 test cases
 │   ├── test_module1.py          # Config, scope guard, payloads
 │   ├── test_scope_guard.py      # ScopeGuard edge cases
 │   ├── test_auth.py             # Authentication
@@ -421,13 +427,17 @@ zap:
   api_key: "${WEBPROOF_ZAP_KEY}"
 ```
 
-### 3 chế độ quét
+### 5 chế độ quét
+
+Danh sách chuẩn nằm ở `models.py::SCAN_MODES`.
 
 | Mode | Mô tả | Time-based SQLi | OOB Listener | Rủi ro |
 |------|--------|-----------------|--------------|--------|
-| **passive** | Chỉ crawl + phân tích response | Không | Không | Thấp nhất |
-| **safe** | Gửi probe read-only | Không | Không | Thấp |
-| **full** | Thêm time-based + OOB callback | Có (SLEEP max 3s) | Có (port 9999) | Trung bình |
+| **passive** | Chỉ crawl + phân tích response, **không bơm payload** | Không | Không | Thấp nhất |
+| **safe** | Gửi probe read-only cơ bản, không evasion | Không | Không | Thấp |
+| **moderate** | Thêm fuzzer, dò sâu hơn | Không | Không | Thấp–TB |
+| **full** | Đủ 22 check, bật evasion + time-based + OOB callback | Có (SLEEP max 3s) | Có (port 9999) | Trung bình |
+| **aggressive** | Như `full` nhưng nới trần số request | Có | Có | Cao nhất |
 
 ### Chạy CLI
 
@@ -1201,11 +1211,11 @@ Không có cách tiếp tục sau emergency stop.
 ┌──────────────────────────────────────────────┐
 │           WebProof — System Stats             │
 ├──────────────────────────────────────────────┤
-│  Python modules      : 14 (.py files)        │
-│  Test files           : 22                    │
-│  Test cases           : 336 (100% pass)       │
+│  Python modules      : 28 (.py files)        │
+│  Test files           : 50                    │
+│  Test cases           : 949 (100% pass)       │
 │  Payload files        : 22                    │
-│  Total payloads       : 2.390 (2.325 sau lọc) │
+│  Total payloads       : 2.385 (sau lọc an toàn)│
 │  Detector checks      : 22                    │
 │  Verifier oracles     : 19 (3 detector-only)  │
 │  CVSS templates       : 23 (incl. xss-stored)│
@@ -1217,11 +1227,11 @@ Không có cách tiếp tục sau emergency stop.
 │  Takeover fingerprints: 11                    │
 │  Dashboard pages      : 5                     │
 │  API endpoints        : 3                     │
-│  Dependencies         : 6 (httpx, pyyaml,     │
+│  Dependencies         : 7 (httpx, pyyaml,     │
 │                            pytest, selenium,  │
-│                            cvss, flask)       │
-│  Docker services      : 3 (DVWA, ZAP, App)   │
-│  Lines of code (est.) : ~3.500                │
+│                            cvss, flask, zap)  │
+│  Docker services      : 3 + 3 lab mục tiêu    │
+│  Lines of code        : 10.676 (webproof/)    │
 └──────────────────────────────────────────────┘
 ```
 

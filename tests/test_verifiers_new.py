@@ -312,10 +312,27 @@ def test_ssrf_chu_ky_nam_trong_payload_khong_verified():
     assert verdict == "unconfirmed"
 
 
-def test_ssrf_chu_ky_tu_noi_dung_file_van_verified():
-    """'root:' đến từ NỘI DUNG /etc/passwd thật (không nằm trong payload file:///etc/passwd)
-    → giữ nguyên verified (true positive)."""
+def test_ssrf_scheme_file_doc_duoc_passwd_van_khong_phai_ssrf():
+    """RED: payload 'file:///etc/passwd' đọc được /etc/passwd THẬT (body có 'root:x:0:0').
+    Đây là bằng chứng LFI/Path Traversal, KHÔNG phải SSRF: scheme file:// không khiến máy
+    chủ gửi request nào ra mạng. Oracle lfi + path-traversal đã verified đúng nhãn trên
+    cùng param đó, nên verified ở đây chỉ là bản sao sai nhãn.
+    (bWAPP 27/12: directory_traversal_1.php?page và rlfi.php?language.)"""
     probe = "file:///etc/passwd"
+    def handler(request):
+        if request.url.params.get("value", "") == probe:
+            return httpx.Response(200, text="root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:")
+        return httpx.Response(200, text="trang binh thuong")
+    verdict, finding_obj = run("ssrf", handler, payload=probe)
+    assert verdict == "unconfirmed"
+    assert finding_obj.verification["oracle"] == "local-scheme-not-a-network-request"
+
+
+def test_ssrf_scheme_mang_tra_ve_passwd_van_verified():
+    """Ranh giới của bản sửa trên: cùng chữ ký 'root:' nhưng probe là scheme MẠNG
+    (gopher:// tới cổng nội bộ) → máy chủ thật sự gửi request ra mạng → vẫn verified.
+    Test này chứng minh bản sửa chỉ loại scheme cục bộ, không làm thịt cả oracle."""
+    probe = "gopher://127.0.0.1:6379/_INFO"
     def handler(request):
         if request.url.params.get("value", "") == probe:
             return httpx.Response(200, text="root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:")

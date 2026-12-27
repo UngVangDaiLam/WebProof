@@ -26,7 +26,9 @@ _BODY_KWARGS = ("content", "data", "files", "json")
 # retry với kết nối mới KHÔNG bao giờ thành công, chỉ nhân 3 lần số log nhiễu và kéo dài
 # scan. Nguồn phát sinh phải được sửa tại chỗ (xem _detect_http_smuggling) thay vì retry.
 _RETRYABLE_TRANSPORT = (
-    httpx.RemoteProtocolError,  # server đóng kết nối không gửi response (HTTP/1.0 keep-alive) — chập chờn, retry hợp lý
+    httpx.RemoteProtocolError,  # server đóng kết nối giữa chừng — CÓ THỂ chập chờn (worker
+                                # Apache bị tái sinh...) nên vẫn đáng thử lại, TRỪ khi chính
+                                # request của ta cố tình sai framing — xem _is_framing_probe
     httpx.ConnectError,
     httpx.ReadError,
     httpx.WriteError,
@@ -34,6 +36,33 @@ _RETRYABLE_TRANSPORT = (
 )
 _SEND_MAX_TRIES = 3
 _SEND_RETRY_BACKOFF = 0.2  # giây, nhân dần theo số lần thử
+# Timeout là loại lỗi KHÁC HẲN: nó có nghĩa target đang khựng, và request trước đã ăn
+# trọn cửa sổ timeout rồi. Retry sau 0,2s là gửi lại vào GIỮA cơn khựng → hỏng tiếp.
+# Đo 27/12: 79 ReadTimeout → chỉ 23 ca (29%) hồi ở lần 2, 54 ca hỏng hẳn, kéo theo 5
+# bước verify bị bỏ (mất cả SQL Injection tại sqli_2.php — true positive). Chờ theo cấp
+# số nhân, nhân thêm hệ số back-off hiện tại, để lần thử sau rơi ra NGOÀI cơn khựng.
+_SEND_TIMEOUT_RETRY_BASE = 1.5   # giây
+_SEND_TIMEOUT_RETRY_MAX = 12.0   # trần, giữ cho lần quét không phình thời gian
+
+
+def _is_framing_probe(request: httpx.Request | None) -> bool:
+    """Request có CỐ TÌNH đặt framing mơ hồ không (Content-Length và Transfer-Encoding
+    cùng lúc)?
+
+    Đây đúng là định nghĩa của probe CL.TE / TE.TE mà ``_detect_http_smuggling`` gửi, và
+    không request bình thường nào đặt cả hai header này. Với những probe đó, việc máy chủ
+    **đóng kết nối chính là KẾT QUẢ ĐO** (Apache từ chối framing mơ hồ = hành vi đúng),
+    không phải sự cố vận chuyển → retry không bao giờ cứu được.
+
+    Số liệu bWAPP 27/12: 504 ca `[RETRY]` → 504 ca `[ERROR]`, tức **0% cứu được**; toàn bộ
+    là POST, đúng 7 ca/endpoint × ~72 endpoint = 14 probe framing của check http-smuggling.
+    Retry đẻ 1008 request thừa và 1512 dòng log đỏ khiến người đọc tưởng target sắp sập.
+    Xem nhật ký lỗi #48.
+    """
+    if request is None:
+        return False
+    headers = request.headers
+    return "transfer-encoding" in headers and "content-length" in headers
 
 # Status báo hiệu target quá tải (cho emergency stop). 500 KHÔNG nằm đây: đó là lỗi
 # ứng dụng trên input cụ thể, không phải dấu hiệu server sắp sập.
@@ -367,22 +396,34 @@ class ScopeGuard:
         #    RemoteProtocolError, hoặc read/connect reset) được THỬ LẠI với kết nối mới
         #    thay vì bỏ nguyên điểm chèn — đây là lỗi vận chuyển, không phải target từ chối.
         start = time.monotonic()
+        request: httpx.Request | None = None   # để nhánh except đọc được header đã gửi
         with self._concurrency_sem:
             for attempt in range(_SEND_MAX_TRIES):
                 try:
+                    # build_request Ở NGOÀI try: InvalidURL do CHÍNH url/params của ta
+                    # sai thì phải nổi lên, không được nuốt thành raw-send.
                     request = self._client.build_request(method, url, **kwargs)
                     try:
                         resp = self._client.send(request, follow_redirects=False)
-                    except httpx.RemoteProtocolError as e:
+                    except (httpx.RemoteProtocolError, httpx.InvalidURL, UnicodeError) as e:
                         # httpx 0.29 DỰNG next_request để kiểm tra Location NGAY CẢ khi
-                        # follow_redirects=False, nên Location dị dạng do trang phản chiếu
-                        # payload (IP bát phân '0177.0.0.1', CRLF...) khiến send() NÉM trước
-                        # khi trả response → ta mất response và cả CHECK bị bỏ (chính các
-                        # trang open-redirect/http_response_splitting/unvalidated_redir).
+                        # follow_redirects=False (_send_handling_redirects → _redirect_url),
+                        # nên Location dị dạng do trang phản chiếu payload khiến send() NÉM
+                        # TRƯỚC khi trả response → ta mất response và cả CHECK bị bỏ (chính
+                        # các trang open-redirect/http_response_splitting/unvalidated_redir).
+                        # Ba loại lỗi, cùng một nguyên nhân, nên cùng một cách xử:
+                        #   RemoteProtocolError — Location hỏng ở mức header (CRLF, IP bát phân)
+                        #   InvalidURL          — Location parse ra URL vô lý, vd payload
+                        #                         'O:8:"stdClass":0:{}' bị đọc thành scheme 'O'
+                        #                         → "path must be empty or begin with '/'"
+                        #   UnicodeError        — host trong Location không mã hoá IDNA được
+                        # RemoteProtocolError còn có nguyên nhân THẬT (server đóng kết nối),
+                        # nên nhánh đó vẫn lọc theo thông điệp rồi mới raw-send; hai loại kia
+                        # trong send() chỉ có thể đến từ việc dựng URL redirect.
+                        if isinstance(e, httpx.RemoteProtocolError) and "location header" not in str(e).lower():
+                            raise
                         # Lấy response THÔ qua transport (bỏ tầng dựng-redirect) để vòng lặp
                         # redirect tự xử Location dị dạng (join → InvalidURL → blocked-redirect).
-                        if "location header" not in str(e).lower():
-                            raise
                         resp = self._raw_redirect_send(request)
                     break
                 except httpx.LocalProtocolError as e:
@@ -399,6 +440,12 @@ class ScopeGuard:
                     return httpx.Response(status_code=0, request=httpx.Request(method, url))
                 except httpx.TransportError as e:
                     retryable = isinstance(e, _RETRYABLE_TRANSPORT)
+                    # Ngoại lệ: với probe framing mơ hồ của check http-smuggling, việc máy
+                    # chủ đóng kết nối CHÍNH LÀ kết quả đo, không phải lỗi vận chuyển →
+                    # retry không bao giờ cứu được (đo 504/504 ca hỏng). Xem _is_framing_probe.
+                    if retryable and isinstance(e, httpx.RemoteProtocolError) \
+                            and _is_framing_probe(request):
+                        retryable = False
                     if retryable and attempt < _SEND_MAX_TRIES - 1:
                         self._log_event("retry", method, str(url),
                                         reason=f"{type(e).__name__} (lần {attempt + 1}): {str(e)[:120]}")
@@ -408,15 +455,37 @@ class ScopeGuard:
                         if not isinstance(e, httpx.ProtocolError):
                             with self._state_lock:
                                 self._slow_down(type(e).__name__)
-                        self._sleep(_SEND_RETRY_BACKOFF * (attempt + 1))
+                        # Timeout = target đang khựng → chờ ĐỦ LÂU để lần thử sau rơi ra
+                        # ngoài cơn khựng, thay vì gửi lại ngay vào giữa nó. Các lỗi khác
+                        # (connect/read/write reset) là chập chờn tức thời → giữ nhịp
+                        # nhanh như cũ, không làm lần quét dài ra vô ích.
+                        if isinstance(e, httpx.TimeoutException):
+                            with self._state_lock:
+                                factor = self._backoff_factor
+                            delay = min(_SEND_TIMEOUT_RETRY_BASE * (2 ** attempt) * factor,
+                                        _SEND_TIMEOUT_RETRY_MAX)
+                        else:
+                            delay = _SEND_RETRY_BACKOFF * (attempt + 1)
+                        self._sleep(delay)
                         continue
                     with self._state_lock:
                         self._requests_sent += 1
-                        self._log_event("error", method, str(url),
-                                        reason=f"{type(e).__name__}: {str(e)[:120]}")
-                        # ProtocolError (Local/Remote) là artifact tái dùng connection,
-                        # KHÔNG phải target quá tải → không tính vào emergency stop.
-                        # Lỗi mạng thật (ConnectError/timeout) thì có.
+                        # Server đóng kết nối là CÂU TRẢ LỜI hợp lệ của target với một
+                        # request framing mơ hồ (probe http-smuggling), không phải sự cố
+                        # của ta. Ghi thành sự kiện riêng mức DEBUG thay vì [ERROR], để
+                        # log quét không còn 504 dòng đỏ làm người đọc tưởng target sắp
+                        # sập. Vẫn ghi đủ vào file nhật ký JSON để truy vết được.
+                        if isinstance(e, httpx.ProtocolError):
+                            logger.debug("[DISCONNECTED] %s %s — %s", method, redact_url(url),
+                                         str(e)[:100])
+                            self._log_event_file("disconnected", method, str(url),
+                                                 reason=f"{type(e).__name__}: {str(e)[:120]}")
+                        else:
+                            self._log_event("error", method, str(url),
+                                            reason=f"{type(e).__name__}: {str(e)[:120]}")
+                        # ProtocolError (Local/Remote) là câu trả lời của target cho một
+                        # request cụ thể, KHÔNG phải dấu hiệu target quá tải → không tính
+                        # vào emergency stop. Lỗi mạng thật (ConnectError/timeout) thì có.
                         self._record_outcome(failed=not isinstance(e, httpx.ProtocolError))
                         if not isinstance(e, httpx.ProtocolError):
                             self._slow_down(type(e).__name__)
@@ -446,7 +515,8 @@ class ScopeGuard:
 
     def _raw_redirect_send(self, request: httpx.Request) -> httpx.Response:
         """Gửi thẳng qua transport, BỎ tầng dựng-redirect của httpx (vốn ném
-        RemoteProtocolError khi Location dị dạng dù follow_redirects=False). Trả về
+        RemoteProtocolError/InvalidURL/UnicodeError khi Location dị dạng dù
+        follow_redirects=False — xem nhật ký lỗi #45 và #46). Trả về
         response redirect thô đã đọc body, để caller tự quyết (thường là trang
         open-redirect phản chiếu payload vào Location)."""
         resp = self._client._transport.handle_request(request)
@@ -543,9 +613,15 @@ class ScopeGuard:
             raise EmergencyStopError(self._halt_reason)
 
     def _log_event(self, event: str, method: str, url: str, **extra) -> None:
-        url = redact_url(url)
         if event != "sent":
-            logger.warning("[%s] %s %s %s", event.upper(), method, url, extra.get("reason", ""))
+            logger.warning("[%s] %s %s %s", event.upper(), method, redact_url(url),
+                           extra.get("reason", ""))
+        self._log_event_file(event, method, url, **extra)
+
+    def _log_event_file(self, event: str, method: str, url: str, **extra) -> None:
+        """Chỉ ghi vào file nhật ký JSON, KHÔNG in ra console. Dùng cho sự kiện cần
+        truy vết được nhưng không phải lỗi (vd target đóng kết nối với probe framing)."""
+        url = redact_url(url)
         if not self._log_path:
             return
         record = {

@@ -404,3 +404,74 @@ def test_redirect_location_ip_bat_phan_khong_lam_hong_check():
     resp = g.request("GET", "http://bwapp/http_response_splitting.php?url=0177.0.0.1")
     assert resp.status_code == 302
     assert resp.headers["location"] == loc
+
+
+def test_redirect_location_co_dau_hai_cham_khong_lam_hong_check():
+    """Location phản chiếu payload deserialization 'O:8:"stdClass":0:{}'. httpx đọc 'O:'
+    thành scheme nên _redirect_url() ném httpx.InvalidURL ("path must be empty or begin
+    with '/'") — KHÁC loại lỗi với test IP bát phân ở trên, nhưng cùng một chỗ: httpx dựng
+    redirect-request dù follow_redirects=False. Trước khi sửa, 12 check (lfi/rfi/
+    path-traversal/deserialization × 3 trang bWAPP) bị bỏ hẳn trong lần quét 27/12.
+    ScopeGuard phải trả CHÍNH response 302 thay vì để lỗi nổi lên."""
+    loc = 'O:8:"stdClass":0:{}'
+    def handler(request):
+        return httpx.Response(302, headers={"Location": loc})
+    g, _ = _guard(["bwapp:80"], handler=handler)
+    resp = g.request("GET", "http://bwapp/unvalidated_redir_fwd_1.php",
+                     params={"url": 'O:8:"stdClass":0:{}'})
+    assert resp.status_code == 302
+    assert resp.headers["location"] == loc
+
+
+def test_probe_framing_mo_ho_bi_dong_ket_noi_thi_khong_retry():
+    """Probe CL.TE của check http-smuggling (Content-Length VÀ Transfer-Encoding cùng
+    lúc): máy chủ đóng kết nối CHÍNH LÀ kết quả đo — Apache từ chối framing mơ hồ là
+    hành vi đúng — nên retry không bao giờ cứu được. Đo bWAPP 27/12: 504 ca retry →
+    504 ca vẫn hỏng (0%), đẻ 1008 request thừa và 1512 dòng log đỏ. Phải gửi ĐÚNG 1 lần."""
+    def handler(request):
+        raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+    g, seen = _guard(["bwapp:80"], handler=handler)
+    with pytest.raises(httpx.RemoteProtocolError):
+        g.request("POST", "http://bwapp/xss_post.php",
+                  headers={"Content-Length": "0", "Transfer-Encoding": "chunked"},
+                  content=b"0\r\n\r\n")
+    assert len(seen) == 1, f"phải gửi 1 lần, thực tế {len(seen)} lần"
+
+
+def test_request_binh_thuong_bi_dong_ket_noi_van_retry():
+    """Ranh giới của bản sửa trên: request BÌNH THƯỜNG (không tự đặt framing mơ hồ) bị
+    đóng kết nối thì vẫn có thể là chập chờn thật (worker Apache bị tái sinh giữa chừng)
+    → vẫn phải retry đủ 3 lần. Chỉ probe framing mới bị tắt retry."""
+    def handler(request):
+        raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+    g, seen = _guard(["bwapp:80"], handler=handler)
+    with pytest.raises(httpx.RemoteProtocolError):
+        g.request("GET", "http://bwapp/sqli_1.php?title=x")
+    assert len(seen) == 3, f"request thường phải thử 3 lần, thực tế {len(seen)}"
+
+
+def test_timeout_van_retry_va_cho_lau_hon_disconnect():
+    """Ranh giới của bản sửa trên: ReadTimeout nghĩa là target đang KHỰNG, vẫn phải
+    retry (3 lần) và phải chờ LÂU hơn nhiều so với lỗi chập chờn thường — nếu không,
+    lần thử sau rơi vào giữa cơn khựng và hỏng tiếp (27/12: 54/79 ca hỏng hẳn, kéo
+    theo mất verify SQL Injection tại sqli_2.php)."""
+    waits: list[float] = []
+    def handler(request):
+        raise httpx.ReadTimeout("timed out")
+    g, seen = _guard(["bwapp:80"], handler=handler, sleep=waits.append)
+    with pytest.raises(httpx.ReadTimeout):
+        g.request("GET", "http://bwapp/sqli_2.php?title=x")
+    assert len(seen) == 3, f"timeout phải thử 3 lần, thực tế {len(seen)}"
+    retry_waits = [w for w in waits if w > 0]
+    assert retry_waits, "phải có thời gian chờ giữa các lần thử"
+    assert max(retry_waits) >= 1.5, (
+        f"chờ lâu nhất {max(retry_waits)}s là quá ngắn cho một cơn khựng của target")
+
+
+def test_url_request_that_su_sai_van_phai_nem_invalidurl():
+    """Ranh giới của bản sửa trên: InvalidURL do CHÍNH url ta yêu cầu (không phải do
+    Location của target) vẫn phải nổi lên, không được nuốt thành raw-send. build_request
+    nằm NGOÀI try chính là để giữ ranh giới này."""
+    g, _ = _guard(["bwapp:80"])
+    with pytest.raises((httpx.InvalidURL, OutOfScopeError, UnicodeError)):
+        g.request("GET", 'http://bwapp\x00/x')

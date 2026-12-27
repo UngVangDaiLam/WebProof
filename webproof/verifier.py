@@ -64,6 +64,16 @@ _SSRF_INTERNAL_SIGNATURES = (
     'redis_version', 'mongodb', 'ssh-2.0', 'root:',
 )
 
+# Scheme ĐỌC TÀI NGUYÊN CỤC BỘ: không có request mạng nào xảy ra khi server xử lý chúng.
+# Lấy được nội dung file qua các scheme này là Local File Inclusion / Path Traversal,
+# KHÔNG phải SSRF — "Server-Side Request Forgery" theo định nghĩa đòi server tự GỬI một
+# REQUEST. Dùng để chặn oracle SSRF kết luận trên chính chữ ký nội dung file ('root:').
+# 'jar:file:' là cục bộ, nhưng 'jar:http:' vẫn là request mạng nên không nằm đây.
+_SSRF_LOCAL_SCHEMES = (
+    'file:', 'netdoc:', 'php:', 'phar:', 'zip:', 'rar:', 'ogg:', 'data:',
+    'expect:', 'glob:', 'compress.zlib:', 'compress.bzip2:', 'jar:file:',
+)
+
 
 def _content_after_nonce(text: str, nonce: str) -> str:
     """Nội dung mà entity XXE bung ra, ngay sau nonce trong phản hồi.
@@ -471,13 +481,23 @@ class Verifier:
         #    lộ chữ ký của dịch vụ chỉ-nội-bộ, NGOÀI chỗ echo probe, KHÔNG có trong baseline,
         #    và LẶP LẠI ổn định (loại trang lỗi/echo ngẫu nhiên).
         probe = finding.payload or "http://169.254.169.254/latest/meta-data/"
+        probe_l = probe.lower()
+        # Probe dùng scheme đọc tài nguyên CỤC BỘ không chứng minh được SSRF: server không
+        # gửi request nào cả. Đọc được /etc/passwd qua 'file:///etc/passwd' là LFI/Path
+        # Traversal, và oracle lfi + path-traversal đã xác minh ĐÚNG NHÃN trên CHÍNH param
+        # đó rồi; kết luận verified ở đây chỉ đẻ thêm một bản sao sai nhãn.
+        # (bWAPP 27/12: directory_traversal_1.php?page và rlfi.php?language — cả hai ra
+        #  'ssrf verified' với chữ ký 'root:' trong khi payload là file:///etc/passwd.)
+        if probe_l.startswith(_SSRF_LOCAL_SCHEMES):
+            finding.verification = {"oracle": "local-scheme-not-a-network-request",
+                                    "probe_scheme": probe_l.split(":", 1)[0] + ":"}
+            return "unconfirmed"
         baseline = _body(self._request(ip, "wp-ssrf-baseline")).lower()
         # Chữ ký NẰM TRONG chính payload (ví dụ 'instance-id' trong URL
         # .../meta-data/instance-id) KHÔNG bao giờ chứng minh được server fetch metadata:
         # server chỉ cần phản chiếu lại URL là trúng (bWAPP 3 FP redirect 27/12). Loại mọi
         # chữ ký là chuỗi con của payload (đã giải mã 2 lớp), chỉ giữ chữ ký đến từ NỘI DUNG
         # dịch vụ nội bộ thật (root:, redis_version, ssh-2.0, mongodb...).
-        probe_l = probe.lower()
         probe_decoded = unquote(unquote(probe_l))
         usable_sigs = [s for s in _SSRF_INTERNAL_SIGNATURES
                        if s not in probe_l and s not in probe_decoded]

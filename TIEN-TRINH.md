@@ -69,10 +69,14 @@ Config → Recon → Auth → Crawler → Detector + ZAP → Verifier → Report
 ### Dashboard (`dashboard/`)
 - `app.py` — Flask app, hiện tại render báo cáo tĩnh
 
-### Docs (`docs/`)
-- 14 file tài liệu từ `00-README.md` đến `13-reporter-va-cvss.md`
-- `DIEU-PHOI-AGENT.md` — quy trình điều phối (đọc trước khi làm)
-- `WEBPROOF-FULL-GUIDE.md` — hướng dẫn toàn diện
+### Docs (`docs/`) — gộp lại 27/12/2026
+- `00-README.md` — mục lục, nhật ký quyết định, thuật ngữ (**vào đây trước**)
+- `02-kien-truc-he-thong.md` — **tài liệu kiến trúc chính thức**: sơ đồ tổng thể, sơ đồ
+  từng tầng, ERD, vòng đời một phát hiện (file đem đi báo cáo)
+- `14-nhat-ky-loi-va-sua.md` — 49 lỗi + nguyên nhân gốc + "Lưu ý tránh đè"
+- Tham chiếu: `01`, `04`, `07`, `11`, `12`, `13`, `15`, `16`, `17`, `18`, `WEBPROOF-FULL-GUIDE.md`
+- `archive/` — tài liệu giai đoạn thiết kế (`03`, `05`, `06`, `08`, `09`, `10`,
+  `DIEU-PHOI-AGENT.md`, `BAO-CAO-TONG-QUAN.md`); giữ cho khoá luận, không còn hiệu lực
 
 ---
 
@@ -230,12 +234,12 @@ pytest tests/ --cov=webproof --cov-report=term-missing
 
 ## 8. QUY TẮC KHI TIẾP TỤC CÔNG VIỆC
 
-1. **Đọc CLAUDE.md và docs/DIEU-PHOI-AGENT.md trước** khi làm bất cứ gì.
+1. **Đọc `CLAUDE.md`, `docs/02-kien-truc-he-thong.md` và `docs/14-nhat-ky-loi-va-sua.md` trước** khi làm bất cứ gì. Mục "Lưu ý tránh đè" trong `14` là bắt buộc trước khi sửa `verifier.py`/`http_client.py`.
 2. **Mỗi improvement làm chậm và chắc** — code xong, viết test, chạy test riêng, chạy full suite.
 3. **Không breaking change** — thêm parameter optional với default giữ hành vi cũ.
 4. **Safety filter** — mọi payload mới phải qua `webproof/payloads.py:safety_filter()`.
 5. **Scope guard** — mọi HTTP request ra ngoài phải qua `ScopeGuard`.
-6. **Test count** — đảm bảo không giảm so với lần chạy trước (~323 tests expected).
+6. **Test count** — đảm bảo không giảm so với lần chạy trước (**949 test**, 27/12/2026).
 7. **Tiếng Việt** — giao tiếp với người dùng (Hiệp) bằng tiếng Việt. Code comment và docstring có thể tiếng Việt hoặc Anh.
 
 ---

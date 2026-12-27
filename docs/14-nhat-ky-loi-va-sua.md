@@ -972,10 +972,12 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
   s not in unquote(unquote(probe))]`. Chữ ký "tên đường dẫn metadata" tự bị loại; chỉ giữ
   chữ ký đến từ NỘI DUNG dịch vụ nội bộ (`root:`, `redis_version`, `ssh-2.0`, `mongodb`).
 - **Test (RED/GREEN):** `test_ssrf_chu_ky_nam_trong_payload_khong_verified` (code cũ verified
-  → FAIL), `test_ssrf_chu_ky_tu_noi_dung_file_van_verified` (giữ TP `root:`).
+  → FAIL), `test_ssrf_scheme_mang_tra_ve_passwd_van_verified` (giữ TP `root:`).
 - **Lưu ý tránh đè #4:** KHÔNG bỏ bước lọc `usable_sigs`. Chữ ký nằm trong payload không bao
-  giờ chứng minh được server fetch. Ghi nhận thêm: 2 ca `file://` thực chất là LFI (đọc file)
-  bị gán nhãn SSRF — là TP nên để lại; chuẩn hoá nhãn LFI/SSRF là việc của tầng detector.
+  giờ chứng minh được server fetch.
+- ⚠️ **Đã sửa lại ở [#47](#47--ssrf-gán-nhãn-sai-đọc-file-qua-file-bị-kết-luận-là-ssrf-):**
+  mục này từng kết luận "2 ca `file://` là TP nên để lại". Sai — phát hiện là thật nhưng
+  **nhãn sai và trùng với LFI**. Xem #47.
 
 ## #44 — NoSQL verified oan trên PHP: thiếu probe đối chứng khóa-ngoặc (tinh chỉnh #40) ✅
 
@@ -1016,6 +1018,113 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
   ném RemoteProtocolError sau 2 retry → FAIL; sau sửa trả 302 + Location).
 - **Lưu ý tránh đè #4:** KHÔNG bỏ `_raw_redirect_send` / nhánh bắt "location header". Giữ
   điều kiện chỉ-khi-"location header" để lỗi mạng thật vẫn được retry.
+
+## #46 — Location chứa dấu hai chấm (`O:8:"stdClass"`) vẫn làm httpx ném, bỏ 12 check ✅
+
+- **Phát hiện:** quét lại 27/12 (sau #45) vẫn còn **đúng 12 check** bị `bỏ qua check (lỗi
+  HTTP: InvalidURL)` — `lfi`, `rfi`, `path-traversal`, `deserialization` × 3 trang
+  `unvalidated_redir_fwd_1/2.php`, `http_response_splitting.php`. Fix #45 còn nguyên trong
+  code nhưng không chặn được ca này.
+- **Tái hiện (trên bWAPP thật, 3/3 trang):** gửi payload deserialization
+  `O:8:"stdClass":0:{}` vào param `url`/`ReturnUrl`. Trang dội nguyên văn vào `Location`.
+  httpx đọc `O:` thành **scheme** → `validate_path` ném
+  `InvalidURL: For absolute URLs, path must be empty or begin with '/'`.
+- **Gốc rễ (cùng chỗ với #45, khác loại exception):** traceback chỉ đúng
+  `_send_handling_redirects → _build_redirect_request → _redirect_url → copy_with`. Tức
+  httpx dựng redirect-request **dù `follow_redirects=False`**, y như #45, nhưng lần này ném
+  `httpx.InvalidURL` chứ không phải `RemoteProtocolError` — nên nhánh lọc theo chuỗi
+  "location header" của #45 không với tới.
+- **Sửa triệt để:** mở rộng except trong `_send` thành
+  `(httpx.RemoteProtocolError, httpx.InvalidURL, UnicodeError)`, cùng đi vào
+  `_raw_redirect_send`. Ba loại lỗi — một nguyên nhân (dựng URL redirect từ Location dị
+  dạng): `RemoteProtocolError` = hỏng mức header, `InvalidURL` = parse ra URL vô lý,
+  `UnicodeError` = host không mã hoá IDNA được. `RemoteProtocolError` vẫn giữ bộ lọc theo
+  thông điệp vì nó còn nguyên nhân thật (server đóng kết nối).
+- **Ranh giới:** `build_request` nằm **NGOÀI** try, nên `InvalidURL` do CHÍNH url/params của
+  ta sai vẫn nổi lên, không bị nuốt thành raw-send.
+- **Test (RED/GREEN):** `test_redirect_location_co_dau_hai_cham_khong_lam_hong_check` (code
+  cũ ném InvalidURL → FAIL) và `test_url_request_that_su_sai_van_phai_nem_invalidurl` (giữ
+  ranh giới trên).
+- **Lưu ý tránh đè #4:** KHÔNG thu hẹp except về mỗi `RemoteProtocolError`, và KHÔNG đưa
+  `build_request` vào trong try.
+
+## #47 — SSRF gán nhãn sai: đọc file qua `file://` bị kết luận là SSRF ✅
+
+- **Phát hiện:** quét lại 27/12 bWAPP, 2 ca `ssrf verified` với oracle
+  `internal-signature-reproduced`, chữ ký `root:` — tại `directory_traversal_1.php?page` và
+  `rlfi.php?language`, payload `file:///etc/passwd`. **Cùng param đó** đã có
+  `lfi verified` + `path-traversal verified`.
+- **Gốc rễ (nhãn sai, không phải phát hiện sai):** `root:` là chữ ký **nội dung file**, bị
+  xếp chung vào `_SSRF_INTERNAL_SIGNATURES`. Scheme `file://` **không khiến máy chủ gửi
+  request nào ra mạng** — theo định nghĩa, "Server-Side Request **Forgery**" đòi server tự
+  gửi một request. Đọc được `/etc/passwd` qua `file://` là LFI/Path Traversal; oracle `lfi`
+  và `path-traversal` đã xác minh ĐÚNG nhãn rồi, nên `verified` ở đây chỉ đẻ thêm một **bản
+  sao sai nhãn** (3 dòng báo cáo cho cùng 1 lỗ hổng, 1 dòng sai tên).
+- **Sửa triệt để:** thêm `_SSRF_LOCAL_SCHEMES` (`file:`, `netdoc:`, `php:`, `phar:`, `zip:`,
+  `data:`, `expect:`, `glob:`, `jar:file:`…) và chặn đầu `_verify_ssrf`: probe dùng scheme
+  đọc tài nguyên cục bộ → `unconfirmed`, oracle `local-scheme-not-a-network-request`. Đặt
+  TRƯỚC request baseline nên còn tiết kiệm được 1 request mỗi ca.
+- **Giữ true positive:** `jar:http:` vẫn là request mạng nên KHÔNG nằm trong danh sách; probe
+  không có scheme (`//127.0.0.1/`, `169.254.169.254/...`) cũng không bị chặn.
+- **Test (RED/GREEN):** `test_ssrf_scheme_file_doc_duoc_passwd_van_khong_phai_ssrf` (code cũ
+  verified → FAIL) và `test_ssrf_scheme_mang_tra_ve_passwd_van_verified` (cùng chữ ký `root:`
+  nhưng probe `gopher://127.0.0.1:6379/_INFO` → vẫn verified, chứng minh không làm thịt oracle).
+- **Sửa lại kết luận cũ:** mục #43 từng ghi "2 ca `file://` là TP nên để lại". Kết luận đó
+  **sai** — phát hiện là thật nhưng nhãn sai và trùng lặp. Mục này thay thế.
+- **Lưu ý tránh đè #4:** KHÔNG bỏ cổng chặn scheme cục bộ, và KHÔNG thêm `file:`/`php:` vào
+  nhánh cho phép. Nếu cần báo "SSRF qua file scheme", phải là subtype của LFI, không phải SSRF.
+
+## #48 — Retry `RemoteProtocolError` 0% hiệu quả: 1008 request thừa, 1512 dòng log giả ✅
+
+- **Phát hiện:** log quét lại 27/12 có **1512 dòng** `Server disconnected without sending a
+  response` — gấp 3 lần quét trước, trông như bWAPP sắp sập. Thống kê:
+  `[RETRY] lần 1 = 504` → `[ERROR] = 504`, tức **504/504 ca retry đều hỏng (0% cứu được)**.
+  DVWA: **0 ca / 27.640 request**; bWAPP: 1512 dòng / 101.136 request.
+- **Gốc rễ (lỗi tất định, không chập chờn):** toàn bộ là **POST, đúng 7 ca/endpoint × ~72
+  endpoint**. Đó chính là probe của check `http-smuggling`: 1 probe CL.TE + 13 biến thể
+  `Transfer-Encoding` trong `payloads/http-smuggling.txt`, gửi `Content-Length` và
+  `Transfer-Encoding` cùng lúc. **Apache đóng kết nối là phản hồi ĐÚNG** với framing mơ hồ —
+  đó là **kết quả đo**, không phải sự cố vận chuyển, nên retry không thể cứu.
+- **Sửa triệt để (có cân nhắc, không cắt bừa):** lần sửa đầu định bỏ hẳn
+  `httpx.RemoteProtocolError` khỏi `_RETRYABLE_TRANSPORT`, nhưng **2 test có sẵn đỏ ngay**
+  (`test_retries_remote_protocol_error_then_succeeds`, `test_gives_up_after_max_retries_on_transport_error`)
+  — và chúng **đúng**: một cú disconnect trên request bình thường *có thể* chập chờn thật
+  (worker Apache bị tái sinh giữa chừng). Nên sửa chính xác hơn: thêm `_is_framing_probe()`
+  — request có **cả** `Content-Length` lẫn `Transfer-Encoding` (đúng định nghĩa probe
+  CL.TE/TE.TE, không request bình thường nào đặt cả hai) → **chỉ** loại retry cho những
+  request đó. Đồng thời ghi `ProtocolError` thành sự kiện riêng `disconnected` mức DEBUG
+  (helper `_log_event_file`) thay vì `[ERROR]` mức WARNING; vẫn ghi đủ vào nhật ký JSON.
+- **Hiệu quả:** bỏ 1008 request thừa, log quét không còn 504 dòng đỏ gây hiểu nhầm, mà
+  **vẫn giữ lưới an toàn** cho disconnect chập chờn thật. **Không mất kết quả nào** —
+  `_detect_http_smuggling` vốn đã bắt exception và `continue`.
+- **Test (RED/GREEN):** `test_probe_framing_mo_ho_bi_dong_ket_noi_thi_khong_retry` (code cũ
+  gửi 3 lần → FAIL) và `test_request_binh_thuong_bi_dong_ket_noi_van_retry` (giữ ranh giới:
+  request thường vẫn thử đủ 3 lần). Hai test cũ nói trên vẫn xanh.
+- **Lưu ý tránh đè #4:** KHÔNG bỏ `_is_framing_probe` và KHÔNG mở rộng nó thành "mọi
+  RemoteProtocolError". Hai test cũ chính là hàng rào: nếu sửa sai hướng, chúng sẽ đỏ.
+  Nhánh "location header" của #45/#46 nằm **trước** chỗ này trong `_send`, không bị ảnh hưởng.
+
+## #49 — Retry timeout chỉ chờ 0,2s: gửi lại vào giữa cơn khựng, mất true positive ✅
+
+- **Phát hiện:** 79 `ReadTimeout` → chỉ **23 ca (29%) hồi** ở lần thử 2 → **54 ca hỏng hẳn**,
+  kéo theo **5 bước verify bị bỏ**, trong đó có **SQL Injection tại `sqli_2.php`** (lab SQLi
+  thật của bWAPP → mất một true positive) và `phpi.php`. `directory_traversal_2.php` ra
+  **0 finding** dù là lab path-traversal thật.
+- **Gốc rễ (nhịp retry sai loại lỗi):** log cho thấy timeout **nổ đồng loạt trong ~20 dòng**
+  trên 6-7 trang khác nhau cùng lúc (`phpi`, `sqli_2`, `xss_eval`, `directory_traversal_2`,
+  `smgmt_admin_portal`, `xss_ajax_1-2`) → không phải trang nào chậm, mà **cả bWAPP khựng
+  một lúc**. Mà `_sleep(_SEND_RETRY_BACKOFF * (attempt+1))` = 0,2s rồi 0,4s: cả 3 lần thử
+  nằm gọn trong cơn khựng. Back-off của ScopeGuard có giãn nhịp (x2.2 → x8.0) nhưng đó là
+  khoảng cách giữa các request MỚI, không áp cho retry của CHÍNH request đang hỏng.
+- **Sửa triệt để:** tách nhịp retry theo loại lỗi. `httpx.TimeoutException` → chờ
+  `min(1.5 × 2^lần × hệ_số_backoff, 12s)`: lần thử sau rơi ra ngoài cơn khựng. Các lỗi chập
+  chờn tức thời khác (connect/read/write reset) giữ nhịp nhanh 0,2/0,4s như cũ để không kéo
+  dài lần quét vô ích.
+- **Test (RED/GREEN):** `test_timeout_van_retry_va_cho_lau_hon_disconnect` (code cũ chờ tối đa
+  0,4s → FAIL; sau sửa ≥1,5s, vẫn đủ 3 lần thử).
+- **Lưu ý tránh đè #4:** KHÔNG gộp lại thành một công thức chờ chung cho mọi loại lỗi. Timeout
+  và disconnect là hai loại lỗi ngược nhau: một cái đã ăn trọn cửa sổ chờ, một cái trả lời
+  tức thì. Giữ trần 12s để lần quét không phình thời gian.
 
 ---
 
