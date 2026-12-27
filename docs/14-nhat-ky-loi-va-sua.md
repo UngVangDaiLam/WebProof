@@ -955,6 +955,45 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 - **Lưu ý tránh đè #4:** KHÔNG quay lại `marker in str(response.headers)`. Giữ kiểm theo
   TÊN header (`.keys()`).
 
+
+## #43 — SSRF verified oan: chữ ký nằm trong chính URL payload (tinh chỉnh #37) ✅
+
+- **Phát hiện:** quét 27/12 bWAPP báo 5 SSRF verified. Soi `exchange`: 3 ca
+  (`unvalidated_redir_fwd_1/2.php`, `http_response_splitting.php`) payload
+  `http://169.254.169.254/latest/meta-data/instance-id` → chữ ký `instance-id` khớp,
+  nhưng server chỉ **nhắc/phản chiếu lại URL**, KHÔNG fetch metadata. (2 ca còn lại
+  `file:///etc/passwd` là đọc file THẬT — `root:x:0:0` trong body — giữ nguyên verified.)
+- **Gốc rễ (tín hiệu không đặc hiệu):** chữ ký như `instance-id` LUÔN nằm sẵn trong URL
+  payload (vì ta request đúng đường dẫn đó). `marker_beyond_echo` so ngữ cảnh đứng trước
+  marker, nhưng khi server biến dạng/giải mã URL thì ngữ cảnh lệch → coi là "ngoài echo" →
+  verified oan.
+- **Sửa triệt để:** loại khỏi tập chữ ký mọi dấu hiệu là **chuỗi con của payload** (giải mã
+  2 lớp): `usable_sigs = [s for s in _SSRF_INTERNAL_SIGNATURES if s not in probe và
+  s not in unquote(unquote(probe))]`. Chữ ký "tên đường dẫn metadata" tự bị loại; chỉ giữ
+  chữ ký đến từ NỘI DUNG dịch vụ nội bộ (`root:`, `redis_version`, `ssh-2.0`, `mongodb`).
+- **Test (RED/GREEN):** `test_ssrf_chu_ky_nam_trong_payload_khong_verified` (code cũ verified
+  → FAIL), `test_ssrf_chu_ky_tu_noi_dung_file_van_verified` (giữ TP `root:`).
+- **Lưu ý tránh đè #4:** KHÔNG bỏ bước lọc `usable_sigs`. Chữ ký nằm trong payload không bao
+  giờ chứng minh được server fetch. Ghi nhận thêm: 2 ca `file://` thực chất là LFI (đọc file)
+  bị gán nhãn SSRF — là TP nên để lại; chuẩn hoá nhãn LFI/SSRF là việc của tầng detector.
+
+## #44 — NoSQL verified oan trên PHP: thiếu probe đối chứng khóa-ngoặc (tinh chỉnh #40) ✅
+
+- **Phát hiện:** quét 27/12 DVWA (không có MongoDB) báo **7 NoSQL verified**
+  (`login.php` password, `security.php`, `xss_s.php`...), payload `[$ne]=`, `[$lt]=~`.
+- **Gốc rễ (hành vi khác ≠ toán tử Mongo):** DVWA tắt `display_errors` nên không có cảnh báo
+  PHP để `_PHP_ARRAY_RE` loại. PHP **array-hoá mọi khóa ngoặc** → `[$ne]=` cho trang dài hơn
+  `[$eq]=nonce` → điều kiện cũ `len(ne)>len(eq)+50` đủ để verified. Nhưng đó chỉ là PHP coi
+  param thành mảng, KHÔNG phải Mongo diễn giải `$ne`.
+- **Sửa triệt để:** thêm **probe đối chứng khóa-ngoặc-KHÔNG-phải-toán-tử** `[wpzz]=`. Đòi
+  `$ne` rộng hơn hẳn CẢ `[$eq]=nonce` LẪN `[wpzz]=` (`operator_interpreted = all(len(ne) >
+  len(ctl)+50)`). PHP array-hoá `[$ne]` và `[wpzz]` y hệt → `ne ~ ctl` → loại; Mongo thì
+  `$ne` match-all rộng hơn khóa bịa (match-none) → giữ.
+- **Test (RED/GREEN):** `test_nosqli_param_php_array_moi_khoa_ngoac_khong_verified` (code cũ
+  verified → FAIL), `test_nosqli_param_mongo_that_verified` vẫn verified.
+- **Lưu ý tránh đè #4:** KHÔNG bỏ probe `[wpzz]` / điều kiện `operator_interpreted`. Chênh
+  độ dài `$ne` vs `$eq` KHÔNG đặc hiệu cho Mongo trên app PHP.
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan

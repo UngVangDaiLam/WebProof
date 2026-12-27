@@ -296,3 +296,48 @@ def test_crlf_marker_chi_trong_value_khong_verified(monkeypatch):
         return httpx.Response(200, headers={"x-reflected-genre": "rock X-WP-fixed:verified"})
     verdict, _ = run("crlf", handler)
     assert verdict == "unconfirmed"
+
+
+# --- SSRF: chữ ký nằm trong payload không chứng minh được fetch (bWAPP 3 FP redirect 27/12) ---
+
+def test_ssrf_chu_ky_nam_trong_payload_khong_verified():
+    """RED: 'instance-id' nằm sẵn trong URL payload .../meta-data/instance-id. Server chỉ
+    nhắc lại tên đó (không fetch metadata) → KHÔNG được verified."""
+    probe = "http://169.254.169.254/latest/meta-data/instance-id"
+    def handler(request):
+        if request.url.params.get("value", "") == probe:
+            return httpx.Response(200, text="<h1>instance-id lookup failed</h1>")
+        return httpx.Response(200, text="trang binh thuong")
+    verdict, _ = run("ssrf", handler, payload=probe)
+    assert verdict == "unconfirmed"
+
+
+def test_ssrf_chu_ky_tu_noi_dung_file_van_verified():
+    """'root:' đến từ NỘI DUNG /etc/passwd thật (không nằm trong payload file:///etc/passwd)
+    → giữ nguyên verified (true positive)."""
+    probe = "file:///etc/passwd"
+    def handler(request):
+        if request.url.params.get("value", "") == probe:
+            return httpx.Response(200, text="root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:")
+        return httpx.Response(200, text="trang binh thuong")
+    verdict, finding_obj = run("ssrf", handler, payload=probe)
+    assert verdict == "verified"
+    assert finding_obj.verification["signature"] == "root:"
+
+
+# --- NoSQL: PHP array-hoá mọi khóa ngoặc như nhau → cần probe đối chứng (DVWA 7 FP 27/12) ---
+
+def test_nosqli_param_php_array_moi_khoa_ngoac_khong_verified():
+    """RED: DVWA/PHP không bật display_errors. [$ne], [$eq]=nonce và khóa-ngoặc-bịa [wpzz]
+    đều bị PHP array-hoá: [$ne] dài hơn [$eq]=nonce NHƯNG ~ [wpzz]. Oracle cũ verified chỉ
+    nhờ ne>eq; oracle mới đòi ne>ctl (toán tử thật sự được diễn giải) → loại."""
+    long_array = "Array output " + ("z" * 400)
+    def handler(request):
+        val = request.url.params.get("value", "")
+        if "$eq" in val:
+            return httpx.Response(200, text="none")          # match-none, ngắn
+        if "$ne" in val or "[" in val:                        # [$ne]= và [wpzz]= đều array
+            return httpx.Response(200, text=long_array)
+        return httpx.Response(200, text="one record")
+    verdict, _ = run("nosqli", handler)
+    assert verdict == "unconfirmed"

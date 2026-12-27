@@ -15,7 +15,7 @@ import threading
 import time
 from datetime import datetime, timezone
 from typing import Callable
-from urllib.parse import quote, quote_plus, urlencode
+from urllib.parse import quote, quote_plus, unquote, urlencode
 import html as _html
 
 import httpx
@@ -472,12 +472,21 @@ class Verifier:
         #    và LẶP LẠI ổn định (loại trang lỗi/echo ngẫu nhiên).
         probe = finding.payload or "http://169.254.169.254/latest/meta-data/"
         baseline = _body(self._request(ip, "wp-ssrf-baseline")).lower()
+        # Chữ ký NẰM TRONG chính payload (ví dụ 'instance-id' trong URL
+        # .../meta-data/instance-id) KHÔNG bao giờ chứng minh được server fetch metadata:
+        # server chỉ cần phản chiếu lại URL là trúng (bWAPP 3 FP redirect 27/12). Loại mọi
+        # chữ ký là chuỗi con của payload (đã giải mã 2 lớp), chỉ giữ chữ ký đến từ NỘI DUNG
+        # dịch vụ nội bộ thật (root:, redis_version, ssh-2.0, mongodb...).
+        probe_l = probe.lower()
+        probe_decoded = unquote(unquote(probe_l))
+        usable_sigs = [s for s in _SSRF_INTERNAL_SIGNATURES
+                       if s not in probe_l and s not in probe_decoded]
 
         def _hit() -> str | None:
             text = _body(self._request(ip, probe)).lower()
-            return next((sig for sig in _SSRF_INTERNAL_SIGNATURES
+            return next((sig for sig in usable_sigs
                          if sig in text and sig not in baseline
-                         and marker_beyond_echo(text, sig, probe.lower())), None)
+                         and marker_beyond_echo(text, sig, probe_l)), None)
 
         first = _hit()
         if first and _hit() == first:
@@ -578,9 +587,11 @@ class Verifier:
         normal_body = _body(self._request(ip, ip.params.get(ip.param, "1")))
         ne_bodies: list[str] = []
         eq_bodies: list[str] = []
+        ctl_bodies: list[str] = []
         for _ in range(reps):
             ne = self._request(ip, "[$ne]=")
             eq = self._request(ip, f"[$eq]={nonce}")
+            ctl = self._request(ip, "[wpzz]=")   # khóa ngoặc KHÔNG phải toán tử Mongo
             ne_body = _body(ne)
             if (ne.status_code >= 400
                     or _SQL_ENGINE_RE.search(ne_body)
@@ -589,11 +600,18 @@ class Verifier:
                 return "unconfirmed"          # backend SQL/PHP, không phải toán tử NoSQL
             ne_bodies.append(ne_body)
             eq_bodies.append(_body(eq))
+            ctl_bodies.append(_body(ctl))
+        # $ne (match-all) phải rộng hơn $eq=nonce (match-none) — nhưng CHỪNG ĐÓ CHƯA ĐỦ:
+        # PHP array-hoá MỌI khóa ngoặc như nhau nên [$ne]= cũng khác baseline (DVWA 7 FP
+        # 27/12). Đòi thêm: $ne phải rộng hơn hẳn khóa-ngoặc-bịa [wpzz]= — tức toán tử THẬT
+        # SỰ được Mongo diễn giải, chứ không phải PHP chỉ coi param thành mảng. Nếu $ne ~
+        # [wpzz] thì là PHP-array → loại.
         broadened = all(len(n) > len(e) + 50 for n, e in zip(ne_bodies, eq_bodies))
+        operator_interpreted = all(len(n) > len(c) + 50 for n, c in zip(ne_bodies, ctl_bodies))
         stable = all(_similarity(ne_bodies[0], n) >= 0.90 for n in ne_bodies[1:])
         reacts = (any(abs(len(n) - len(normal_body)) > 50 for n in ne_bodies)
                   or any(abs(len(e) - len(normal_body)) > 50 for e in eq_bodies))
-        if broadened and stable and reacts:
+        if broadened and operator_interpreted and stable and reacts:
             finding.verification = {"oracle": "operator-differential:ne-vs-eq", "repetitions": reps}
             return "verified"
         return "unconfirmed"
