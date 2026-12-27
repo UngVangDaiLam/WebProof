@@ -495,8 +495,10 @@ class Verifier:
         # nhất là khi kèm Allow-Credentials (đọc được dữ liệu có phiên của nạn nhân).
         if acao == evil:
             finding.verification = {"oracle": "origin-reflection", "acao": acao, "allow_credentials": acac}
-            finding.evidence = ("CORS: máy chủ phản chiếu Origin tùy ý"
-                                + (" KÈM Allow-Credentials: true" if acac else ""))
+            if acac:
+                finding.evidence = "CORS: máy chủ phản chiếu Origin tùy ý kèm Allow-Credentials true"
+            else:
+                finding.evidence = "CORS: máy chủ phản chiếu Origin tùy ý"
             return "verified"
         # WILDCARD '*' KHÁC phản chiếu: không dội theo Origin, và '*' + credentials bị
         # trình duyệt chặn nên tác động thường thấp. Gán ĐÚNG nhãn (trước đây gán nhầm
