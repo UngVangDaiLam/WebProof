@@ -1204,6 +1204,37 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
   retry tối đa, hoặc probe phải tuyệt đối không retry. Nếu sau này nâng
   `_SEND_TIMEOUT_RETRY_MAX` thì kiểm lại ràng buộc này. Và KHÔNG bỏ POST đối chứng.
 
+## #52 — Quét cả một lượt 3 lab trên CODE CŨ mà không biết ✅
+
+> Không phải bug trong sản phẩm, mà là **lỗi quy trình** — và nó tốn nhiều giờ hơn mọi
+> bug code trong ngày, suýt dẫn tới kết luận sai về chất lượng bản sửa.
+
+- **Phát hiện:** sau khi sửa #46–#49, chạy trọn một lượt 3 lab để xác nhận. Log cho ra
+  **những con số y hệt lượt trước**: 12 check bị bỏ vì `InvalidURL` (đúng 4 check × 3 trang
+  như cũ), 504 vs 513 `RemoteProtocolError`. Suýt kết luận "bản sửa #46 không ăn" và đi
+  truy ngược một lỗi không tồn tại — đã mất khá nhiều công tái hiện offline (332 payload,
+  2.586 URL replay từ log) mà không ca nào nổ, đúng như code đã sửa thì phải thế.
+- **Gốc rễ:** `Dockerfile` dùng `COPY . .` và `docker-compose.yml` chỉ mount
+  `./output:/app/output` → **mã nguồn nằm TRONG image**. Sửa file trên host mà không
+  `docker compose build` thì container vẫn chạy bản cũ. Image khi đó build từ **14:43**,
+  không chứa fix nào. Kiểm bằng cách hỏi thẳng container:
+  ```bash
+  docker exec webproof-webproof-1 grep -c "_SSRF_LOCAL_SCHEMES" /app/webproof/verifier.py
+  ```
+- **Một cái bẫy phụ đã sập ngay trong lúc truy:** lần kiểm đầu tôi `grep -c` một chuỗi
+  cũng xuất hiện trong **dòng chú thích**, nên nó trả về 1 và tôi tưởng fix đã có trong
+  image. Phải grep đúng **dòng code**, hoặc grep nhiều fix một lượt rồi đối chiếu.
+- **Sửa triệt để:** `scripts/scan-ba-lab.sh` nay **chặn cứng** — so thời điểm build image
+  với file nguồn mới nhất (`webproof/`, `scripts/`, `payloads/`, `requirements.txt`,
+  `Dockerfile`), và `exit 2` kèm hướng dẫn rebuild nếu image cũ hơn. Ghi chú suông ở phần
+  `DÙNG` của script (vốn đã có từ trước: *"SAU KHI đã rebuild"*) rõ ràng là **không đủ**.
+  Cố ý quét bản cũ để đối chứng: `WEBPROOF_BO_QUA_KIEM_IMAGE=1`.
+- **Sửa kèm:** dòng log `bỏ qua check` trước đây chỉ in **tên** loại ngoại lệ, giấu mất
+  thông điệp — chính nó làm việc truy #46 tốn công. Nay in cả `str(e)[:200]`.
+- **Lưu ý tránh đè #4:** KHÔNG sửa `scripts/scan-ba-lab.sh` **trong lúc nó đang chạy** —
+  bash đọc script theo từng đoạn, chèn thêm dòng ở đầu làm lệch offset và kết thúc bằng
+  một mã thoát vô nghĩa (đã gặp: `EXIT=2` dù cả 3 lab đều báo XONG).
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan
