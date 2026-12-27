@@ -1077,9 +1077,13 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 ## #48 — Retry `RemoteProtocolError` 0% hiệu quả: 1008 request thừa, 1512 dòng log giả ✅
 
 - **Phát hiện:** log quét lại 27/12 có **1512 dòng** `Server disconnected without sending a
-  response` — gấp 3 lần quét trước, trông như bWAPP sắp sập. Thống kê:
+  response`, trông như bWAPP sắp sập. Thống kê:
   `[RETRY] lần 1 = 504` → `[ERROR] = 504`, tức **504/504 ca retry đều hỏng (0% cứu được)**.
   DVWA: **0 ca / 27.640 request**; bWAPP: 1512 dòng / 101.136 request.
+- **Không phải lỗi mới:** lần quét trước đó có **513** `[ERROR] RemoteProtocolError`, lần
+  này **504** — gần như y hệt (chênh vì lần trước quét cả Juice Shop). Lỗi này đã có **từ
+  commit đầu** `e297e15`, chỉ là trước nay chưa ai đối chiếu số `[RETRY]` với số `[ERROR]`
+  để thấy nó cứu được 0%.
 - **Gốc rễ (lỗi tất định, không chập chờn):** toàn bộ là **POST, đúng 7 ca/endpoint × ~72
   endpoint**. Đó chính là probe của check `http-smuggling`: 1 probe CL.TE + 13 biến thể
   `Transfer-Encoding` trong `payloads/http-smuggling.txt`, gửi `Content-Length` và
