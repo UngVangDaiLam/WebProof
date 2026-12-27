@@ -40,6 +40,16 @@ def _similarity(left: str, right: str) -> float:
 
 _SQL_ENGINE_RE = re.compile(r'mysql|mariadb|postgre|sqlite|mssql|sql syntax|sqlstate', re.I)
 
+# Chữ ký TRANG LỖI SQL (khác _SQL_ENGINE_RE vốn gồm cả tên engine có thể xuất hiện
+# vô hại). Dùng để loại ca 'nonce nằm trong thông báo lỗi cú pháp' khỏi UNION: đó là
+# phản chiếu-trong-lỗi, KHÔNG phải UNION chạy (bWAPP trả HTTP 200 kèm lỗi inline).
+_SQL_ERROR_RE = re.compile(
+    r'you have an error in your sql|sql syntax|sqlstate|'
+    r'unclosed quotation mark|incorrect syntax near|'
+    r'quoted string not properly terminated|unterminated quoted string|'
+    r'unrecognized token|ora-\d{5}|mysql_fetch|pg_query|sqlite3',
+    re.I)
+
 # Chữ ký của dịch vụ CHỈ-nội-bộ: nếu xuất hiện trong phản hồi (ngoài chỗ echo probe,
 # không có trong baseline, lặp lại ổn định) thì chứng tỏ server ĐÃ thật sự gọi tới
 # tài nguyên nội bộ — bằng chứng SSRF không cần OOB. Giữ đồng bộ với scanner._detect_ssrf.
@@ -613,7 +623,13 @@ class Verifier:
                     # dẫn (vd trang chuyển hướng → 404 của Apache), không phải SQL.
                     if response.status_code != 200:
                         continue
-                    if marker_beyond_echo(_body(response), nonce, payload):
+                    body = _body(response)
+                    # ... và nonce nằm trong THÔNG BÁO LỖI SQL (câu truy vấn bị in lại
+                    # kèm lỗi cú pháp) cũng KHÔNG phải UNION chạy — là phản chiếu trong
+                    # lỗi. bWAPP trả HTTP 200 kèm lỗi inline nên lọt qua check status.
+                    if _SQL_ERROR_RE.search(body):
+                        continue
+                    if marker_beyond_echo(body, nonce, payload):
                         return {
                             "method": "union-marker",
                             "oracle": "unique-marker-in-response",

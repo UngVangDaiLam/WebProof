@@ -870,6 +870,27 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 - **Lưu ý tránh đè #4:** KHÔNG quay lại dùng trung bình mẫu. Giữ cả sàn LẪN trần
   (bỏ trần thì ca stall 98s lại lọt).
 
+
+## #39 — Verifier SQLi UNION: nonce trong thông báo lỗi SQL bị coi là UNION chạy ✅
+
+- **Phát hiện:** soát tay 26/12 — bWAPP có **7 mục SQLi `verified` gắn nhãn UNION**
+  (`sqli_1/2/3/6/7/13`, `xss_login`) nhưng marker chỉ nằm trong **thông báo lỗi cú
+  pháp MySQL**, không phải kết quả truy vấn.
+- **Gốc rễ (chung, cùng họ #27/#28 "bằng chứng từ trang lỗi"):** `_verify_sqli_union`
+  chỉ loại response `status != 200`. Nhưng **bWAPP trả HTTP 200 kèm lỗi SQL inline**,
+  câu lỗi in lại truy vấn kèm nonce ở vị trí khác chỗ echo → `marker_beyond_echo`=True
+  → kết luận UNION chạy. `_SQL_ENGINE_RE` có sẵn nhưng union **không dùng**.
+- **Sửa triệt để:** thêm `_SQL_ERROR_RE` (chữ ký TRANG LỖI SQL đa engine: "sql syntax",
+  "sqlstate", "unclosed quotation mark", "ora-NNNNN", "unterminated quoted string"…,
+  tách khỏi `_SQL_ENGINE_RE` vốn gồm tên engine có thể xuất hiện vô hại). Trong
+  `_verify_sqli_union`, sau check status 200, **bỏ qua response nếu `_SQL_ERROR_RE`
+  khớp** → nonce-trong-lỗi không còn là UNION.
+- **Test (RED/GREEN đã kiểm):** `test_union_marker_in_sql_error_page_http200_is_not_sqli`
+  (handler trả HTTP 200 + lỗi MySQL chứa nonce ngoài echo; code cũ → verified → FAIL).
+- **Lưu ý tránh đè #4:** KHÔNG bỏ bước `_SQL_ERROR_RE` trong union. Giữ `_SQL_ERROR_RE`
+  tách riêng với `_SQL_ENGINE_RE` (đừng gộp — gộp dễ loại nhầm trang UNION thật chỉ vì
+  có chữ "mysql").
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan

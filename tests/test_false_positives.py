@@ -151,6 +151,42 @@ def test_union_oracle_requires_status_200():
     guard.close()
 
 
+def test_union_marker_in_sql_error_page_http200_is_not_sqli():
+    """bWAPP trả HTTP 200 kèm lỗi cú pháp SQL inline, câu lỗi chứa nonce ở vị trí KHÁC
+    chỗ payload in lại → marker_beyond_echo=True nhưng KHÔNG phải UNION chạy.
+
+    Tái hiện 7 ca SQLi 'verified' sai trên bWAPP (26/12). Chỉ bộ lọc _SQL_ERROR_RE mới
+    chặn được ca này (status vẫn 200, marker vẫn beyond-echo).
+    """
+    import re as _re
+    import httpx
+
+    from webproof.http_client import ScopeGuard
+    from webproof.models import Finding
+
+    def handler(request):
+        value = request.url.params.get("id", "")
+        m = _re.search(r"WPUNION_[0-9a-f]+", value)
+        if m:
+            nonce = m.group(0)
+            # Nonce đứng sau "near '" — ngữ cảnh khác chỗ echo ("SELECT '") → beyond-echo.
+            return httpx.Response(200, text=(
+                "Error: You have an error in your SQL syntax; check the manual that "
+                "corresponds to your MariaDB server version for the right syntax to use "
+                "near '%s'-- ' at line 1" % nonce))
+        return httpx.Response(200, text="ordinary page")
+
+    guard = ScopeGuard(["t.test"], rate_limit=1000,
+                       transport=httpx.MockTransport(handler), sleep=lambda _: None)
+    finding = Finding(vuln_type="SQL Injection", subtype="union-based", check_id="sqli",
+                      url="http://t.test/item", method="GET", param="id", payload="'",
+                      status="suspected", severity="", evidence="signal", source="webproof-detector",
+                      detected_at="2026-12-26T00:00:00+00:00")
+    ip = InjectionPoint("http://t.test/item", "GET", "id", {"id": "1"}, "url-query")
+    assert Verifier(guard, max_union_columns=1).verify(finding, ip) == "unconfirmed"
+    guard.close()
+
+
 def test_ssrf_signature_inside_the_probe_is_not_ssrf():
     """'instance-id' là MỘT PHẦN của probe metadata AWS, nên trang in lại là đủ khớp.
 
