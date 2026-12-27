@@ -40,6 +40,14 @@ def _similarity(left: str, right: str) -> float:
 
 _SQL_ENGINE_RE = re.compile(r'mysql|mariadb|postgre|sqlite|mssql|sql syntax|sqlstate', re.I)
 
+# Chữ ký của dịch vụ CHỈ-nội-bộ: nếu xuất hiện trong phản hồi (ngoài chỗ echo probe,
+# không có trong baseline, lặp lại ổn định) thì chứng tỏ server ĐÃ thật sự gọi tới
+# tài nguyên nội bộ — bằng chứng SSRF không cần OOB. Giữ đồng bộ với scanner._detect_ssrf.
+_SSRF_INTERNAL_SIGNATURES = (
+    'ami-id', 'instance-id', 'iam/security-credentials', 'computemetadata',
+    'redis_version', 'mongodb', 'ssh-2.0', 'root:',
+)
+
 
 def _content_after_nonce(text: str, nonce: str) -> str:
     """Nội dung mà entity XXE bung ra, ngay sau nonce trong phản hồi.
@@ -435,14 +443,30 @@ class Verifier:
         return "unconfirmed"
 
     def _verify_ssrf(self, finding: Finding, ip: InjectionPoint) -> str:
+        # 1) OOB callback: bằng chứng mạnh nhất — server THẬT SỰ gọi ra ngoài tới ta.
         if self.oob_listener:
             token = f"WPOOB_{secrets.token_hex(8)}"; callback = self.oob_listener.generate_callback_url(token)
             self._request(ip, callback); time.sleep(3)
             if self.oob_listener.has_token(token):
                 finding.verification = {"oracle": "oob-callback", "token": token}; return "verified"
-        response = self._request(ip, "http://127.0.0.1:1/")
-        if response.status_code >= 500:
-            finding.verification = {"oracle": "internal-status-difference"}; return "verified"
+        # 2) Tái lập chữ ký dịch vụ nội bộ. KHÔNG dùng oracle "status >= 500" nữa: mọi app
+        #    đều có thể trả 500 khi gặp input lạ → đó KHÔNG phải bằng chứng SSRF (lần quét
+        #    25/12 Juice Shop có 11 ca chỉ dựa vào 500). Chỉ coi là verified khi probe làm
+        #    lộ chữ ký của dịch vụ chỉ-nội-bộ, NGOÀI chỗ echo probe, KHÔNG có trong baseline,
+        #    và LẶP LẠI ổn định (loại trang lỗi/echo ngẫu nhiên).
+        probe = finding.payload or "http://169.254.169.254/latest/meta-data/"
+        baseline = _body(self._request(ip, "wp-ssrf-baseline")).lower()
+
+        def _hit() -> str | None:
+            text = _body(self._request(ip, probe)).lower()
+            return next((sig for sig in _SSRF_INTERNAL_SIGNATURES
+                         if sig in text and sig not in baseline
+                         and marker_beyond_echo(text, sig, probe.lower())), None)
+
+        first = _hit()
+        if first and _hit() == first:
+            finding.verification = {"oracle": "internal-signature-reproduced", "signature": first}
+            return "verified"
         return "unconfirmed"
 
     def _verify_cors(self, finding: Finding, ip: InjectionPoint) -> str:

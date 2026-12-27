@@ -34,7 +34,6 @@ def _nosqli_verified_handler():
 
 
 @pytest.mark.parametrize("check,handler,expected", [
-    ("ssrf", lambda r: httpx.Response(500), "verified"),
     ("cors", lambda r: httpx.Response(200, headers={"access-control-allow-origin": "http://proof-of-concept.evil.example"}), "verified"),
     ("crlf", lambda r: httpx.Response(200, headers={"x-wp-fixed": "verified"}), "verified"),
     ("host-header", lambda r: httpx.Response(200, text="wp-verify-fixed.example"), "verified"),
@@ -85,6 +84,54 @@ def test_deserialization_oob_verifies(monkeypatch):
     verdict, finding_obj = run("deserialization", lambda request: httpx.Response(200), oob_listener=Listener())
     assert verdict == "verified"
     assert finding_obj.verification["oracle"] == "oob-callback"
+
+
+# --- SSRF: bỏ oracle "status >= 500"; chỉ verified khi OOB hoặc tái lập chữ ký nội bộ ---
+
+def test_ssrf_500_alone_khong_con_verified():
+    """RED trên code cũ: 500 trơ → 'verified'. Sau sửa: 500 không kèm chữ ký nội bộ
+    → 'unconfirmed' (mọi app đều có thể trả 500 khi gặp input lạ)."""
+    verdict, _ = run("ssrf", lambda request: httpx.Response(500))
+    assert verdict == "unconfirmed"
+
+
+def test_ssrf_oob_callback_verifies(monkeypatch):
+    monkeypatch.setattr("webproof.verifier.time.sleep", lambda _: None)
+    class Listener:
+        def generate_callback_url(self, token):
+            self.token = token
+            return "http://listener.local/callback/" + token
+        def has_token(self, token):
+            return True
+    verdict, finding_obj = run("ssrf", lambda request: httpx.Response(500), oob_listener=Listener())
+    assert verdict == "verified"
+    assert finding_obj.verification["oracle"] == "oob-callback"
+
+
+def test_ssrf_tai_lap_chu_ky_noi_bo_verifies():
+    """Probe làm lộ chữ ký dịch vụ nội bộ (ngoài echo, không có trong baseline, lặp
+    ổn định) → verified, không cần OOB."""
+    def handler(request):
+        if request.url.params.get("value", "") == "probe":
+            return httpx.Response(200, text='{"instance-id": "i-0abc123"}')
+        return httpx.Response(200, text="trang binh thuong")   # baseline sạch
+    verdict, finding_obj = run("ssrf", handler)
+    assert verdict == "verified"
+    assert finding_obj.verification["oracle"] == "internal-signature-reproduced"
+
+
+def test_ssrf_chu_ky_khong_on_dinh_thi_khong_verified():
+    """Chữ ký chỉ xuất hiện 1 lần (không tái lập) → unconfirmed, tránh nhiễu ngẫu nhiên."""
+    calls = {"n": 0}
+    def handler(request):
+        if request.url.params.get("value", "") == "probe":
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return httpx.Response(200, text='{"instance-id": "i-0abc123"}')
+            return httpx.Response(200, text="trang binh thuong")
+        return httpx.Response(200, text="trang binh thuong")
+    verdict, _ = run("ssrf", handler)
+    assert verdict == "unconfirmed"
 
 
 def test_http_smuggling_repeated_slow_oracle(monkeypatch):

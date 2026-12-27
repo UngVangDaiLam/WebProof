@@ -818,6 +818,35 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 - Scanner vẫn gửi GET có `password_new`/`password_conf` tới `csrf_1.php` của bWAPP (1302 request).
   Mật khẩu `bee` không đổi sau lần quét, nhưng cần Hiệp xem có nên loại các tham số này.
 
+
+## #37 — Verifier báo SSRF sai: "verified" chỉ vì response 500 ✅
+
+- **Phát hiện:** soát tay lần quét 25/12 — Juice Shop có **11 ca SSRF `verified`** chỉ
+  dựa vào phản hồi 500. Đây là một trong nhóm FP "số verified không tin được" (xem
+  bàn giao của cộng sự, mục 4.1).
+- **Gốc rễ (chung cho mọi lab):** `_verify_ssrf` khi không có OOB listener thì gửi
+  `http://127.0.0.1:1/` rồi coi `status_code >= 500` là `verified`. **500 KHÔNG đặc
+  hiệu** — bất kỳ app nào cũng có thể trả 500 khi gặp input lạ; nó không chứng minh
+  server thật sự gọi tới tài nguyên nội bộ. (Cùng họ với gốc "oracle dựa trên tín hiệu
+  yếu".)
+- **Sửa triệt để (oracle, không vá riêng DVWA):**
+  1. **Bỏ hẳn** oracle `status >= 500`.
+  2. `verified` chỉ khi: (a) có **OOB callback** (server thật sự gọi ra ngoài tới ta),
+     HOẶC (b) **tái lập chữ ký dịch vụ nội bộ** — gửi lại probe, một chữ ký trong
+     `_SSRF_INTERNAL_SIGNATURES` (ami-id, instance-id, iam/security-credentials,
+     computemetadata, redis_version, mongodb, ssh-2.0, root:) xuất hiện **NGOÀI chỗ
+     echo probe** (`marker_beyond_echo`), **KHÔNG có trong baseline**, và **LẶP LẠI
+     ổn định** (2 lần). Không thì `unconfirmed`.
+- **Test (RED trên code cũ, GREEN sau sửa — đã kiểm hai chiều):**
+  `test_ssrf_500_alone_khong_con_verified` (code cũ: 500→verified → FAIL),
+  `test_ssrf_tai_lap_chu_ky_noi_bo_verifies` (oracle tái lập là load-bearing → code cũ
+  FAIL), `test_ssrf_oob_callback_verifies`, `test_ssrf_chu_ky_khong_on_dinh_thi_khong_verified`.
+  Đã bỏ dòng `("ssrf", ...Response(500), "verified")` khỏi parametrize trong
+  `tests/test_verifiers_new.py`.
+- **Lưu ý tránh đè #4:** KHÔNG khôi phục oracle `status >= 500` dưới bất kỳ hình thức
+  nào. Giữ điều kiện beyond-echo + not-in-baseline + ổn định cho nhánh tái lập chữ ký.
+  Giữ `_SSRF_INTERNAL_SIGNATURES` đồng bộ với `scanner._detect_ssrf`.
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan
