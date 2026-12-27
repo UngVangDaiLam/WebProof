@@ -994,6 +994,29 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 - **Lưu ý tránh đè #4:** KHÔNG bỏ probe `[wpzz]` / điều kiện `operator_interpreted`. Chênh
   độ dài `$ne` vs `$eq` KHÔNG đặc hiệu cho Mongo trên app PHP.
 
+
+## #45 — Location dị dạng (IP bát phân/CRLF) làm httpx ném, bỏ cả check ✅
+
+- **Phát hiện:** quét 27/12 bWAPP, 12 check bị `bỏ qua check (lỗi HTTP: InvalidURL)` trên
+  `unvalidated_redir_fwd_1/2.php`, `http_response_splitting.php`. Log tầng mạng:
+  `RemoteProtocolError: Invalid URL in location header: Invalid IPv4 address: '0177.0.0.1'`
+  (RETRY lần 1, lần 2, rồi ERROR).
+- **Gốc rễ (httpx):** các trang này phản chiếu payload (IP **bát phân** `0177.0.0.1`,
+  dạng open-redirect) vào header `Location`. httpx 0.29 **DỰNG `next_request` để kiểm tra
+  Location NGAY CẢ khi `follow_redirects=False`**, nên `client.send()` NÉM
+  `RemoteProtocolError` *trước khi* trả response. ScopeGuard đã bắt `InvalidURL` ở bước
+  `current.join(location)` nhưng không kịp — lỗi bật ra sớm hơn, trong `send()` → ta mất
+  response và cả check bị bỏ (đúng các trang open-redirect/path-traversal cần test nhất).
+- **Sửa triệt để:** trong `_send`, bắt riêng `RemoteProtocolError` có chuỗi "location header"
+  → lấy response THÔ qua `self._client._transport.handle_request(request)` (helper
+  `_raw_redirect_send`, bỏ tầng dựng-redirect). Vòng lặp redirect sau đó tự xử Location dị
+  dạng qua `join → InvalidURL` (đã có), log `blocked-redirect` và trả chính response 302 cho
+  tầng check. RemoteProtocolError KHÁC (ví dụ "Server disconnected") vẫn `raise` → retry như cũ.
+- **Test (RED/GREEN):** `test_redirect_location_ip_bat_phan_khong_lam_hong_check` (code cũ
+  ném RemoteProtocolError sau 2 retry → FAIL; sau sửa trả 302 + Location).
+- **Lưu ý tránh đè #4:** KHÔNG bỏ `_raw_redirect_send` / nhánh bắt "location header". Giữ
+  điều kiện chỉ-khi-"location header" để lỗi mạng thật vẫn được retry.
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan

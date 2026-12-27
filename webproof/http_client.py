@@ -371,7 +371,19 @@ class ScopeGuard:
             for attempt in range(_SEND_MAX_TRIES):
                 try:
                     request = self._client.build_request(method, url, **kwargs)
-                    resp = self._client.send(request, follow_redirects=False)
+                    try:
+                        resp = self._client.send(request, follow_redirects=False)
+                    except httpx.RemoteProtocolError as e:
+                        # httpx 0.29 DỰNG next_request để kiểm tra Location NGAY CẢ khi
+                        # follow_redirects=False, nên Location dị dạng do trang phản chiếu
+                        # payload (IP bát phân '0177.0.0.1', CRLF...) khiến send() NÉM trước
+                        # khi trả response → ta mất response và cả CHECK bị bỏ (chính các
+                        # trang open-redirect/http_response_splitting/unvalidated_redir).
+                        # Lấy response THÔ qua transport (bỏ tầng dựng-redirect) để vòng lặp
+                        # redirect tự xử Location dị dạng (join → InvalidURL → blocked-redirect).
+                        if "location header" not in str(e).lower():
+                            raise
+                        resp = self._raw_redirect_send(request)
                     break
                 except httpx.LocalProtocolError as e:
                     # h11 TỪ CHỐI tự phát request này vì vi phạm RFC framing (ví dụ
@@ -430,6 +442,17 @@ class ScopeGuard:
             # (đã failed=True ở nhánh except). KHÔNG đếm 500 — đó là lỗi ứng dụng trên
             # input cụ thể (app cố tình dễ lỗi như bWAPP/DVWA), không phải quá tải.
             self._record_outcome(failed=resp.status_code in _OVERLOAD_STATUS)
+        return resp
+
+    def _raw_redirect_send(self, request: httpx.Request) -> httpx.Response:
+        """Gửi thẳng qua transport, BỎ tầng dựng-redirect của httpx (vốn ném
+        RemoteProtocolError khi Location dị dạng dù follow_redirects=False). Trả về
+        response redirect thô đã đọc body, để caller tự quyết (thường là trang
+        open-redirect phản chiếu payload vào Location)."""
+        resp = self._client._transport.handle_request(request)
+        resp.request = request
+        resp.read()
+        resp.close()
         return resp
 
     # ---- phát hiện WAF + block + back-off -----------------------------------

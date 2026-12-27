@@ -390,3 +390,17 @@ def test_config_login_url_out_of_scope(tmp_path, monkeypatch):
     monkeypatch.setenv("WEBPROOF_PASSWORD", "x")
     with pytest.raises(ValueError, match="login_url"):
         load_config(_write_cfg(tmp_path, "http://127.0.0.1:8080", "http://sso.other.test/login"))
+
+
+def test_redirect_location_ip_bat_phan_khong_lam_hong_check():
+    """Location phản chiếu payload = IP bát phân '0177.0.0.1'. httpx 0.29 ném
+    RemoteProtocolError khi dựng next_request NGAY CẢ lúc không follow → trước đây cả check
+    bị bỏ (bWAPP 12 skip InvalidURL 27/12). ScopeGuard phải trả CHÍNH response 302 để tầng
+    check đọc được Location (open-redirect / path-traversal / http_response_splitting)."""
+    loc = "http://0177.0.0.1/latest/meta-data/instance-id"
+    def handler(request):
+        return httpx.Response(302, headers={"Location": loc})
+    g, _ = _guard(["bwapp:80"], handler=handler)
+    resp = g.request("GET", "http://bwapp/http_response_splitting.php?url=0177.0.0.1")
+    assert resp.status_code == 302
+    assert resp.headers["location"] == loc
