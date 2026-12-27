@@ -1436,6 +1436,39 @@ Ghi lại cả những cái **giữ nguyên** để sau này không phải soát
 > `verification` thì thêm nhãn vào `dashboard/i18n.py` (`verif.<khoá>`), nếu không trang
 > chi tiết in trơ tên khoá máy.
 
+## #59 — Bỏ sót SQLi THẬT trên DVWA vì oracle chỉ tiêm dạng nháy ✅
+
+> Đây là loại lỗi ngược với #50–#58: không phải báo động giả, mà **bỏ sót lỗ hổng có
+> thật** (false negative) — nguy hiểm hơn với một công cụ pentest.
+
+- **Phát hiện:** sau khi #50 dọn sạch FP time-based, trang SQLi thật của DVWA
+  (`/vulnerabilities/sqli/?id`) tụt từ `verified` xuống **`unconfirmed`**. Nghi là dọn
+  quá tay, nên đo thẳng trên target (DVWA mức `medium`):
+  | Payload | Thời gian | |
+  |---|---|---|
+  | `1' AND SLEEP(2)-- ` | 0,010s | không ăn — medium **thoát dấu nháy** |
+  | `1 AND SLEEP(2)` | **2,013s / 2,005s** | **SQLi thật** |
+  | `1 AND 1=1` vs `1 AND 1=2` | nội dung khác ổn định | boolean cũng ăn |
+- **Gốc rễ:** cả ba oracle SQLi (union, boolean, time-based) **chỉ** sinh payload mở đầu
+  bằng dấu nháy `'`. Điểm tiêm **dạng số** — tham số nằm trong truy vấn không có dấu nháy
+  bao quanh (`... WHERE id = $x`) — thì biến thể nháy không bao giờ khớp cú pháp, nên WebProof
+  **không xác minh nổi một lớp SQLi rất phổ biến**, ngay trên lab chủ lực. Đây là FP #50
+  che mất: trước đó trang này vẫn `verified`, nhưng **nhờ lý do sai** (độ trễ do tranh chấp
+  session, không phải do payload) — sửa #50 xong mới lộ ra là payload thật chưa từng ăn.
+- **Sửa triệt để:** thêm họ biến thể **dạng số** cho cả hai oracle:
+  - time-based: thêm `{benign} AND SLEEP(n)-- `, `{benign} AND SLEEP(n)#`,
+    `{benign} AND pg_sleep(n)-- ` bên cạnh các biến thể nháy;
+  - boolean: lặp qua các cặp `(1=1, 1=2)` ở cả ngữ cảnh nháy lẫn số, trả về cặp đầu tiên
+    cho khác biệt ổn định; ghi thêm `true_payload` vào `verification` để biết biến thể nào ăn.
+- **Test (RED/GREEN):** `test_sqli_time_dang_so_khong_nhay_van_verified`,
+  `test_sqli_boolean_dang_so_khong_nhay_van_verified` — cả hai FAIL trên code cũ (chỉ có
+  biến thể nháy). Đồng thời viết lại helper `_time_verifier` để buộc thời gian theo
+  **payload** thay vì một danh sách mốc cố định — danh sách cũ vỡ ngay khi thêm biến thể,
+  một dấu hiệu cho thấy test trước đó mong manh.
+- **Lưu ý tránh đè #4:** KHÔNG rút gọn danh sách `candidates`/`families` về mỗi biến thể
+  nháy. Dạng số và dạng nháy là hai lớp lỗ hổng tách biệt; bỏ một bên là bỏ sót thật. Nếu
+  thêm DBMS khác (vd MSSQL `WAITFOR DELAY`) thì thêm vào cả hai họ.
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan

@@ -191,30 +191,37 @@ def test_http_smuggling_ca_server_cham_thi_khong_verified(monkeypatch):
 
 # --- time-based SQLi: min(payload) vs max(baseline) + chặn trên, thay vì trung bình ---
 
-def _time_verifier(monkeypatch, clock):
-    """Verifier với time.monotonic trả lần lượt các mốc trong `clock`.
+def _time_verifier(monkeypatch, delay_fn):
+    """Verifier mà mỗi lần `_request(value)` làm đồng hồ nhích đúng `delay_fn(value)` giây.
 
-    Stub `_request` để ScopeGuard KHÔNG gọi time.monotonic (nó gọi nhiều lần cho
-    rate-limit, sẽ ngốn mất clock) — chỉ còn verifier tiêu thụ clock."""
-    seq = iter(clock)
-    monkeypatch.setattr("webproof.verifier.time.monotonic", lambda: next(seq))
+    Cố ý buộc thời gian theo PAYLOAD chứ không theo một danh sách mốc cố định: oracle
+    time-based nay thử nhiều họ payload (nháy + số, xem #59), nên một danh sách mốc tính
+    tay cho đúng 2 payload sẽ vỡ ngay khi thêm biến thể. `delay_fn` nhận chuỗi payload và
+    có thể mang trạng thái riêng (đếm lần gọi) để mô phỏng server khựng dần."""
+    clock = {"t": 0.0}
+    monkeypatch.setattr("webproof.verifier.time.monotonic", lambda: clock["t"])
     guard = ScopeGuard(["test.local"], 1000,
                        transport=httpx.MockTransport(lambda r: httpx.Response(200, text="ok")),
                        sleep=lambda _: None)
+
+    def fake_request(ip, value):
+        clock["t"] += delay_fn(value)
+        return httpx.Response(200, text="ok")
+
     v = Verifier(guard, browser_factory=lambda: None,
                  enable_time_based=True, time_delay=2.0, time_repetitions=2)
-    monkeypatch.setattr(v, "_request", lambda ip, value: httpx.Response(200, text="ok"))
+    monkeypatch.setattr(v, "_request", fake_request)
     return v, guard
 
 
+def _is_sleep(value: str) -> bool:
+    return "SLEEP" in value.upper()
+
+
 def test_sqli_time_on_dinh_trong_bien_thi_verified(monkeypatch):
-    # baseline ~0.1; payload ~2.5 (mọi mẫu đều trễ, trong biên [1.2, 4.0]).
-    # Vòng xác nhận: mẫu kẹp vô hại NHANH (0.1) còn payload vẫn 2.5 → verified.
-    clock = [0.0, 0.1,  0.2, 0.3,        # baseline x2
-             1.0, 3.5,  4.0, 6.5,        # sàng lọc SLEEP x2 (2.5s mỗi mẫu)
-             10.0, 10.1, 11.0, 13.5, 14.0, 14.1,   # xác nhận lần 1: kẹp-payload-kẹp
-             15.0, 15.1, 16.0, 18.5, 19.0, 19.1]   # xác nhận lần 2
-    v, guard = _time_verifier(monkeypatch, clock)
+    # baseline/kẹp vô hại ~0.1s; mọi payload SLEEP ~2.5s (trong biên [1.2, 4.0]).
+    # Vòng xác nhận: mẫu kẹp vô hại NHANH còn payload vẫn chậm → verified.
+    v, guard = _time_verifier(monkeypatch, lambda val: 2.5 if _is_sleep(val) else 0.1)
     try:
         res = v._verify_sqli_time(IP)
         assert res is not None
@@ -232,14 +239,15 @@ def test_sqli_time_ca_server_khung_thi_khong_verified(monkeypatch):
     cookie, không có SQL) chậm 2007ms 344 lần → oracle cũ gán verified oan cho
     `/vulnerabilities/csp/?include`.
 
-    Ở đây baseline đo lúc server rảnh (0.1s) nên vòng sàng lọc vẫn thấy "trễ 1.9s";
-    nhưng vòng xác nhận cho thấy mẫu kẹp VÔ HẠI cũng chậm 2.0s → không phải payload."""
-    clock = [0.0, 0.1,  0.2, 0.3,        # baseline lúc server còn rảnh
-             1.0, 3.0,  3.0, 5.0,        # sàng lọc SLEEP: 2.0s -> lọt vòng rẻ
-             10.0, 12.0, 12.0, 14.0, 14.0, 16.0,   # xác nhận 1: KẸP cũng 2.0s
-             16.0, 18.0, 18.0, 20.0, 20.0, 22.0,   # xác nhận 2: KẸP cũng 2.0s
-             30.0, 30.05, 31.0, 31.05]   # pg_sleep: nhanh, trượt ngay vòng rẻ
-    v, guard = _time_verifier(monkeypatch, clock)
+    Mô phỏng: 2 lần đo baseline đầu còn rảnh (0.1s), sau đó server khựng nên MỌI
+    request — kể cả mẫu kẹp vô hại — đều chậm 2.0s. Vòng xác nhận bắt được điều đó."""
+    calls = {"n": 0}
+
+    def delay(_val):
+        calls["n"] += 1
+        return 0.1 if calls["n"] <= 2 else 2.0   # baseline rảnh, rồi khựng hẳn
+
+    v, guard = _time_verifier(monkeypatch, delay)
     try:
         assert v._verify_sqli_time(IP) is None
     finally:
@@ -249,10 +257,15 @@ def test_sqli_time_ca_server_khung_thi_khong_verified(monkeypatch):
 def test_sqli_time_outlier_98s_khong_verified(monkeypatch):
     # payload = [0.09s, 98s]: trung bình (code cũ) = 49s → verified SAI.
     # min = 0.09s → không trễ hơn baseline → KHÔNG verified (đúng).
-    clock = [0.0, 0.1, 0.2, 0.3,
-             1.0, 1.09, 2.0, 100.0,          # SLEEP: [0.09, 98]
-             200.0, 200.05, 201.0, 201.05]   # pg_sleep: nhanh
-    v, guard = _time_verifier(monkeypatch, clock)
+    reps = {"n": 0}
+
+    def delay(val):
+        if not _is_sleep(val):
+            return 0.1
+        reps["n"] += 1
+        return 0.09 if reps["n"] % 2 == 1 else 98.0
+
+    v, guard = _time_verifier(monkeypatch, delay)
     try:
         assert v._verify_sqli_time(IP) is None
     finally:
@@ -260,11 +273,8 @@ def test_sqli_time_outlier_98s_khong_verified(monkeypatch):
 
 
 def test_sqli_time_stall_vuot_tran_khong_verified(monkeypatch):
-    # Mọi mẫu đều ~97-98s khi chỉ tiêm SLEEP(2): là server stall, vượt trần 4.0s → loại.
-    clock = [0.0, 0.1, 0.2, 0.3,
-             1.0, 98.0, 100.0, 198.0,        # SLEEP: [97, 98] — vượt trần
-             300.0, 300.05, 301.0, 301.05]   # pg_sleep: nhanh
-    v, guard = _time_verifier(monkeypatch, clock)
+    # Mọi mẫu đều ~97s khi chỉ tiêm SLEEP(2): là server stall, vượt trần 4.0s → loại.
+    v, guard = _time_verifier(monkeypatch, lambda val: 97.5 if _is_sleep(val) else 0.1)
     try:
         assert v._verify_sqli_time(IP) is None
     finally:
@@ -554,3 +564,43 @@ def test_host_header_khong_phan_chieu_unconfirmed(monkeypatch):
     verdict, _ = run("host-header", lambda r: httpx.Response(200, text="trang binh thuong"),
                      monkeypatch=monkeypatch)
     assert verdict == "unconfirmed"
+
+
+# --- #59: điểm tiêm DẠNG SỐ (không nháy) cũng phải xác minh được -------------
+
+def test_sqli_time_dang_so_khong_nhay_van_verified(monkeypatch):
+    """RED: trước #59 oracle time-based chỉ có biến thể mở đầu bằng dấu nháy.
+
+    Đo 27/12 trên chính DVWA mức medium: `1' AND SLEEP(2)-- ` không trễ (medium
+    thoát dấu nháy) nhưng `1 AND SLEEP(2)` trễ đúng 2s → SQLi THẬT bị bỏ sót.
+    Ở đây chỉ payload DẠNG SỐ mới chậm; payload có dấu nháy thì nhanh như thường."""
+    def delay(val):
+        # Chỉ payload số (có SLEEP nhưng KHÔNG có dấu nháy) mới trễ.
+        if _is_sleep(val) and "'" not in val:
+            return 2.5
+        return 0.1
+    v, guard = _time_verifier(monkeypatch, delay)
+    try:
+        res = v._verify_sqli_time(IP)
+        assert res is not None, "payload dạng số phải xác minh được SQLi"
+        assert res["oracle"] == "stable-delay-beyond-paired-control"
+    finally:
+        guard.close()
+
+
+def test_sqli_boolean_dang_so_khong_nhay_van_verified():
+    """Boolean blind dạng số: `1 AND 1=1` ra bản ghi, `1 AND 1=2` ra rỗng. Payload
+    có dấu nháy không ăn (medium thoát nháy) nên chỉ biến thể số mới phân biệt được."""
+    def handler(request):
+        val = request.url.params.get("value", "")
+        if "'" in val:                       # medium thoát dấu nháy → câu lệnh vỡ,
+            return httpx.Response(200, text="trang loi giong nhau " * 20)  # mọi payload nháy ra cùng một trang
+        if "1=1" in val:
+            return httpx.Response(200, text="First name: admin Surname: admin " * 20)
+        if "1=2" in val:
+            return httpx.Response(200, text="khong co ket qua")
+        return httpx.Response(200, text="trang nen mac dinh " * 20)
+    verdict, f = run("sqli", handler)
+    assert verdict == "verified"
+    assert f.verification["method"] == "boolean-differential"
+    assert "'" not in f.verification["true_payload"], "phải là biến thể dạng số"
