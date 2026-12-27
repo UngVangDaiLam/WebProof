@@ -1469,6 +1469,30 @@ Ghi lại cả những cái **giữ nguyên** để sau này không phải soát
   nháy. Dạng số và dạng nháy là hai lớp lỗ hổng tách biệt; bỏ một bên là bỏ sót thật. Nếu
   thêm DBMS khác (vd MSSQL `WAITFOR DELAY`) thì thêm vào cả hai họ.
 
+## Soi lượt quét code-mới 27/12 (sau #46–#58) — những cờ KHÔNG phải bug
+
+Chạy `scripts/audit-scan-log.py` trên lượt quét đầu tiên có đủ #46–#58. Kết quả xác nhận
+các bản sửa, và ba điểm script cảnh báo đều đã truy và kết luận **không phải lỗi code**:
+
+- **Xác nhận bản sửa có tác dụng trên target thật:**
+  - `RemoteProtocolError`: 510 hỏng hẳn (0% cứu) → **0 hỏng (100% cứu)**. Fix #48/#51.
+  - Check bị bỏ vì `InvalidURL`: **20 → 0**. Fix #46.
+  - SSRF phantom (`file://`) trên `directory_traversal_1.php`, `rlfi.php`: **mất hẳn**. Fix #47.
+  - Juice Shop: **6 `cors verified` → 0** (còn `observed`). Fix #56.
+  - DVWA: FP `csp/?include` time-based và các FP khác **mất hẳn**, chỉ còn `lfi` + `cmdi`.
+- **ReadError 8 → 21 (script báo "xấu đi"):** toàn bộ 21 ca ở Juice Shop, chủ yếu endpoint
+  **WebSocket** `/socket.io/?EIO=4&transport=websocket` và `/rest/user`. Client HTTP thường
+  chạm endpoint nâng cấp WebSocket thì đứt đọc là **đúng bản chất**, không phải lỗi. Quan
+  trọng: **0 check bị bỏ, 0 verify của Juice Shop bị mất** vì chuyện này. Không sửa — nếu
+  sau này muốn gọn log thì cho check `websocket` tự nuốt ReadError thay vì để nó nổi lên.
+- **2 verify bỏ ở `bwapp/phpi.php` (ReadTimeout):** một trang bWAPP khựng nặng dưới tải 4
+  luồng; đã giảm nhờ #49 nhưng chưa hết hẳn. Là hành vi của bWAPP, không phải lỗi WebProof.
+- **`directory_traversal_1.php?page` và `rlfi.php?language` ra 2 nhãn (path-traversal +
+  lfi):** chồng lấn khái niệm thật — một đằng là đọc file, một đằng là nạp/thực thi file.
+  Cả hai dùng oracle `file-content-signature` nên đều chứng minh đọc được file. Muốn tách
+  bạch cần một oracle chứng minh **thực thi mã** cho LFI — đó là **tính năng**, không phải
+  sửa lỗi. Ghi lại để cân nhắc sau, không đụng tối nay.
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan
