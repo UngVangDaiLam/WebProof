@@ -642,18 +642,29 @@ class Verifier:
             baseline_samples.append(time.monotonic() - start)
         baseline = sum(baseline_samples) / len(baseline_samples)
 
+        # Ngưỡng: độ trễ quan sát phải nằm trong BIÊN hợp lý quanh sleep đã tiêm.
+        # - sàn: ít nhất ~0.6×sleep (giữ như cũ) để bỏ nhiễu nhỏ.
+        # - trần: không vượt sleep + biên; một mẫu 98s khi tiêm SLEEP(2) là server
+        #   stall/nhiễu mạng, KHÔNG phải tác dụng của SLEEP → loại.
+        delta_floor = max(1.0, self.time_delay * 0.6)
+        delta_ceiling = self.time_delay + max(2.0, self.time_delay)
+        max_baseline = max(baseline_samples)
         for payload in candidates:
             samples: list[float] = []
             for _ in range(self.time_repetitions):
                 start = time.monotonic()
                 self._request(ip, payload)
                 samples.append(time.monotonic() - start)
-            delayed = sum(samples) / len(samples)
-            if delayed - baseline >= max(1.0, self.time_delay * 0.6):
+            # Dùng MIN mẫu payload so MAX mẫu baseline: mẫu payload NHANH NHẤT vẫn phải
+            # trễ hơn baseline CHẬM NHẤT → MỌI lần tiêm đều trễ (ổn định), một outlier
+            # đơn lẻ (vd 98s) không kéo kết luận lên như khi dùng trung bình.
+            observed = min(samples) - max_baseline
+            if delta_floor <= observed <= delta_ceiling:
                 return {
                     "method": "time-based",
-                    "oracle": "stable-delay-over-baseline",
+                    "oracle": "stable-delay-within-band",
                     "delay_seconds": self.time_delay,
+                    "observed_min_delta": observed,
                     "baseline_samples": baseline_samples,
                     "payload_samples": samples,
                 }

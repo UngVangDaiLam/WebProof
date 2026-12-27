@@ -847,6 +847,29 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
   nào. Giữ điều kiện beyond-echo + not-in-baseline + ổn định cho nhánh tái lập chữ ký.
   Giữ `_SSRF_INTERNAL_SIGNATURES` đồng bộ với `scanner._detect_ssrf`.
 
+
+## #38 — Verifier SQLi time-based: trung bình mẫu bị outlier kéo thành "verified" ✅
+
+- **Phát hiện:** soát tay 25/12 — Juice Shop có ca SQLi time-based `verified` với hai
+  lần đo **0,09 giây và 98 giây**. Rõ ràng không phải tác dụng của `SLEEP` đã tiêm.
+- **Gốc rễ (chung):** `_verify_sqli_time` lấy **trung bình** các mẫu payload rồi so
+  baseline: `mean(samples) - baseline >= 0.6×delay`. Một mẫu 98s (server stall / nhiễu
+  mạng) kéo mean lên 49s → vượt ngưỡng dù SLEEP chỉ 2s. Không kiểm tính **ổn định**,
+  không có **chặn trên** (độ trễ phải ≈ sleep đã tiêm).
+- **Sửa triệt để:**
+  1. So **min(mẫu payload)** với **max(mẫu baseline)** — mẫu payload NHANH NHẤT vẫn phải
+     trễ hơn baseline CHẬM NHẤT → MỌI lần tiêm đều trễ (ổn định); một outlier đơn lẻ
+     không còn kéo kết luận lên.
+  2. Thêm **biên trên**: `delta <= delay + max(2, delay)`. Mọi mẫu ~98s khi chỉ tiêm
+     SLEEP(2) là stall → vượt trần → loại. (Sàn giữ `>= max(1, 0.6×delay)`.)
+  - oracle đổi tên `stable-delay-over-baseline` → `stable-delay-within-band`.
+- **Test (RED/GREEN đã kiểm):** `test_sqli_time_on_dinh_trong_bien_thi_verified`,
+  `test_sqli_time_outlier_98s_khong_verified` (code cũ dùng mean → verified → FAIL),
+  `test_sqli_time_stall_vuot_tran_khong_verified` (code cũ → verified → FAIL). Lưu ý
+  test stub `_request` để ScopeGuard không ngốn `time.monotonic` của clock giả.
+- **Lưu ý tránh đè #4:** KHÔNG quay lại dùng trung bình mẫu. Giữ cả sàn LẪN trần
+  (bỏ trần thì ca stall 98s lại lọt).
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan

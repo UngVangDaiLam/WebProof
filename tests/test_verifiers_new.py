@@ -144,3 +144,57 @@ def test_http_smuggling_repeated_slow_oracle(monkeypatch):
     verdict, finding_obj = run("http-smuggling", lambda request: httpx.Response(200))
     assert verdict == "verified"
     assert finding_obj.verification["oracle"] == "timing-differential"
+
+
+# --- time-based SQLi: min(payload) vs max(baseline) + chặn trên, thay vì trung bình ---
+
+def _time_verifier(monkeypatch, clock):
+    """Verifier với time.monotonic trả lần lượt các mốc trong `clock`.
+
+    Stub `_request` để ScopeGuard KHÔNG gọi time.monotonic (nó gọi nhiều lần cho
+    rate-limit, sẽ ngốn mất clock) — chỉ còn verifier tiêu thụ clock."""
+    seq = iter(clock)
+    monkeypatch.setattr("webproof.verifier.time.monotonic", lambda: next(seq))
+    guard = ScopeGuard(["test.local"], 1000,
+                       transport=httpx.MockTransport(lambda r: httpx.Response(200, text="ok")),
+                       sleep=lambda _: None)
+    v = Verifier(guard, browser_factory=lambda: None,
+                 enable_time_based=True, time_delay=2.0, time_repetitions=2)
+    monkeypatch.setattr(v, "_request", lambda ip, value: httpx.Response(200, text="ok"))
+    return v, guard
+
+
+def test_sqli_time_on_dinh_trong_bien_thi_verified(monkeypatch):
+    # baseline ~0.1; payload ~2.5 (mọi mẫu đều trễ, trong biên [1.2, 4.0]) → verified
+    clock = [0.0, 0.1, 0.2, 0.3,   1.0, 3.5, 4.0, 6.5]
+    v, guard = _time_verifier(monkeypatch, clock)
+    try:
+        res = v._verify_sqli_time(IP)
+        assert res is not None and res["oracle"] == "stable-delay-within-band"
+    finally:
+        guard.close()
+
+
+def test_sqli_time_outlier_98s_khong_verified(monkeypatch):
+    # payload = [0.09s, 98s]: trung bình (code cũ) = 49s → verified SAI.
+    # min = 0.09s → không trễ hơn baseline → KHÔNG verified (đúng).
+    clock = [0.0, 0.1, 0.2, 0.3,
+             1.0, 1.09, 2.0, 100.0,          # SLEEP: [0.09, 98]
+             200.0, 200.05, 201.0, 201.05]   # pg_sleep: nhanh
+    v, guard = _time_verifier(monkeypatch, clock)
+    try:
+        assert v._verify_sqli_time(IP) is None
+    finally:
+        guard.close()
+
+
+def test_sqli_time_stall_vuot_tran_khong_verified(monkeypatch):
+    # Mọi mẫu đều ~97-98s khi chỉ tiêm SLEEP(2): là server stall, vượt trần 4.0s → loại.
+    clock = [0.0, 0.1, 0.2, 0.3,
+             1.0, 98.0, 100.0, 198.0,        # SLEEP: [97, 98] — vượt trần
+             300.0, 300.05, 301.0, 301.05]   # pg_sleep: nhanh
+    v, guard = _time_verifier(monkeypatch, clock)
+    try:
+        assert v._verify_sqli_time(IP) is None
+    finally:
+        guard.close()
