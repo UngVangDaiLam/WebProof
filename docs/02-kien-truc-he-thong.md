@@ -510,6 +510,9 @@ Trang web nào cũng hay in lại tham số nhập vào, nên *"thấy chuỗi �
 | SSRF: payload `file:///etc/passwd` đọc được file | Scheme `file:` **không tạo request mạng** nào — đó là LFI, không phải SSRF | Chặn trước mọi scheme cục bộ (`file:`, `php:`, `data:`…) |
 | Thời gian: lấy "thời gian trôi qua" làm thời gian máy chủ xử lý **request của ta** | Quét 4 luồng dùng chung một `PHPSESSID`; PHP khoá file session theo từng request → một luồng chạy `SLEEP(2)` thật làm **mọi** luồng khác đứng ~2s. Đo thật: `POST /security.php` (chỉ đặt cookie, không có SQL) chậm 2007ms 344 lần | **Kẹp cặp**: mỗi mẫu payload nằm giữa hai request vô hại; mẫu kẹp cũng chậm ⇒ cả máy chủ khựng ⇒ loại |
 | Thời gian: oracle smuggling đếm "2/3 lần chậm > 5 giây" | Thời gian **chờ retry của chính ta** (tới 12s) nằm trong cửa sổ đo → tự chế ra một lỗ hổng mức nghiêm trọng | Probe framing không retry với mọi lỗi vận chuyển, **và** thêm POST đối chứng |
+| CORS: `Allow-Origin: *` là `verified` | Trình duyệt **chặn hẳn** `*` kèm credentials → không đọc được dữ liệu có phiên của ai. Đo thật: 6/6 phát hiện `verified` của Juice Shop chỉ là header này | Hạ xuống `observed` — quan sát cấu hình, không phải khai thác |
+| IDOR: đổi id ra object khác, hợp lệ, ổn định | Đó là hành vi **bình thường** của mọi endpoint tài nguyên (`?id=1` so `?id=2`), không nói gì về phân quyền. Đo thật: 5/5 ca sai, param còn là ô tìm kiếm / ô chọn mức khó | Hạ xuống `suspected`; muốn `verified` phải có **hai tài khoản** |
+| Host header: marker ở **bất kỳ đâu** trong body | Trang chẩn đoán in `Host: <marker>` thì không đầu độc được link hay cache | Đòi marker nằm **trong một URL** (hoặc trong `Location`), và lưu kèm `snippet` làm bằng chứng |
 
 Mỗi lần sửa đều kèm một bài kiểm thử được chứng minh **thất bại trên mã lỗi cũ** trước, rồi mới **đạt trên mã đã sửa** — để chắc chắn bài kiểm thử thật sự bắt được lỗi chứ không chạy chiếu lệ. Toàn bộ ghi ở [`14-nhat-ky-loi-va-sua.md`](14-nhat-ky-loi-va-sua.md).
 

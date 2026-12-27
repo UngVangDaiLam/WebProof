@@ -115,10 +115,16 @@ class TestDashboard:
         assert data["status"] == "not_running"
 
     def test_index_no_report_file(self, tmp_path):
-        """Dashboard loads gracefully even without results.json."""
+        """Dashboard loads gracefully even without results.json.
+
+        DB_PATH cũng phải trỏ vào chỗ trống: từ lỗi #55, trang chủ lấy lần quét mới
+        nhất THEO DB nên nếu còn trỏ vào DB thật thì nó hiện lần quét thật chứ không
+        phải "no scan yet" — test sẽ đỏ dù code vẫn đúng."""
         from dashboard.app import app
         missing = tmp_path / "nope.json"
-        with patch("dashboard.app.REPORT_PATH", missing):
+        with patch("dashboard.app.REPORT_PATH", missing), \
+             patch("dashboard.app.DB_PATH", tmp_path / "nope.db"), \
+             patch("dashboard.app.OUTPUT_DIR", tmp_path):
             app.config["TESTING"] = True
             with app.test_client() as c:
                 resp = c.get("/")

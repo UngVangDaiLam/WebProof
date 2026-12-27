@@ -41,7 +41,11 @@ def _nosqli_verified_handler():
 @pytest.mark.parametrize("check,handler,expected", [
     ("cors", lambda r: httpx.Response(200, headers={"access-control-allow-origin": "http://proof-of-concept.evil.example"}), "verified"),
     ("crlf", lambda r: httpx.Response(200, headers={"x-wp-fixed": "verified"}), "verified"),
-    ("host-header", lambda r: httpx.Response(200, text="wp-verify-fixed.example"), "verified"),
+    # Marker phải nằm trong một URL thì mới là bằng chứng (lỗi #58) — ở đây là
+    # địa chỉ trong WSDL, đúng ca thật đã gặp trên bWAPP ws_soap.php?wsdl.
+    ("host-header", lambda r: httpx.Response(
+        200, text='<soap:address location="http://wp-verify-fixed.example/bWAPP/ws_soap.php"/>'),
+     "verified"),
     ("jwt", lambda r: httpx.Response(200) if "invalid" not in str(r.url) else httpx.Response(401), "verified"),
     ("nosqli", _nosqli_verified_handler(), "verified"),
     ("deserialization", lambda r: httpx.Response(200), "unconfirmed"),
@@ -325,13 +329,44 @@ def test_cors_reflected_origin_dung_nhan():
 
 
 def test_cors_wildcard_khong_phai_reflected_origin():
-    """RED trên code cũ: '*' bị gán nhãn 'origin-reflection'. Sau sửa: 'wildcard-acao'."""
+    """'*' phải mang nhãn 'wildcard-acao' (lỗi #41) VÀ chỉ được là 'observed' (lỗi #56).
+
+    '*' không dội theo Origin, và trình duyệt CHẶN HẲN '*' kèm credentials, nên nó
+    không chứng minh đọc được dữ liệu có phiên của ai. Trong đề tài này 'verified' có
+    nghĩa hẹp là "đã chứng minh, có PoC", nên đây chỉ là quan sát cấu hình.
+    Đo thật 27/12: toàn bộ 6/6 phát hiện 'verified' của Juice Shop đều chỉ là header
+    '*' trên một API công khai — đọc báo cáo sẽ tưởng tìm ra 6 lỗ hổng đã chứng minh."""
     def handler(request):
         return httpx.Response(200, headers={"access-control-allow-origin": "*"})
     verdict, f = run("cors", handler)
-    assert verdict == "verified"
+    assert verdict == "observed"
     assert f.verification["oracle"] == "wildcard-acao"
     assert f.verification["acao"] == "*"
+
+
+def test_cors_wildcard_kem_credentials_van_chi_la_observed():
+    """Ranh giới: '*' + Allow-Credentials: true là cấu hình sai thật, nhưng trình duyệt
+    từ chối hẳn tổ hợp đó nên vẫn KHÔNG khai thác được → vẫn chỉ 'observed', có ghi lại
+    allow_credentials để người đọc báo cáo tự đánh giá."""
+    def handler(request):
+        return httpx.Response(200, headers={"access-control-allow-origin": "*",
+                                            "access-control-allow-credentials": "true"})
+    verdict, f = run("cors", handler)
+    assert verdict == "observed"
+    assert f.verification["allow_credentials"] is True
+
+
+def test_cors_phan_chieu_origin_khong_credentials_van_verified():
+    """Ranh giới ngược lại: phản chiếu Origin TÙY Ý là khai thác được thật (đọc dữ liệu
+    công khai theo ngữ cảnh trang khác, và mở đường khi sau này bật credentials) → giữ
+    'verified' kể cả khi chưa có Allow-Credentials."""
+    def handler(request):
+        return httpx.Response(200, headers={
+            "access-control-allow-origin": "http://proof-of-concept.evil.example"})
+    verdict, f = run("cors", handler)
+    assert verdict == "verified"
+    assert f.verification["oracle"] == "origin-reflection"
+    assert f.verification["allow_credentials"] is False
 
 
 def test_cors_khong_co_acao_unconfirmed():
@@ -419,4 +454,103 @@ def test_nosqli_param_php_array_moi_khoa_ngoac_khong_verified():
             return httpx.Response(200, text=long_array)
         return httpx.Response(200, text="one record")
     verdict, _ = run("nosqli", handler)
+    assert verdict == "unconfirmed"
+
+
+# --- IDOR: "id khác → object khác" KHÔNG phải bằng chứng phân quyền (#57) -----
+
+def _idor_handler():
+    """App bình thường: mỗi id trả một object KHÁC HẲN, ổn định. Không có lỗ hổng nào.
+
+    Nội dung phải khác nhau rõ rệt (không chỉ khác mỗi con số), nếu không
+    `_similarity(body, baseline) >= 0.95` sẽ cho bỏ qua probe trước khi tới nhánh
+    cần kiểm."""
+    kho = {
+        "x": "Ao thun mau trang, size M, con hang. " * 12,
+        "1": "May khoan cam tay 750W kem 2 pin du phong. " * 12,
+        "0": "Ban phim co switch xanh, ke tay go. " * 12,
+        "99999": "Ghe cong thai hoc luoi, tua dau chinh duoc. " * 12,
+    }
+    def handler(request):
+        val = request.url.params.get("value", "")
+        return httpx.Response(200, text=kho.get(val, "Khong co san pham. " * 12))
+    return handler
+
+
+def test_idor_doi_id_ra_object_khac_khong_duoc_verified():
+    """RED: oracle cũ gán 'verified' cho hành vi BÌNH THƯỜNG của mọi API tài nguyên.
+
+    /product?id=1 so với ?id=2 ra hai object khác nhau, hợp lệ, ổn định — đúng như
+    oracle cũ đòi hỏi, nhưng không nói gì về phân quyền. IDOR thật đòi object thuộc
+    về NGƯỜI KHÁC và phiên hiện tại lẽ ra không được xem; muốn chứng minh phải có
+    HAI tài khoản. Đo 27/12 trên bWAPP: cả 5 ca 'idor verified' đều sai, tham số
+    thậm chí không phải mã định danh (title = ô tìm kiếm, bug = ô chọn mức khó)."""
+    from webproof.models import Session
+    verdict, f = run("idor", _idor_handler(), session=Session())
+    assert verdict == "suspected", "chưa chứng minh được thì không được nâng cấp"
+    assert "khong-phai-bang-chung-phan-quyen" in f.verification["oracle"]
+    assert f.verification["can_hai_tai_khoan"] is True
+
+
+def test_idor_tach_hai_con_so_do_giong():
+    """Trường 'similarity' cũ lưu NHẦM: nó là độ giống giữa HAI lần gửi cùng probe
+    (độ lặp lại) nên luôn 1.0, khiến bằng chứng đọc như thể 'giống hệt baseline'.
+    Nay tách hẳn: similarity_vs_baseline và repeatability."""
+    from webproof.models import Session
+    _verdict, f = run("idor", _idor_handler(), session=Session())
+    v = f.verification
+    assert "similarity" not in v, "trường gây hiểu nhầm phải bị bỏ hẳn"
+    assert v["similarity_vs_baseline"] < 0.95
+    assert v["repeatability"] >= 0.90
+
+
+def test_idor_khong_co_session_van_unconfirmed():
+    verdict, f = run("idor", _idor_handler())
+    assert verdict == "unconfirmed"
+    assert f.verification["oracle"] == "session-required"
+
+
+# --- host-header: marker phải nằm trong URL mới là bằng chứng (#58) ----------
+
+def test_host_header_trong_url_thi_verified(monkeypatch):
+    """Ca thật trên bWAPP ws_soap.php?wsdl: địa chỉ SOAP dựng từ Host ta gửi, nên
+    client sẽ bị chỉ sang máy chủ của kẻ tấn công → khai thác được."""
+    def handler(request):
+        return httpx.Response(200, text=(
+            '<definitions><service><port>'
+            '<soap:address location="http://wp-verify-fixed.example/bWAPP/ws_soap.php"/>'
+            '</port></service></definitions>'))
+    verdict, f = run("host-header", handler, monkeypatch=monkeypatch)
+    assert verdict == "verified"
+    assert f.verification["where"] == "url-in-body"
+    # Bằng chứng phải lưu kèm, để người đọc báo cáo kiểm được mà không phải quét lại:
+    # phát hiện host-header 'verified' ngày 27/12 có response_body rỗng.
+    assert "wp-verify-fixed.example" in f.verification["snippet"]
+
+
+def test_host_header_trong_location_thi_verified(monkeypatch):
+    def handler(request):
+        return httpx.Response(302, headers={
+            "location": "http://wp-verify-fixed.example/reset?token=abc"})
+    verdict, f = run("host-header", handler, monkeypatch=monkeypatch)
+    assert verdict == "verified"
+    assert f.verification["where"] == "location"
+
+
+def test_host_header_in_ra_ngoai_url_chi_la_observed(monkeypatch):
+    """RED: bản cũ chấp nhận marker ở BẤT KỲ ĐÂU trong body.
+
+    Một trang chẩn đoán in 'Host: <marker>' thì không đầu độc được link hay cache —
+    đúng cái bẫy 'marker chỉ là chuỗi con' đã phải sửa cho CRLF và SSRF."""
+    def handler(request):
+        return httpx.Response(200, text=(
+            "<pre>Chan doan may chu\nHost: wp-verify-fixed.example\nUptime: 3 ngay</pre>"))
+    verdict, f = run("host-header", handler, monkeypatch=monkeypatch)
+    assert verdict == "observed"
+    assert f.verification["oracle"] == "host-echoed-outside-url"
+
+
+def test_host_header_khong_phan_chieu_unconfirmed(monkeypatch):
+    verdict, _ = run("host-header", lambda r: httpx.Response(200, text="trang binh thuong"),
+                     monkeypatch=monkeypatch)
     assert verdict == "unconfirmed"

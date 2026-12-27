@@ -461,10 +461,41 @@ class Verifier:
             if _similarity(body, baseline) >= 0.95:
                 continue
             second = self._request(ip, probe)
-            if second.status_code == 200 and _similarity(body, _body(second)) >= 0.90:
-                finding.verification = {"method": "id-swap", "oracle": "different-valid-response-for-different-id", "original_id": original, "swapped_id": probe, "similarity": _similarity(body, _body(second))}
-                finding.evidence = f"IDOR: thay {ip.param}='{original}' thành '{probe}' trả về object khác hợp lệ"
-                return "verified"
+            lap_lai = _similarity(body, _body(second))
+            if second.status_code == 200 and lap_lai >= 0.90:
+                # KHÔNG trả "verified": phép thử này KHÔNG chứng minh được lỗi phân quyền.
+                #
+                # "Đổi id thì ra object khác, hợp lệ, ổn định" chính là hành vi BÌNH THƯỜNG
+                # của mọi endpoint tài nguyên (/product?id=1 so với ?id=2). IDOR thật đòi
+                # thêm một điều mà MỘT tài khoản không thể chứng minh: object đó thuộc về
+                # NGƯỜI KHÁC và phiên hiện tại lẽ ra không được xem. Muốn chứng minh phải
+                # có HAI tài khoản: thứ A thấy thì B không được thấy.
+                #
+                # Đo 27/12 trên bWAPP, cả 5 ca "idor verified" đều sai, và tham số thậm chí
+                # không phải mã định danh: `title` là ô tìm kiếm (xss_ajax_1-2.php),
+                # `file` là đường dẫn tệp (restrict_folder_access.php), `bug` là ô chọn mức
+                # khó (insecure_crypt_storage_2.php, sm_webdav.php). Xem lỗi #57.
+                #
+                # Trả "suspected" là đúng mô hình của đề tài: bộ dò thấy dấu hiệu, oracle
+                # không chứng minh được → giữ nguyên mức nghi ngờ, không nâng cấp.
+                finding.verification = {
+                    "method": "id-swap",
+                    "oracle": "different-object-for-different-id-khong-phai-bang-chung-phan-quyen",
+                    "original_id": original,
+                    "swapped_id": probe,
+                    # Trước đây trường "similarity" lưu NHẦM: nó là độ giống giữa HAI lần
+                    # gửi cùng probe (tức độ lặp lại), nên luôn bằng 1.0 và khiến bằng
+                    # chứng đọc như thể "giống hệt baseline". Tách hẳn hai con số.
+                    "similarity_vs_baseline": _similarity(body, baseline),
+                    "repeatability": lap_lai,
+                    "can_hai_tai_khoan": True,
+                }
+                finding.evidence = (
+                    f"Đổi {ip.param}='{original}' thành '{probe}' trả về nội dung khác và "
+                    f"ổn định — mới là DẤU HIỆU, chưa phải bằng chứng IDOR: cần hai tài "
+                    f"khoản để chứng minh object thuộc về người khác"
+                )
+                return "suspected"
         finding.verification = {"method": "id-swap", "oracle": "no-stable-different-object"}
         return "unconfirmed"
 
@@ -530,12 +561,23 @@ class Verifier:
                 finding.evidence = "CORS: máy chủ phản chiếu Origin tùy ý"
             return "verified"
         # WILDCARD '*' KHÁC phản chiếu: không dội theo Origin, và '*' + credentials bị
-        # trình duyệt chặn nên tác động thường thấp. Gán ĐÚNG nhãn (trước đây gán nhầm
-        # 'origin-reflection' cho cả '*' → 6 ca Juice Shop nhãn sai).
+        # TRÌNH DUYỆT CHẶN hẳn, nên không đọc được dữ liệu có phiên của ai cả.
+        #
+        # Vì vậy trả 'observed' chứ KHÔNG phải 'verified': ta mới quan sát được một
+        # cấu hình, chưa chứng minh khai thác được gì — mà trong đề tài này 'verified'
+        # có nghĩa hẹp là "đã chứng minh, có PoC". Bản cũ trả 'verified' tự mâu thuẫn
+        # với chính chú thích của nó ("tác động thường thấp"), và hậu quả đo được:
+        # toàn bộ 6/6 phát hiện 'verified' của Juice Shop đều chỉ là header '*' trên
+        # một API công khai — đọc báo cáo sẽ tưởng tìm ra 6 lỗ hổng đã chứng minh.
+        # Xem lỗi #56. (Gán đúng NHÃN oracle đã sửa ở #41; đây là sửa VERDICT.)
         if acao == "*":
             finding.verification = {"oracle": "wildcard-acao", "acao": "*", "allow_credentials": acac}
-            finding.evidence = "CORS: Access-Control-Allow-Origin = * (wildcard, không phải phản chiếu Origin)"
-            return "verified"
+            finding.evidence = (
+                "CORS: Access-Control-Allow-Origin = * (wildcard, không phải phản chiếu "
+                "Origin; trình duyệt chặn '*' kèm credentials nên chưa chứng minh đọc "
+                "được dữ liệu có phiên)"
+            )
+            return "observed"
         return "unconfirmed"
 
     def _verify_crlf(self, finding: Finding, ip: InjectionPoint) -> str:
@@ -550,12 +592,55 @@ class Verifier:
         return "unconfirmed"
 
     def _verify_host_header(self, finding: Finding, ip: InjectionPoint) -> str:
+        """Host header injection: marker phải nằm trong một URL thì mới là bằng chứng.
+
+        Bản cũ chấp nhận marker xuất hiện **bất kỳ đâu trong body** — đúng cái bẫy
+        "marker chỉ là chuỗi con" mà dự án đã phải sửa cho CRLF (#đòi marker là TÊN
+        header) và SSRF (#đòi chữ ký nằm ngoài chỗ echo). In ra `Host: <marker>` trong
+        một trang chẩn đoán thì không khai thác được gì.
+
+        Khai thác được là khi máy chủ **dựng URL** từ Host ta gửi: link tuyệt đối trong
+        trang (đầu độc cache, đầu độc link đặt lại mật khẩu) hoặc `Location` của
+        redirect. Nên oracle đòi marker nằm trong ngữ cảnh URL, và **lưu lại đoạn văn
+        bản quanh nó** làm bằng chứng — phát hiện host-header `verified` ngày 27/12 có
+        `response_body` rỗng, tức không có gì để người đọc kiểm. Xem lỗi #58.
+        """
         marker = f"wp-verify-{secrets.token_hex(6)}.example"
+        phan_chieu_tho: dict | None = None
         for name in ("X-Forwarded-Host", "Host"):
             headers = {name: marker}; headers.update(self.session.headers if self.session else {})
             response = self.guard.request(ip.method, ip.url, headers=headers, cookies=self.session.cookies if self.session else None)
-            if marker in _body(response) or marker in response.headers.get("location", ""):
-                finding.verification = {"oracle": "host-reflection", "header": name}; return "verified"
+            location = response.headers.get("location", "")
+            if marker in location:
+                finding.verification = {"oracle": "host-reflection", "header": name,
+                                        "where": "location", "snippet": location[:200]}
+                finding.evidence = f"Host header injection: Location dựng từ header {name} ta gửi"
+                return "verified"
+            body = _body(response)
+            trong_url = re.search(r"(?:https?:)?//[^\s\"'<>]{0,200}?" + re.escape(marker),
+                                  body, re.I)
+            if trong_url:
+                i = trong_url.start()
+                finding.verification = {"oracle": "host-reflection", "header": name,
+                                        "where": "url-in-body",
+                                        "snippet": body[max(0, i - 80):i + 120]}
+                finding.evidence = (
+                    f"Host header injection: máy chủ dựng URL tuyệt đối từ header {name} ta gửi"
+                )
+                return "verified"
+            if marker in body and phan_chieu_tho is None:
+                j = body.index(marker)
+                phan_chieu_tho = {"oracle": "host-echoed-outside-url", "header": name,
+                                  "snippet": body[max(0, j - 80):j + 120]}
+        if phan_chieu_tho is not None:
+            # Có phản chiếu nhưng KHÔNG nằm trong URL nào → mới là quan sát, chưa phải
+            # khai thác: cùng lập luận với wildcard CORS ở lỗi #56.
+            finding.verification = phan_chieu_tho
+            finding.evidence = (
+                "Host header được in lại trong trang nhưng KHÔNG nằm trong URL nào — "
+                "chưa chứng minh đầu độc được link hay cache"
+            )
+            return "observed"
         return "unconfirmed"
 
     def _verify_jwt(self, finding: Finding, ip: InjectionPoint) -> str:

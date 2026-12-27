@@ -1235,6 +1235,207 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
   bash đọc script theo từng đoạn, chèn thêm dòng ở đầu làm lệch offset và kết thúc bằng
   một mã thoát vô nghĩa (đã gặp: `EXIT=2` dù cả 3 lab đều báo XONG).
 
+## #53 — Mọi lần quét thật đều KHÔNG lên giao diện ✅
+
+- **Phát hiện:** mở trang Lịch sử của dashboard thì lần quét mới nhất là **24/12**, trong
+  khi từ 25/12 đến 27/12 đã quét hàng chục lượt. Hỏi thẳng DB:
+  ```sql
+  SELECT target, started_at FROM scans ORDER BY started_at DESC LIMIT 3;
+  -- mới nhất: 2026-12-24T11:43:06
+  ```
+- **Gốc rễ:** hàm ghi DB (`_save_scan`) **chỉ tồn tại trong `dashboard/app.py`**, tức chỉ
+  lần quét **bấm từ dashboard** mới được lưu. `run_scan.py` — đường mà
+  `scripts/scan-ba-lab.sh` dùng, tức gần như **toàn bộ** các lần quét thật — chỉ ghi
+  `results-<lab>.json` + `.html` rồi kết thúc, không chạm tới DB. Trang Lịch sử đọc từ
+  SQLite nên không thấy gì. Đây là lỗi **phân lớp**: việc lưu trữ bị đặt nhầm ở tầng giao
+  diện thay vì tầng chạy quét.
+- **Sửa triệt để:** `run_scan.py` nay gọi `_luu_vao_db()` sau khi ghi báo cáo, làm đúng hai
+  việc như dashboard để hai đường cho ra cùng một trạng thái:
+  1. ghi thêm **bản lưu trữ có dấu thời gian** `results_<YYYYmmdd>_<HHMMSS>.json` — đúng
+     mẫu tên mà dashboard chấp nhận cho `?scan=`;
+  2. `db.save_report(..., report_path=<bản lưu trữ>)`. Trỏ vào bản lưu trữ **chứ không
+     phải** file `--output`, vì `results-dvwa.json` sẽ bị lần quét sau của cùng lab ghi
+     đè — nếu DB trỏ vào đó thì mọi mục lịch sử của một lab đều chỉ về cùng một file.
+  Lỗi DB chỉ ghi `warning`, không được ném ra ngoài: báo cáo JSON đã ghi xong, để lần quét
+  chết ở bước này là mất trắng công quét.
+- **Nạp bù:** `python scripts/import_reports.py` đã nạp 20 file trong `output/` → DB có
+  đủ 16 lần quét của cả 3 lab. Script này **cũng đang hỏng**: nó `print` tiếng Việt nên
+  chết ngay trên console Windows (cp1252, `UnicodeEncodeError` ở `'\u1ec7'`) → đã ép
+  `sys.stdout.reconfigure(encoding="utf-8")`.
+- **Test (RED/GREEN):** `test_quet_tu_cli_duoc_ghi_vao_db`,
+  `test_db_tro_vao_ban_luu_tru_chu_khong_phai_file_output` — code cũ FAIL cả hai;
+  `test_loi_db_khong_lam_hong_lan_quet` canh ranh giới.
+- **Lưu ý tránh đè #4:** KHÔNG gộp `_luu_vao_db` trở lại vào dashboard. Bất kỳ đường chạy
+  quét nào mới thêm (CLI khác, cron, API) đều phải gọi nó, nếu không kết quả lại vô hình.
+
+---
+
+## #54 — Lịch sử có đủ dòng nhưng bấm dòng nào cũng ra cùng một lần quét ✅
+
+- **Phát hiện:** sau khi sửa #53, trang Lịch sử hiện đủ 16 lần quét của 3 lab — nhưng
+  **mọi dòng đều mang nhãn "mới nhất"** và đều trỏ về `/`. Đếm trong HTML: 0 link
+  `?scan=`, 16 nhãn `latest-tag`. Tức nhìn thì có lịch sử, mà không mở được lần nào.
+- **Gốc rễ (lỗi ranh giới hệ điều hành):** `scripts/import_reports.py` chạy trên **host
+  Windows** nên lưu `report_path = "output\results_x.json"`. Dashboard lại chạy **trong
+  container Linux**, ở đó `Path("output\results_x.json").name` trả về **nguyên cả chuỗi**
+  (dấu `\` không phải ký tự phân cách trên POSIX). Tên đó không khớp
+  `_SAFE_JSON_RE = ^[A-Za-z0-9._-]+\.json$` → `file` bị quy về rỗng → rỗng nghĩa là "lần
+  quét đang ở trang chủ" → mọi dòng cùng trỏ `/`.
+- **Sửa triệt để (hai đầu, cố ý làm cả hai):**
+  1. **Đầu vào** — `db.save_report` chuẩn hoá `report_path` về dạng POSIX khi ghi, nên
+     dòng mới không bao giờ lặp lại lỗi này, ghi từ HĐH nào cũng vậy.
+  2. **Đầu đọc** — `dashboard/app.py::_ten_file()` tách tên file theo **cả** `/` lẫn `\`,
+     để những dòng đã lỡ lưu sai từ trước vẫn mở được mà không cần sửa DB.
+  Đã chạy thêm một lệnh `UPDATE` một lần để chuẩn hoá 16 dòng cũ: sau đó HTML có 16 link
+  `?scan=`, 0 nhãn "mới nhất", và `/?scan=...` mở đúng DVWA / bWAPP / Juice Shop.
+- **Test (RED/GREEN):** `test_duong_dan_kieu_windows_van_mo_duoc` (code cũ FAIL),
+  `test_db_chuan_hoa_duong_dan_khi_ghi`, `test_ten_file_chiu_duoc_moi_kieu_phan_cach`.
+- **Lưu ý tránh đè #4:** đây là dự án **đa hệ điều hành theo thiết kế** — code chạy trong
+  container Linux còn script tiện ích chạy trên host Windows, cùng đọc ghi một file
+  `output/webproof.db`. Mọi đường dẫn đi vào DB hoặc vào URL phải là POSIX; đừng dùng
+  `Path(...).name` cho chuỗi lấy từ DB.
+
+## #55 — Trang chủ dashboard trưng lần quét cũ mèm ✅
+
+- **Phát hiện:** sau khi sửa #53/#54, trang Lịch sử đã đúng, nhưng **trang chủ** — thứ
+  người dùng mở lên đầu tiên — vẫn hiện lần quét bWAPP ngày **24/12**.
+- **Gốc rễ:** `_requested_report()` đọc cứng `output/results.json`. File đó **chỉ** được
+  ghi bởi lần quét bấm từ dashboard; lần quét chạy bằng `scripts/scan-ba-lab.sh` ghi ra
+  `results-<lab>.json`. Nên quét xong cả 3 lab mà trang chủ không đổi gì → tưởng lần quét
+  không chạy.
+- **Sửa triệt để:** thêm `_ban_moi_nhat()` — lấy lần quét mới nhất **theo DB** và mở bản
+  lưu trữ của nó; chỉ khi DB trống hoặc lỗi mới quay về `results.json`.
+  Có một **nhánh ranh giới** cố ý giữ: nếu `results.json` có `mtime` **mới hơn** bản lưu
+  trữ thì ưu tiên nó, vì lần quét bấm từ dashboard ghi `results.json` TRƯỚC rồi mới vào DB
+  SAU (phần LLM viết báo cáo chạy lâu) — không có nhánh này thì trong khoảng đó trang chủ
+  sẽ **lùi về** lần quét trước.
+- **Test (RED/GREEN):** `test_trang_chu_lay_lan_quet_moi_nhat_theo_db` (code cũ FAIL),
+  `test_results_json_moi_hon_thi_uu_tien_no`, `test_db_trong_thi_quay_ve_results_json`.
+- **Lưu ý vận hành:** dashboard chạy **cùng container** với bộ quét (`Dockerfile` CMD là
+  flask, còn quét thì `docker compose exec` vào chính container đó). Nên **không** chạy
+  `docker compose build/up` khi đang có lượt quét — nó sẽ tạo lại container và giết lượt
+  quét giữa chừng. Sửa giao diện thì chờ quét xong rồi mới rebuild.
+
+## #56 — Cả 6/6 phát hiện `verified` của Juice Shop chỉ là một header cấu hình ✅
+
+- **Phát hiện:** lượt quét Juice Shop ra 497 phát hiện, trong đó **6 `verified` — và cả 6
+  đều là `cors` với oracle `wildcard-acao`**, tức chỉ vì máy chủ trả
+  `Access-Control-Allow-Origin: *` trên 6 endpoint khác nhau. Ai đọc báo cáo cũng sẽ tưởng
+  đã **chứng minh được 6 lỗ hổng** trên Juice Shop.
+- **Gốc rễ:** `_verify_cors` trả `verified` cho `*`, trong khi **chính chú thích ngay bên
+  trên nó** đã ghi *"'*' + credentials bị trình duyệt chặn nên tác động thường thấp"*.
+  Code tự mâu thuẫn: biết là chưa chứng minh được gì nhưng vẫn gán nhãn "đã chứng minh".
+  `*` không dội theo `Origin`, và trình duyệt **chặn hẳn** tổ hợp `*` + credentials, nên
+  không đọc được dữ liệu có phiên của ai. Đó là **quan sát cấu hình**, không phải khai thác.
+  Lỗi #41 trước đây đã sửa đúng **NHÃN** oracle (tách `wildcard-acao` khỏi
+  `origin-reflection`) nhưng **quên sửa VERDICT** đi kèm.
+- **Sửa triệt để:** `*` → trả **`observed`** thay vì `verified`, vẫn ghi `allow_credentials`
+  vào `verification` để người đọc tự đánh giá. Phản chiếu `Origin` tùy ý thì **giữ nguyên**
+  `verified` kể cả khi chưa có `Allow-Credentials` — cái đó khai thác được thật.
+- **Test (RED/GREEN):** `test_cors_wildcard_khong_phai_reflected_origin` (đổi kỳ vọng sang
+  `observed`), thêm `test_cors_wildcard_kem_credentials_van_chi_la_observed` và
+  `test_cors_phan_chieu_origin_khong_credentials_van_verified` canh hai ranh giới.
+- **Lưu ý tránh đè #4:** nguyên tắc chung rút ra — **sửa nhãn oracle thì phải xét lại
+  verdict đi kèm**. Nhãn mô tả *ta thấy gì*, verdict khẳng định *ta chứng minh được gì*;
+  đổi một cái mà quên cái kia thì báo cáo nói sai. Khi soát các oracle còn lại, hỏi đúng
+  một câu: *"PoC ở đâu?"* — không chỉ ra được thì không phải `verified`.
+
+## #57 — IDOR `verified` cho hành vi bình thường của mọi API ✅
+
+> Tìm ra bằng cách **soát toàn bộ 19 oracle** với đúng một câu hỏi rút từ #56: *"PoC ở
+> đâu?"*. Đây là ca thứ hai trả lời được "không có".
+
+- **Phát hiện:** đếm `verified` theo oracle trên mọi file kết quả →
+  `idor / different-valid-response-for-different-id: 5 ca`. Xem cả 5 thì **cả 5 đều sai**,
+  và tham số thậm chí không phải mã định danh đối tượng:
+  | URL | param | thực chất là gì |
+  |---|---|---|
+  | `xss_ajax_1-2.php`, `xss_ajax_2-2.php` | `title` | ô **tìm kiếm** của trang XSS |
+  | `restrict_folder_access.php` | `file` | **đường dẫn tệp** (`documents/bWAPP_intro.pdf`) |
+  | `insecure_crypt_storage_2.php`, `sm_webdav.php` | `bug` | ô **chọn mức khó** của bWAPP |
+- **Gốc rễ:** oracle chỉ đòi *"đổi id → object khác, hợp lệ, lặp lại ổn định"*. Đó đúng là
+  hành vi **bình thường** của mọi endpoint tài nguyên (`/product?id=1` so với `?id=2`), và
+  không nói gì về **phân quyền**. IDOR thật đòi thêm điều mà **một tài khoản không thể
+  chứng minh**: object đó thuộc về *người khác* và phiên hiện tại lẽ ra không được xem —
+  muốn chứng minh phải có **hai tài khoản** (A thấy thì B không được thấy).
+- **Một lỗi phụ trong chính bằng chứng:** trường `similarity` luôn bằng `1.0` ở cả 5 ca, vì
+  nó lưu **nhầm** — đo độ giống giữa *hai lần gửi cùng một probe* (tức độ lặp lại) chứ không
+  phải so với baseline. Đọc báo cáo sẽ tưởng "giống hệt baseline".
+- **Sửa triệt để:** trả **`suspected`** thay vì `verified` — đúng mô hình của đề tài: bộ dò
+  thấy dấu hiệu, oracle không chứng minh được thì **giữ nguyên mức nghi ngờ**. Tách hẳn hai
+  con số thành `similarity_vs_baseline` và `repeatability`, bỏ trường `similarity` gây hiểu
+  nhầm, và ghi `can_hai_tai_khoan: true` để nói rõ cần gì mới chứng minh được. Câu bằng
+  chứng cũng sửa lại: *"mới là DẤU HIỆU, chưa phải bằng chứng IDOR"*.
+- **Ghi chú:** tầng bộ dò **đã có** chốt chặn (`test_idor_skips_values_that_are_not_object_references`,
+  `..._site_wide_navigation_params`) nhưng vẫn lọt — nên chặn ở cả hai tầng là đúng.
+- **Test (RED/GREEN):** `test_idor_doi_id_ra_object_khac_khong_duoc_verified`,
+  `test_idor_tach_hai_con_so_do_giong` (cả hai FAIL trên code cũ),
+  `test_idor_khong_co_session_van_unconfirmed`.
+- **Lưu ý tránh đè #4:** nếu sau này muốn IDOR đạt `verified` thật thì phải thêm **tài
+  khoản thứ hai** vào config, không phải nới lỏng ngưỡng giống nhau.
+
+---
+
+## #58 — Host header: marker ở bất kỳ đâu trong trang cũng tính là bằng chứng ✅
+
+- **Phát hiện:** cùng đợt soát 19 oracle. `_verify_host_header` trả `verified` khi marker
+  xuất hiện **bất kỳ đâu trong body** — đúng cái bẫy *"marker chỉ là chuỗi con"* mà dự án
+  đã phải sửa cho CRLF (đòi marker là **tên** header) và SSRF (đòi chữ ký nằm **ngoài** chỗ
+  echo). Một trang chẩn đoán in `Host: <marker>` thì không đầu độc được link hay cache.
+- **Lỗi thứ hai, nặng hơn:** phát hiện `host-header verified` duy nhất trong kết quả
+  (`ws_soap.php?wsdl`) có **`response_body` rỗng** — tức một kết luận "đã chứng minh" mà
+  **không kèm mẩu bằng chứng nào** để người đọc báo cáo kiểm lại.
+- **Sửa triệt để:**
+  - `Location` chứa marker → `verified`, `where="location"` (đầu độc redirect / link đặt
+    lại mật khẩu).
+  - Marker nằm **trong một URL** trong body (regex `(?:https?:)?//…marker`) → `verified`,
+    `where="url-in-body"`. Giữ đúng ca thật: WSDL `<soap:address location="http://…"/>`
+    dựng từ Host ta gửi, nên client bị chỉ sang máy chủ kẻ tấn công.
+  - Marker có nhưng **ngoài mọi URL** → `observed`, oracle `host-echoed-outside-url`
+    (cùng lập luận với wildcard CORS ở #56).
+  - Mọi nhánh đều **lưu `snippet`** — đoạn văn bản quanh marker — vào `verification`.
+- **Test (RED/GREEN):** `test_host_header_in_ra_ngoai_url_chi_la_observed` (code cũ FAIL),
+  `test_host_header_trong_url_thi_verified`, `test_host_header_trong_location_thi_verified`,
+  `test_host_header_khong_phan_chieu_unconfirmed`. Ca trong bộ test gộp ở đầu file cũng đã
+  đổi sang dạng URL trong WSDL cho đúng ca thật.
+- **Lưu ý tránh đè #4:** đây là **lần thứ ba** cùng một bẫy (CRLF → SSRF → host-header).
+  Khi viết oracle mới, hỏi trước: *"marker này xuất hiện ở ĐÂU thì mới có nghĩa?"* —
+  "ở đâu đó trong response" gần như luôn là câu trả lời sai.
+
+## Đợt soát toàn bộ 19 oracle ngày 27/12 — kết luận cho từng cái
+
+Sau #56 rút ra nguyên tắc *"PoC ở đâu?"*, đã soát **tất cả** oracle đang trả `verified`.
+Ghi lại cả những cái **giữ nguyên** để sau này không phải soát lại.
+
+| Oracle | Phán quyết | Lý do |
+|---|---|---|
+| `oob-callback` (cmdi, xxe, ssrf, deserialization) | ✅ giữ | Máy chủ **thật sự gọi ra ngoài** tới ta — bằng chứng mạnh nhất có thể |
+| `window-nonce-equals` (xss) | ✅ giữ | Trình duyệt thật **đã chạy** JS của ta |
+| `unique-marker-in-response` (cmdi) | ✅ giữ | `\| echo <nonce>` — nonce chỉ có thể xuất hiện nếu lệnh chạy |
+| `unique-marker-in-response` (rfi) | ✅ giữ | Nonce gửi đi dạng **base64**, thấy nonce dạng chữ nghĩa là máy chủ đã giải mã và nạp. Không thể là bằng chứng vòng tròn. *(`data://` tuy là stream cục bộ, nhưng PHP gác nó bằng đúng `allow_url_include` như `http://` — nên nó chứng minh được điều kiện tiên quyết của RFI.)* |
+| `computed-result-in-response` (ssti) | ✅ giữ | Biểu thức được **tính**, kết quả khác hẳn chuỗi gửi đi |
+| `file-content-signature`, `decoded-file-content` (path-traversal, lfi) | ✅ giữ | Nội dung file hệ thống, và đã đối chiếu **không có trong baseline** |
+| `location-header-contains-marker` (open-redirect) | ✅ giữ | `Location` trỏ sang **tên miền của ta** |
+| `header-injection` (crlf) | ✅ giữ | Marker là **tên** một header, không phải chuỗi con trong giá trị |
+| `none-alg-bypass` (jwt) | ✅ giữ | Token giả được nhận còn token hỏng bị từ chối → qua mặt xác thực |
+| `operator-differential:ne-vs-eq` (nosqli) | ✅ giữ | Đã có probe đối chứng khoá-ngoặc-bịa từ #44 |
+| `origin-reflection` (cors) | ✅ giữ | Dội lại **đúng** Origin độc ta gửi |
+| `unique-marker-in-response` (sqli union) | ✅ giữ | Đã loại trang có chữ ký lỗi SQL; đã soi tận mắt body của 4 ca bWAPP |
+| `stable-delay-beyond-paired-control` (sqli time) | 🔧 sửa #50 | Thêm vòng xác nhận kẹp cặp |
+| `timing-differential-vs-paired-control` (smuggling) | 🔧 sửa #51 | Thêm POST đối chứng + cấm retry trong cửa sổ đo |
+| `internal-signature-reproduced` (ssrf) | 🔧 sửa #47 | Chặn scheme cục bộ |
+| `wildcard-acao` (cors) | 🔧 sửa #56 | Hạ xuống `observed` |
+| `different-valid-response-for-different-id` (idor) | 🔧 sửa #57 | Hạ xuống `suspected` |
+| `host-reflection` (host-header) | 🔧 sửa #58 | Đòi marker nằm trong URL + lưu `snippet` |
+
+> **Lưới an toàn của dự án đã làm việc:** sau loạt sửa trên, `tests/test_evidence_i18n.py`
+> đỏ 5 ca — nó đọc mã nguồn bằng AST, rút ra **mọi** chuỗi dùng làm evidence rồi đòi mỗi
+> chuỗi có một mục trong `webproof/evidence.py`. Nhờ vậy việc đổi câu bằng chứng mà quên
+> bổ sung bản dịch bị bắt ngay, thay vì âm thầm hiện tiếng Anh trên giao diện. Đổi câu
+> evidence thì **luôn** phải thêm mục vào catalog đó. Tương tự, thêm khoá mới vào dict
+> `verification` thì thêm nhãn vào `dashboard/i18n.py` (`verif.<khoá>`), nếu không trang
+> chi tiết in trơ tên khoá máy.
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan

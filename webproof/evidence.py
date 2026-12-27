@@ -86,6 +86,31 @@ CATALOG: list[dict[str, str]] = [
      "vi": "CORS: máy chủ phản chiếu Origin tùy ý kèm Allow-Credentials true"},
     {"en": "CORS: Access-Control-Allow-Origin = * (wildcard, not Origin reflection)",
      "vi": "CORS: Access-Control-Allow-Origin = * (wildcard, không phải phản chiếu Origin)"},
+    # Câu dài hơn thay cho câu trên từ lỗi #56: '*' chỉ còn là 'observed', nên câu bằng
+    # chứng phải nói rõ vì sao nó chưa chứng minh được gì.
+    {"en": "CORS: Access-Control-Allow-Origin = * (wildcard, not Origin reflection; "
+           "browsers reject '*' together with credentials, so reading session data is "
+           "not proven)",
+     "vi": "CORS: Access-Control-Allow-Origin = * (wildcard, không phải phản chiếu "
+           "Origin; trình duyệt chặn '*' kèm credentials nên chưa chứng minh đọc được "
+           "dữ liệu có phiên)"},
+    # IDOR — lỗi #57: chỉ là dấu hiệu, chưa phải bằng chứng phân quyền.
+    {"en": "Changing {param}='{original}' to '{probe}' returned different, stable "
+           "content — only a SIGNAL, not proof of IDOR: two accounts are needed to show "
+           "the object belongs to someone else",
+     "vi": "Đổi {param}='{original}' thành '{probe}' trả về nội dung khác và ổn định — "
+           "mới là DẤU HIỆU, chưa phải bằng chứng IDOR: cần hai tài khoản để chứng minh "
+           "object thuộc về người khác"},
+    # Host header — lỗi #58: ba mức, theo chỗ marker xuất hiện.
+    {"en": "Host header injection: Location is built from the {header} header we sent",
+     "vi": "Host header injection: Location dựng từ header {header} ta gửi"},
+    {"en": "Host header injection: server builds an absolute URL from the {header} "
+           "header we sent",
+     "vi": "Host header injection: máy chủ dựng URL tuyệt đối từ header {header} ta gửi"},
+    {"en": "Host header is echoed in the page but NOT inside any URL — poisoning a link "
+           "or a cache is not proven",
+     "vi": "Host header được in lại trong trang nhưng KHÔNG nằm trong URL nào — chưa "
+           "chứng minh đầu độc được link hay cache"},
     {"en": "deserialization signature '{hit}'",
      "vi": "dấu hiệu deserialization '{hit}'"},
     {"en": "ambiguous framing caused server error",

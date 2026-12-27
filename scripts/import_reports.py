@@ -18,6 +18,15 @@ import json
 import sys
 from pathlib import Path
 
+# Console Windows mặc định là cp1252, không mã hoá nổi tiếng Việt → script chết giữa
+# chừng ngay ở dòng `print` đầu tiên có dấu (đã gặp 27/12: UnicodeEncodeError ở
+# '\u1ec7'). Ép UTF-8 cho stdout/stderr thay vì bỏ dấu trong thông báo.
+for _luong in (sys.stdout, sys.stderr):
+    try:
+        _luong.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):  # luồng đã bị thay bằng thứ không hỗ trợ
+        pass
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from webproof import db  # noqa: E402

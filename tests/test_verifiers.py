@@ -117,11 +117,18 @@ def test_verify_open_redirect_positive_and_negative():
 
 
 def test_verify_idor_positive_and_negative():
+    """Đổi id ra object khác thì CHỈ là dấu hiệu, không phải bằng chứng (lỗi #57).
+
+    Handler "positive" ở đây trả `object-1` cho id=1 và `object-x` cho id=x — đúng
+    hành vi BÌNH THƯỜNG của mọi endpoint tài nguyên, không nói gì về phân quyền. Trước
+    đây test này kỳ vọng `verified`, tức nó mã hoá chính cái báo động giả: đo 27/12 trên
+    bWAPP có 5 ca `idor verified` đều sai. Muốn `verified` phải có hai tài khoản."""
     session = Session(cookies={"sid": "user"})
     def positive(request):
         return httpx.Response(200, text=f"object-{request.url.params.get('value')}")
     result, finding = _verify("idor", positive, session=session)
-    assert result == "verified" and finding.verification["method"] == "id-swap"
+    assert result == "suspected" and finding.verification["method"] == "id-swap"
+    assert finding.verification["can_hai_tai_khoan"] is True
     result, _ = _verify("idor", lambda request: httpx.Response(200, text="same"), session=session)
     assert result == "unconfirmed"
 

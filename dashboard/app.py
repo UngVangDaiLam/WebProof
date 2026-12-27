@@ -57,6 +57,19 @@ _ARCHIVE_RE = re.compile(r"^results_\d{8}_\d{6}\.json$")
 _SAFE_JSON_RE = re.compile(r"^[A-Za-z0-9._-]+\.json$")
 
 
+def _ten_file(duong_dan: str) -> str:
+    """Lấy tên file, chịu được cả dấu / lẫn \\ bất kể đang chạy trên HĐH nào.
+
+    ``Path(...).name`` KHÔNG đủ: dashboard chạy trong container Linux, nhưng DB có
+    thể được ghi từ host Windows (vd scripts/import_reports.py), và ở Linux thì
+    ``Path('output\\results_x.json').name`` trả về nguyên cả chuỗi — tên đó không
+    khớp mẫu file hợp lệ nên mọi dòng lịch sử rơi về cùng một link và không mở được
+    lần quét nào. Xem lỗi #54. ``db.save_report`` nay đã chuẩn hoá khi ghi, hàm này
+    lo nốt những dòng đã lỡ lưu sai từ trước.
+    """
+    return str(duong_dan or "").replace("\\", "/").rsplit("/", 1)[-1]
+
+
 def _resolve_archive(name: str | None) -> Path | None:
     """Map a ?scan= value to an archived report, or None if it is not one.
 
@@ -475,12 +488,45 @@ def ranked_findings(report: dict) -> list[tuple[int, dict]]:
     return sorted(enumerate(report.get("findings") or []), key=key)
 
 
+def _ban_moi_nhat() -> Path | None:
+    """Bản lưu trữ của lần quét MỚI NHẤT theo DB, hoặc None nếu không có.
+
+    Trang chủ trước đây đọc cứng ``output/results.json``. File đó CHỈ được ghi bởi lần
+    quét bấm từ dashboard; lần quét chạy bằng ``scripts/scan-ba-lab.sh`` ghi ra
+    ``results-<lab>.json``. Hệ quả: quét xong 3 lab mà trang chủ vẫn trưng lần quét
+    bWAPP từ 24/12 — người dùng mở dashboard lên thấy số liệu cũ mèm và tưởng lần quét
+    không chạy. Nay lấy theo DB, và chỉ khi DB không có mới quay về results.json.
+    Xem lỗi #55.
+    """
+    try:
+        with db.open_db(DB_PATH) as conn:
+            rows = db.list_scans(conn, limit=1)
+    except Exception as e:  # noqa: BLE001 — hỏng DB không được làm trắng trang chủ
+        logger.warning("Không đọc được lần quét mới nhất từ DB: %s", e)
+        return None
+    if not rows:
+        return None
+    ten = _ten_file(rows[0]["report_path"])
+    if not ten or ten == REPORT_PATH.name:
+        return None            # chính results.json → đường cũ đã đúng
+    duong_dan = OUTPUT_DIR / ten
+    # So mtime: results.json mới hơn nghĩa là vừa có lần quét từ dashboard chưa kịp
+    # vào DB (LLM viết báo cáo xong mới ghi DB) → ưu tiên file mới hơn.
+    if REPORT_PATH.exists() and duong_dan.exists():
+        if REPORT_PATH.stat().st_mtime > duong_dan.stat().st_mtime:
+            return None
+    return duong_dan if duong_dan.exists() else None
+
+
 def _requested_report() -> tuple[dict, str]:
     """Report to show: an archived scan when ?scan= names one, else the latest.
 
     Returns the report and the archive filename ('' for the latest scan)."""
     archive = _resolve_archive(request.args.get("scan"))
     if archive is None:
+        moi = _ban_moi_nhat()
+        if moi is not None:
+            return load_report(moi), moi.name
         return load_report(), ""
     return load_report(archive), archive.name
 
@@ -716,7 +762,7 @@ def _list_scan_history() -> list[dict]:
         return _scan_history_from_files()
     history = []
     for r in rows:
-        name = Path(r["report_path"]).name if r["report_path"] else ""
+        name = _ten_file(r["report_path"]) if r["report_path"] else ""
         history.append({
             # Rỗng = results.json, tức lần quét đang hiển thị ở trang chủ.
             # Tên khác phải qua _SAFE_JSON_RE vì nó đi thẳng vào ?scan= trên URL.

@@ -211,6 +211,13 @@ def save_report(
     started_at = str(report.get("started_at") or "")
     target = str(report.get("target") or "")
     mode = scan_mode or str(metadata.get("scan_mode") or "")
+    # Luôn lưu đường dẫn kiểu POSIX. DB này được GHI từ nhiều nơi (dashboard trong
+    # container Linux, script nhập chạy trên host Windows) nhưng chỉ được ĐỌC bởi
+    # dashboard trong container. Lưu 'output\\results_x.json' thì ở Linux
+    # Path(...).name trả về NGUYÊN cả chuỗi (dấu \\ không phải phân cách), tên không
+    # khớp mẫu file hợp lệ nên dashboard bỏ qua → mọi dòng lịch sử rơi về cùng một
+    # link "/" và không mở được lần quét nào. Xem lỗi #54.
+    duong_dan = str(report_path or "").replace("\\", "/")
 
     with conn:  # giao dịch: commit khi thoát êm, rollback khi có lỗi
         old = conn.execute(
@@ -237,7 +244,7 @@ def save_report(
                 int(report.get("requests_sent") or 0),
                 int(summary.get("total") or 0),
                 int(summary.get("verified") or 0),
-                str(report_path or ""),
+                duong_dan,
                 _as_json(metadata),
                 _as_json(report.get("recon_summary")),
                 _now(),
