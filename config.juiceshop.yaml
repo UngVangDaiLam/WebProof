@@ -1,0 +1,45 @@
+# Cấu hình quét OWASP Juice Shop — chạy trong docker stack (webproof-net).
+# scope_hosts CHỈ chứa juiceshop:3000 → ScopeGuard chặn cứng mọi host khác.
+#
+# Nếu chạy scanner từ MÁY HOST (không trong docker), đổi juiceshop:3000 thành
+# localhost:8082 ở target + scope_hosts cho khớp cổng map ở docker-compose.juiceshop.yml.
+#
+# KHÔNG có khối auth: Juice Shop dùng JWT bearer, không phải form-cookie. Ta quét bề
+# mặt không đăng nhập — vẫn phủ nhiều REST endpoint JSON mở. Đây là target để kiểm
+# chứng nguồn "zap-request" (thân JSON ZAP ghi) + bộ dò NoSQL-body trên app thật.
+target: "http://juiceshop:3000"
+scope_hosts: ["juiceshop:3000"]
+rate_limit: 30          # Node app, nhẹ tay hơn bWAPP/DVWA; back-off tự giảm nếu chậm
+detect_concurrency: 4
+scan_mode: "full"
+use_llm: true
+llm_url: "http://ollama:11434"
+llm_model: "qwen2.5:3b"
+llm_timeout: 360
+llm_lang: "vi"
+enabled_checks:
+  - "sqli"
+  - "xss"
+  - "cmdi"
+  - "ssti"
+  - "xxe"
+  - "path-traversal"
+  - "lfi"
+  - "rfi"
+  - "open-redirect"
+  - "csrf"
+  - "session-fixation"
+  - "security-headers"
+  - "idor"
+  - "ssrf"
+  - "cors"
+  - "crlf"
+  - "host-header"
+  - "jwt"
+  - "nosqli"
+  - "deserialization"
+  - "http-smuggling"
+  - "websocket"
+zap:
+  api_url: "http://zap:8090"
+  api_key: "${WEBPROOF_ZAP_KEY}"

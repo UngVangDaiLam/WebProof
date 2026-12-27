@@ -406,6 +406,9 @@ class Engine:
 
             zap = self._zap(guard)
             zap_info = _zap_info(zap)
+            # Trước setup_context: context nằm trong phiên, mở phiên sau là mất context.
+            if hasattr(zap, "new_session"):
+                zap.new_session(self.cfg.target)
             if hasattr(zap, "disable_rules"):
                 disable_rules = self.cfg.zap.get("disable_rules")
                 if disable_rules is None:

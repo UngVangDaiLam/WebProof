@@ -1,0 +1,2026 @@
+===================================================================
+>>> QUÉT: juiceshop   (config=config.juiceshop.yaml)   2026-12-26 13:00:11
+===================================================================
+============================================================
+WebProof sắp quét chủ động target sau:
+  Target         : http://juiceshop:3000
+  Scope (host)   : juiceshop:3000
+  Chế độ quét    : full
+  Mục kiểm tra   : sqli, xss, cmdi, ssti, xxe, path-traversal, lfi, rfi, open-redirect, csrf, session-fixation, security-headers, idor, ssrf, cors, crlf, host-header, jwt, nosqli, deserialization, http-smuggling, websocket
+Chỉ quét hệ thống bạn sở hữu hoặc có văn bản cho phép của chủ sở hữu.
+============================================================
+Gõ "yes" để xác nhận đã được phép quét: INFO:webproof.recon:DNS juiceshop → 172.27.0.5
+INFO:webproof.recon:Port 3000 open on juiceshop (http)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ → 200 11ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ → 200 4ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/robots.txt "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/robots.txt → 200 5ms
+INFO:webproof.recon:robots.txt: 1 paths found
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/sitemap.xml "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/sitemap.xml → 200 15ms
+INFO:webproof.recon:Sitemap: 0 URL từ 1 file
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/robots.txt "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/robots.txt → 200 2ms
+INFO:webproof.recon:Deep path /robots.txt → 200 (28 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/sitemap.xml "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/sitemap.xml → 200 8ms
+INFO:webproof.recon:Deep path /sitemap.xml → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/favicon.ico "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/favicon.ico → 200 7ms
+INFO:webproof.recon:Deep path /favicon.ico → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/login "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/login → 200 7ms
+INFO:webproof.recon:Deep path /login → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/admin "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/admin → 200 8ms
+INFO:webproof.recon:Deep path /admin → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/administrator/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/administrator/ → 200 15ms
+INFO:webproof.recon:Deep path /administrator/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/admin/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/admin/ → 200 18ms
+INFO:webproof.recon:Deep path /admin/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-content/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-content/ → 200 6ms
+INFO:webproof.recon:Deep path /wp-content/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-admin/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-admin/ → 200 6ms
+INFO:webproof.recon:Deep path /wp-admin/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/v1/ "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/v1/ → 500 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/login/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/login/ → 200 8ms
+INFO:webproof.recon:Deep path /login/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-login.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-login.php → 200 7ms
+INFO:webproof.recon:Deep path /wp-login.php → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/ "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/ → 500 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/phpmyadmin/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/phpmyadmin/ → 200 6ms
+INFO:webproof.recon:Deep path /phpmyadmin/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/swagger-ui.html "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/swagger-ui.html → 200 11ms
+INFO:webproof.recon:Deep path /swagger-ui.html → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/swagger/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/swagger/ → 200 8ms
+INFO:webproof.recon:Deep path /swagger/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/v2/ "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/v2/ → 500 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/console/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/console/ → 200 21ms
+INFO:webproof.recon:Deep path /console/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/phpinfo.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/phpinfo.php → 200 6ms
+INFO:webproof.recon:Deep path /phpinfo.php → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/info.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/info.php → 200 24ms
+INFO:webproof.recon:Deep path /info.php → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.env "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.env → 200 24ms
+INFO:webproof.recon:Deep path /.env → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.svn/entries "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.svn/entries → 200 8ms
+INFO:webproof.recon:Deep path /.svn/entries → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/manager/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/manager/ → 200 10ms
+INFO:webproof.recon:Deep path /manager/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.DS_Store "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.DS_Store → 200 6ms
+INFO:webproof.recon:Deep path /.DS_Store → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.git/HEAD "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.git/HEAD → 200 6ms
+INFO:webproof.recon:Deep path /.git/HEAD → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/manager/html "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/manager/html → 200 6ms
+INFO:webproof.recon:Deep path /manager/html → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/actuator "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/actuator → 200 6ms
+INFO:webproof.recon:Deep path /actuator → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/server-status "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/server-status → 200 8ms
+INFO:webproof.recon:Deep path /server-status → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/debug/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/debug/ → 200 6ms
+INFO:webproof.recon:Deep path /debug/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/server-info "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/server-info → 200 6ms
+INFO:webproof.recon:Deep path /server-info → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/trace.axd "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/trace.axd → 200 6ms
+INFO:webproof.recon:Deep path /trace.axd → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/elmah.axd "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/elmah.axd → 200 12ms
+INFO:webproof.recon:Deep path /elmah.axd → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/backup/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/backup/ → 200 11ms
+INFO:webproof.recon:Deep path /backup/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/actuator/health "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/actuator/health → 200 9ms
+INFO:webproof.recon:Deep path /actuator/health → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/actuator/env "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/actuator/env → 200 7ms
+INFO:webproof.recon:Deep path /actuator/env → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/config.yml "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/config.yml → 200 7ms
+INFO:webproof.recon:Deep path /config.yml → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/config.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/config.php → 200 15ms
+INFO:webproof.recon:Deep path /config.php → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/crossdomain.xml "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/crossdomain.xml → 200 25ms
+INFO:webproof.recon:Deep path /crossdomain.xml → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/test/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/test/ → 200 6ms
+INFO:webproof.recon:Deep path /test/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cgi-bin/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cgi-bin/ → 200 5ms
+INFO:webproof.recon:Deep path /cgi-bin/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.well-known/security.txt "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.well-known/security.txt → 200 2ms
+INFO:webproof.recon:Deep path /.well-known/security.txt → 200 (483 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cgi-bin/printenv "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cgi-bin/printenv → 200 44ms
+INFO:webproof.recon:Deep path /cgi-bin/printenv → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/config.json "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/clientaccesspolicy.xml "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/config.json → 200 40ms
+INFO:webproof.recon:Deep path /config.json → 200 (9984 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/clientaccesspolicy.xml → 200 41ms
+INFO:webproof.recon:Deep path /clientaccesspolicy.xml → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/graphql "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/graphql → 200 6ms
+INFO:webproof.recon:Deep path /graphql → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/security.txt "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/status "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/security.txt → 200 2ms
+INFO:webproof.recon:Deep path /security.txt → 200 (483 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/status → 200 6ms
+INFO:webproof.recon:Deep path /status → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/graphiql "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/graphiql → 200 12ms
+INFO:webproof.recon:Deep path /graphiql → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dashboard/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dashboard/ → 200 6ms
+INFO:webproof.recon:Deep path /dashboard/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/v3/ "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/v3/ → 500 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/portal/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/portal/ → 200 6ms
+INFO:webproof.recon:Deep path /portal/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/healthcheck "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/healthcheck → 200 7ms
+INFO:webproof.recon:Deep path /healthcheck → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/swagger.json "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/swagger.json → 500 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/panel/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/panel/ → 200 9ms
+INFO:webproof.recon:Deep path /panel/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/health "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/health → 200 7ms
+INFO:webproof.recon:Deep path /health → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ping "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ping → 200 7ms
+INFO:webproof.recon:Deep path /ping → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/docs/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/docs/ → 200 5ms
+INFO:webproof.recon:Deep path /docs/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/old/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/old/ → 200 5ms
+INFO:webproof.recon:Deep path /old/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/staging/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/staging/ → 200 7ms
+INFO:webproof.recon:Deep path /staging/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/docs/ "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/docs/ → 500 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/openapi.json "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/openapi.json → 500 8ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dev/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dev/ → 200 6ms
+INFO:webproof.recon:Deep path /dev/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/documentation/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/documentation/ → 200 5ms
+INFO:webproof.recon:Deep path /documentation/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/files/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/files/ → 200 12ms
+INFO:webproof.recon:Deep path /files/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/new/ "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/upload/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/new/ → 200 13ms
+INFO:webproof.recon:Deep path /new/ → 200 (9984 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/upload/ → 200 12ms
+INFO:webproof.recon:Deep path /upload/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/media/ "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/beta/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/media/ → 200 8ms
+INFO:webproof.recon:Deep path /media/ → 200 (9984 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/beta/ → 200 9ms
+INFO:webproof.recon:Deep path /beta/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/uploads/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/uploads/ → 200 5ms
+INFO:webproof.recon:Deep path /uploads/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets/ → 200 6ms
+INFO:webproof.recon:Deep path /assets/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cache/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cache/ → 200 5ms
+INFO:webproof.recon:Deep path /cache/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/temp/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/temp/ → 200 7ms
+INFO:webproof.recon:Deep path /temp/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/tmp/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/tmp/ → 200 6ms
+INFO:webproof.recon:Deep path /tmp/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/logs/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/logs/ → 200 5ms
+INFO:webproof.recon:Deep path /logs/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/database/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/database/ → 200 8ms
+INFO:webproof.recon:Deep path /database/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/db/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/db/ → 200 6ms
+INFO:webproof.recon:Deep path /db/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/log/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/log/ → 200 6ms
+INFO:webproof.recon:Deep path /log/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.htaccess "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.htaccess → 200 7ms
+INFO:webproof.recon:Deep path /.htaccess → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/sql/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/sql/ → 200 5ms
+INFO:webproof.recon:Deep path /sql/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.htpasswd "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.htpasswd → 200 6ms
+INFO:webproof.recon:Deep path /.htpasswd → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/web.config "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/web.config → 200 7ms
+INFO:webproof.recon:Deep path /web.config → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/docker-compose.yml "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/docker-compose.yml → 200 6ms
+INFO:webproof.recon:Deep path /docker-compose.yml → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/Dockerfile "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/Dockerfile → 200 6ms
+INFO:webproof.recon:Deep path /Dockerfile → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dump/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dump/ → 200 6ms
+INFO:webproof.recon:Deep path /dump/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/composer.json "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/composer.json → 200 6ms
+INFO:webproof.recon:Deep path /composer.json → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/requirements.txt "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/requirements.txt → 200 6ms
+INFO:webproof.recon:Deep path /requirements.txt → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.github/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.github/ → 200 7ms
+INFO:webproof.recon:Deep path /.github/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/package.json "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/package.json → 200 12ms
+INFO:webproof.recon:Deep path /package.json → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-config.php.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-config.php.bak → 200 13ms
+INFO:webproof.recon:Deep path /wp-config.php.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.gitlab-ci.yml "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.gitlab-ci.yml → 200 5ms
+INFO:webproof.recon:Deep path /.gitlab-ci.yml → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-config.php.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-config.php.old → 200 5ms
+INFO:webproof.recon:Deep path /wp-config.php.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/Gemfile "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/Gemfile → 200 10ms
+INFO:webproof.recon:Deep path /Gemfile → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-config.php~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-config.php~ → 200 6ms
+INFO:webproof.recon:Deep path /wp-config.php~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.env.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.env.bak → 200 6ms
+INFO:webproof.recon:Deep path /.env.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/access_log "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/access_log → 200 6ms
+INFO:webproof.recon:Deep path /access_log → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/debug.log "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/debug.log → 200 5ms
+INFO:webproof.recon:Deep path /debug.log → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/jenkins/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/jenkins/ → 200 5ms
+INFO:webproof.recon:Deep path /jenkins/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.env.local "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.env.local → 200 6ms
+INFO:webproof.recon:Deep path /.env.local → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.env.production "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.env.production → 200 6ms
+INFO:webproof.recon:Deep path /.env.production → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/error_log "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/error_log → 200 13ms
+INFO:webproof.recon:Deep path /error_log → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/adminer.php "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/bamboo/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/adminer.php → 200 13ms
+INFO:webproof.recon:Deep path /adminer.php → 200 (9984 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/bamboo/ → 200 9ms
+INFO:webproof.recon:Deep path /bamboo/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/prometheus/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/prometheus/ → 200 5ms
+INFO:webproof.recon:Deep path /prometheus/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/adminer/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/adminer/ → 200 6ms
+INFO:webproof.recon:Deep path /adminer/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/hudson/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/hudson/ → 200 6ms
+INFO:webproof.recon:Deep path /hudson/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/solr/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/solr/ → 200 5ms
+INFO:webproof.recon:Deep path /solr/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/kibana/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/kibana/ → 200 5ms
+INFO:webproof.recon:Deep path /kibana/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.well-known/openid-configuration "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.well-known/openid-configuration → 200 13ms
+INFO:webproof.recon:Deep path /.well-known/openid-configuration → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/elasticsearch/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/elasticsearch/ → 200 10ms
+INFO:webproof.recon:Deep path /elasticsearch/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/jmx-console/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/jmx-console/ → 200 8ms
+INFO:webproof.recon:Deep path /jmx-console/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/grafana/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/grafana/ → 200 10ms
+INFO:webproof.recon:Deep path /grafana/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/auth/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/auth/ → 200 6ms
+INFO:webproof.recon:Deep path /auth/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/web-console/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/web-console/ → 200 7ms
+INFO:webproof.recon:Deep path /web-console/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/reset-password "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/reset-password → 200 4ms
+INFO:webproof.recon:Deep path /reset-password → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/jolokia/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/jolokia/ → 200 5ms
+INFO:webproof.recon:Deep path /jolokia/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/invoke/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/invoke/ → 200 8ms
+INFO:webproof.recon:Deep path /invoke/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/oauth2/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/oauth2/ → 200 8ms
+INFO:webproof.recon:Deep path /oauth2/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/oauth/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/oauth/ → 200 6ms
+INFO:webproof.recon:Deep path /oauth/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-cron.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-cron.php → 200 5ms
+INFO:webproof.recon:Deep path /wp-cron.php → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/sso/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/sso/ → 200 6ms
+INFO:webproof.recon:Deep path /sso/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/forgot-password "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/forgot-password → 200 5ms
+INFO:webproof.recon:Deep path /forgot-password → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/README.md "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/README.md → 200 5ms
+INFO:webproof.recon:Deep path /README.md → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/CHANGELOG.md "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/CHANGELOG.md → 200 5ms
+INFO:webproof.recon:Deep path /CHANGELOG.md → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/register "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/register → 200 6ms
+INFO:webproof.recon:Deep path /register → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/xmlrpc.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/xmlrpc.php → 200 5ms
+INFO:webproof.recon:Deep path /xmlrpc.php → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/readme.html "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/readme.html → 200 5ms
+INFO:webproof.recon:Deep path /readme.html → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/info "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/info → 200 6ms
+INFO:webproof.recon:Deep path /info → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/version "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/version → 200 20ms
+INFO:webproof.recon:Deep path /version → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/LICENSE "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/LICENSE → 200 17ms
+INFO:webproof.recon:Deep path /LICENSE → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/secret/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/secret/ → 200 6ms
+INFO:webproof.recon:Deep path /secret/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/about "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/about → 200 6ms
+INFO:webproof.recon:Deep path /about → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/monitoring "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/monitoring → 200 7ms
+INFO:webproof.recon:Deep path /monitoring → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/trace "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/trace → 200 5ms
+INFO:webproof.recon:Deep path /trace → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/private/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/private/ → 200 17ms
+INFO:webproof.recon:Deep path /private/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/metrics "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/metrics → 200 14ms
+INFO:webproof.recon:Deep path /metrics → 200 (26250 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/internal/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/internal/ → 200 18ms
+INFO:webproof.recon:Deep path /internal/ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/administrator.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/administrator.bak → 200 19ms
+INFO:webproof.recon:Deep path /administrator.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/administrator.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/administrator.orig → 200 20ms
+INFO:webproof.recon:Deep path /administrator.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/administrator.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/administrator.old → 200 6ms
+INFO:webproof.recon:Deep path /administrator.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/administrator.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/administrator.save → 200 6ms
+INFO:webproof.recon:Deep path /administrator.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/administrator.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/administrator.swp → 200 6ms
+INFO:webproof.recon:Deep path /administrator.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/admin.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/admin.orig → 200 6ms
+INFO:webproof.recon:Deep path /admin.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/administrator~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/administrator~ → 200 48ms
+INFO:webproof.recon:Deep path /administrator~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/administrator.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/administrator.tmp → 200 37ms
+INFO:webproof.recon:Deep path /administrator.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/administrator.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/administrator.copy → 200 37ms
+INFO:webproof.recon:Deep path /administrator.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/admin.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/admin.old → 200 20ms
+INFO:webproof.recon:Deep path /admin.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/admin.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/admin.bak → 200 5ms
+INFO:webproof.recon:Deep path /admin.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/admin.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/admin.save → 200 5ms
+INFO:webproof.recon:Deep path /admin.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/admin.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/admin.tmp → 200 5ms
+INFO:webproof.recon:Deep path /admin.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/admin.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/admin.copy → 200 5ms
+INFO:webproof.recon:Deep path /admin.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/admin~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/admin~ → 200 5ms
+INFO:webproof.recon:Deep path /admin~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-content.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-content.bak → 200 5ms
+INFO:webproof.recon:Deep path /wp-content.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/admin.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/admin.swp → 200 5ms
+INFO:webproof.recon:Deep path /admin.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-content.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-content.orig → 200 9ms
+INFO:webproof.recon:Deep path /wp-content.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-content.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-content.save → 200 9ms
+INFO:webproof.recon:Deep path /wp-content.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-content.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-content.swp → 200 6ms
+INFO:webproof.recon:Deep path /wp-content.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-content.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-content.tmp → 200 5ms
+INFO:webproof.recon:Deep path /wp-content.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-content.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-content.copy → 200 6ms
+INFO:webproof.recon:Deep path /wp-content.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-content.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-content.old → 200 5ms
+INFO:webproof.recon:Deep path /wp-content.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-admin.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-admin.bak → 200 5ms
+INFO:webproof.recon:Deep path /wp-admin.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-admin.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-admin.old → 200 5ms
+INFO:webproof.recon:Deep path /wp-admin.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-content~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-content~ → 200 7ms
+INFO:webproof.recon:Deep path /wp-content~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-admin~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-admin~ → 200 6ms
+INFO:webproof.recon:Deep path /wp-admin~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-admin.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-admin.tmp → 200 8ms
+INFO:webproof.recon:Deep path /wp-admin.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-admin.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-admin.save → 200 6ms
+INFO:webproof.recon:Deep path /wp-admin.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-admin.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-admin.copy → 200 5ms
+INFO:webproof.recon:Deep path /wp-admin.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-admin.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-admin.orig → 200 4ms
+INFO:webproof.recon:Deep path /wp-admin.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-admin.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-admin.swp → 200 5ms
+INFO:webproof.recon:Deep path /wp-admin.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/login.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/login.old → 200 6ms
+INFO:webproof.recon:Deep path /login.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/login.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/login.orig → 200 6ms
+INFO:webproof.recon:Deep path /login.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/login.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/login.bak → 200 4ms
+INFO:webproof.recon:Deep path /login.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/login~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/login~ → 200 8ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/login.tmp "HTTP/1.1 200 OK"
+INFO:webproof.recon:Deep path /login~ → 200 (9984 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/login.tmp → 200 9ms
+INFO:webproof.recon:Deep path /login.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/login.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/login.swp → 200 6ms
+INFO:webproof.recon:Deep path /login.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/login.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/login.save → 200 5ms
+INFO:webproof.recon:Deep path /login.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/login.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/login.copy → 200 4ms
+INFO:webproof.recon:Deep path /login.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/phpmyadmin.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/phpmyadmin.orig → 200 5ms
+INFO:webproof.recon:Deep path /phpmyadmin.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/phpmyadmin.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/phpmyadmin.bak → 200 8ms
+INFO:webproof.recon:Deep path /phpmyadmin.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/swagger.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/swagger.old → 200 6ms
+INFO:webproof.recon:Deep path /swagger.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/swagger.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/swagger.bak → 200 6ms
+INFO:webproof.recon:Deep path /swagger.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/phpmyadmin.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/phpmyadmin.copy → 200 5ms
+INFO:webproof.recon:Deep path /phpmyadmin.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/phpmyadmin.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/phpmyadmin.save → 200 6ms
+INFO:webproof.recon:Deep path /phpmyadmin.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/phpmyadmin.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/phpmyadmin.tmp → 200 7ms
+INFO:webproof.recon:Deep path /phpmyadmin.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/phpmyadmin.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/phpmyadmin.old → 200 7ms
+INFO:webproof.recon:Deep path /phpmyadmin.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/phpmyadmin.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/phpmyadmin.swp → 200 6ms
+INFO:webproof.recon:Deep path /phpmyadmin.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/phpmyadmin~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/phpmyadmin~ → 200 6ms
+INFO:webproof.recon:Deep path /phpmyadmin~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/console.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/console.bak → 200 6ms
+INFO:webproof.recon:Deep path /console.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/swagger~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/swagger~ → 200 6ms
+INFO:webproof.recon:Deep path /swagger~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/swagger.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/swagger.copy → 200 5ms
+INFO:webproof.recon:Deep path /swagger.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/swagger.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/swagger.save → 200 6ms
+INFO:webproof.recon:Deep path /swagger.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/swagger.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/swagger.swp → 200 8ms
+INFO:webproof.recon:Deep path /swagger.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/swagger.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/swagger.orig → 200 7ms
+INFO:webproof.recon:Deep path /swagger.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/console.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/console.orig → 200 5ms
+INFO:webproof.recon:Deep path /console.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/swagger.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/swagger.tmp → 200 6ms
+INFO:webproof.recon:Deep path /swagger.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/console.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/console.tmp → 200 6ms
+INFO:webproof.recon:Deep path /console.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/console.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/console.save → 200 6ms
+INFO:webproof.recon:Deep path /console.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/manager.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/manager.old → 200 6ms
+INFO:webproof.recon:Deep path /manager.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/console.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/console.old → 200 6ms
+INFO:webproof.recon:Deep path /console.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/console~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/console~ → 200 5ms
+INFO:webproof.recon:Deep path /console~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/console.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/console.swp → 200 5ms
+INFO:webproof.recon:Deep path /console.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/console.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/console.copy → 200 5ms
+INFO:webproof.recon:Deep path /console.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/manager.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/manager.orig → 200 5ms
+INFO:webproof.recon:Deep path /manager.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/manager.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/manager.save → 200 6ms
+INFO:webproof.recon:Deep path /manager.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/manager.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/manager.bak → 200 6ms
+INFO:webproof.recon:Deep path /manager.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/manager~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/manager~ → 200 5ms
+INFO:webproof.recon:Deep path /manager~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/manager.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/manager.swp → 200 5ms
+INFO:webproof.recon:Deep path /manager.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/manager.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/manager.tmp → 200 5ms
+INFO:webproof.recon:Deep path /manager.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/debug.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/debug.swp → 200 5ms
+INFO:webproof.recon:Deep path /debug.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/debug.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/debug.bak → 200 5ms
+INFO:webproof.recon:Deep path /debug.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/debug.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/debug.old → 200 9ms
+INFO:webproof.recon:Deep path /debug.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/debug.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/debug.orig → 200 5ms
+INFO:webproof.recon:Deep path /debug.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/manager.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/manager.copy → 200 5ms
+INFO:webproof.recon:Deep path /manager.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/debug~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/debug~ → 200 5ms
+INFO:webproof.recon:Deep path /debug~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/debug.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/debug.save → 200 5ms
+INFO:webproof.recon:Deep path /debug.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/debug.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/debug.tmp → 200 5ms
+INFO:webproof.recon:Deep path /debug.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/backup.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/backup.swp → 200 8ms
+INFO:webproof.recon:Deep path /backup.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/backup.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/backup.bak → 200 5ms
+INFO:webproof.recon:Deep path /backup.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/backup~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/backup~ → 200 6ms
+INFO:webproof.recon:Deep path /backup~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/backup.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/backup.orig → 200 11ms
+INFO:webproof.recon:Deep path /backup.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/backup.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/backup.old → 200 7ms
+INFO:webproof.recon:Deep path /backup.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/debug.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/debug.copy → 200 8ms
+INFO:webproof.recon:Deep path /debug.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/backup.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/backup.save → 200 7ms
+INFO:webproof.recon:Deep path /backup.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/backup.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/backup.tmp → 200 5ms
+INFO:webproof.recon:Deep path /backup.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/test.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/test.save → 200 5ms
+INFO:webproof.recon:Deep path /test.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/backup.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/backup.copy → 200 5ms
+INFO:webproof.recon:Deep path /backup.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/test.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/test.swp → 200 9ms
+INFO:webproof.recon:Deep path /test.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/test.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/test.old → 200 13ms
+INFO:webproof.recon:Deep path /test.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/test.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/test.orig → 200 10ms
+INFO:webproof.recon:Deep path /test.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/test.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/test.bak → 200 5ms
+INFO:webproof.recon:Deep path /test.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cgi-bin.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cgi-bin.orig → 200 13ms
+INFO:webproof.recon:Deep path /cgi-bin.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/test~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/test~ → 200 5ms
+INFO:webproof.recon:Deep path /test~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cgi-bin~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cgi-bin~ → 200 8ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/test.tmp "HTTP/1.1 200 OK"
+INFO:webproof.recon:Deep path /cgi-bin~ → 200 (9984 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/test.tmp → 200 8ms
+INFO:webproof.recon:Deep path /test.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cgi-bin.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cgi-bin.old → 200 9ms
+INFO:webproof.recon:Deep path /cgi-bin.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cgi-bin.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cgi-bin.swp → 200 10ms
+INFO:webproof.recon:Deep path /cgi-bin.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cgi-bin.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cgi-bin.bak → 200 9ms
+INFO:webproof.recon:Deep path /cgi-bin.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/test.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/test.copy → 200 7ms
+INFO:webproof.recon:Deep path /test.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cgi-bin.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cgi-bin.save → 200 5ms
+INFO:webproof.recon:Deep path /cgi-bin.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dashboard.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dashboard.bak → 200 5ms
+INFO:webproof.recon:Deep path /dashboard.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cgi-bin.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cgi-bin.copy → 200 5ms
+INFO:webproof.recon:Deep path /cgi-bin.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cgi-bin.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cgi-bin.tmp → 200 5ms
+INFO:webproof.recon:Deep path /cgi-bin.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dashboard.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dashboard.orig → 200 7ms
+INFO:webproof.recon:Deep path /dashboard.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dashboard.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dashboard.old → 200 6ms
+INFO:webproof.recon:Deep path /dashboard.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dashboard.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dashboard.tmp → 200 5ms
+INFO:webproof.recon:Deep path /dashboard.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dashboard.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dashboard.save → 200 5ms
+INFO:webproof.recon:Deep path /dashboard.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/portal.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/portal.orig → 200 5ms
+INFO:webproof.recon:Deep path /portal.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dashboard~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dashboard~ → 200 5ms
+INFO:webproof.recon:Deep path /dashboard~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/portal.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/portal.bak → 200 5ms
+INFO:webproof.recon:Deep path /portal.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/portal.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/portal.old → 200 5ms
+INFO:webproof.recon:Deep path /portal.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dashboard.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dashboard.swp → 200 6ms
+INFO:webproof.recon:Deep path /dashboard.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dashboard.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dashboard.copy → 200 5ms
+INFO:webproof.recon:Deep path /dashboard.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/portal.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/portal.swp → 200 6ms
+INFO:webproof.recon:Deep path /portal.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/portal.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/portal.tmp → 200 6ms
+INFO:webproof.recon:Deep path /portal.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/portal.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/portal.save → 200 5ms
+INFO:webproof.recon:Deep path /portal.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/portal.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/portal.copy → 200 5ms
+INFO:webproof.recon:Deep path /portal.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/portal~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/portal~ → 200 5ms
+INFO:webproof.recon:Deep path /portal~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/panel.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/panel.save → 200 5ms
+INFO:webproof.recon:Deep path /panel.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/panel.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/panel.bak → 200 7ms
+INFO:webproof.recon:Deep path /panel.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/panel.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/panel.copy → 200 5ms
+INFO:webproof.recon:Deep path /panel.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/panel.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/panel.orig → 200 5ms
+INFO:webproof.recon:Deep path /panel.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/panel.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/panel.swp → 200 5ms
+INFO:webproof.recon:Deep path /panel.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/panel.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/panel.tmp → 200 9ms
+INFO:webproof.recon:Deep path /panel.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/panel.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/panel.old → 200 8ms
+INFO:webproof.recon:Deep path /panel.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/docs.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/docs.bak → 200 5ms
+INFO:webproof.recon:Deep path /docs.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/docs.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/docs.orig → 200 5ms
+INFO:webproof.recon:Deep path /docs.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/docs.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/docs.old → 200 8ms
+INFO:webproof.recon:Deep path /docs.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/docs.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/docs.save → 200 6ms
+INFO:webproof.recon:Deep path /docs.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/panel~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/panel~ → 200 7ms
+INFO:webproof.recon:Deep path /panel~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/docs.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/docs.swp → 200 7ms
+INFO:webproof.recon:Deep path /docs.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/docs.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/docs.tmp → 200 7ms
+INFO:webproof.recon:Deep path /docs.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/docs.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/docs.copy → 200 5ms
+INFO:webproof.recon:Deep path /docs.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/old.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/old.orig → 200 5ms
+INFO:webproof.recon:Deep path /old.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/docs~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/docs~ → 200 6ms
+INFO:webproof.recon:Deep path /docs~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/old.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/old.bak → 200 7ms
+INFO:webproof.recon:Deep path /old.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/old.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/old.tmp → 200 4ms
+INFO:webproof.recon:Deep path /old.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/old.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/old.copy → 200 7ms
+INFO:webproof.recon:Deep path /old.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/staging.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/staging.bak → 200 5ms
+INFO:webproof.recon:Deep path /staging.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/old.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/old.save → 200 5ms
+INFO:webproof.recon:Deep path /old.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/staging.orig "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/old.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/old.old → 200 10ms
+INFO:webproof.recon:Deep path /old.old → 200 (9984 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/staging.orig → 200 11ms
+INFO:webproof.recon:Deep path /staging.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/old.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/old.swp → 200 6ms
+INFO:webproof.recon:Deep path /old.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/staging.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/staging.old → 200 8ms
+INFO:webproof.recon:Deep path /staging.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/old~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/old~ → 200 4ms
+INFO:webproof.recon:Deep path /old~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/staging.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/staging.tmp → 200 5ms
+INFO:webproof.recon:Deep path /staging.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/staging.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/staging.save → 200 6ms
+INFO:webproof.recon:Deep path /staging.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/staging.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/staging.swp → 200 5ms
+INFO:webproof.recon:Deep path /staging.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/staging.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/staging.copy → 200 8ms
+INFO:webproof.recon:Deep path /staging.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/staging~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/staging~ → 200 6ms
+INFO:webproof.recon:Deep path /staging~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dev.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dev.bak → 200 5ms
+INFO:webproof.recon:Deep path /dev.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dev.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dev.orig → 200 6ms
+INFO:webproof.recon:Deep path /dev.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dev.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dev.tmp → 200 5ms
+INFO:webproof.recon:Deep path /dev.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dev.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dev.save → 200 6ms
+INFO:webproof.recon:Deep path /dev.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dev.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dev.old → 200 6ms
+INFO:webproof.recon:Deep path /dev.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/documentation.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/documentation.bak → 200 6ms
+INFO:webproof.recon:Deep path /documentation.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dev~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dev~ → 200 5ms
+INFO:webproof.recon:Deep path /dev~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dev.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dev.swp → 200 5ms
+INFO:webproof.recon:Deep path /dev.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/documentation.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/documentation.save → 200 5ms
+INFO:webproof.recon:Deep path /documentation.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/documentation.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/documentation.swp → 200 7ms
+INFO:webproof.recon:Deep path /documentation.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/documentation.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/documentation.old → 200 5ms
+INFO:webproof.recon:Deep path /documentation.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/documentation~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/documentation~ → 200 7ms
+INFO:webproof.recon:Deep path /documentation~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dev.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dev.copy → 200 7ms
+INFO:webproof.recon:Deep path /dev.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/documentation.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/documentation.orig → 200 6ms
+INFO:webproof.recon:Deep path /documentation.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/files.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/files.bak → 200 5ms
+INFO:webproof.recon:Deep path /files.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/files.old "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/files.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/files.old → 200 8ms
+INFO:webproof.recon:Deep path /files.old → 200 (9984 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/files.save → 200 9ms
+INFO:webproof.recon:Deep path /files.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/files.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/files.swp → 200 7ms
+INFO:webproof.recon:Deep path /files.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/files.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/files.orig → 200 5ms
+INFO:webproof.recon:Deep path /files.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/documentation.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/documentation.tmp → 200 5ms
+INFO:webproof.recon:Deep path /documentation.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/documentation.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/documentation.copy → 200 5ms
+INFO:webproof.recon:Deep path /documentation.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/new.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/new.old → 200 6ms
+INFO:webproof.recon:Deep path /new.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/files.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/files.copy → 200 5ms
+INFO:webproof.recon:Deep path /files.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/new.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/new.orig → 200 5ms
+INFO:webproof.recon:Deep path /new.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/files~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/files~ → 200 6ms
+INFO:webproof.recon:Deep path /files~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/files.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/files.tmp → 200 7ms
+INFO:webproof.recon:Deep path /files.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/new.save "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/new.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/new.save → 200 9ms
+INFO:webproof.recon:Deep path /new.save → 200 (9984 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/new.bak → 200 9ms
+INFO:webproof.recon:Deep path /new.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/new.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/new.swp → 200 6ms
+INFO:webproof.recon:Deep path /new.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/new.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/new.copy → 200 6ms
+INFO:webproof.recon:Deep path /new.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/upload.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/upload.orig → 200 5ms
+INFO:webproof.recon:Deep path /upload.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/new~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/new~ → 200 5ms
+INFO:webproof.recon:Deep path /new~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/new.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/new.tmp → 200 5ms
+INFO:webproof.recon:Deep path /new.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/upload.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/upload.bak → 200 15ms
+INFO:webproof.recon:Deep path /upload.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/upload.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/upload.old → 200 6ms
+INFO:webproof.recon:Deep path /upload.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/upload.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/upload.save → 200 6ms
+INFO:webproof.recon:Deep path /upload.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/upload.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/upload.tmp → 200 6ms
+INFO:webproof.recon:Deep path /upload.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/upload.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/upload.copy → 200 7ms
+INFO:webproof.recon:Deep path /upload.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/upload.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/upload.swp → 200 8ms
+INFO:webproof.recon:Deep path /upload.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/media.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/media.orig → 200 10ms
+INFO:webproof.recon:Deep path /media.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/media.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/media.bak → 200 11ms
+INFO:webproof.recon:Deep path /media.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/upload~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/upload~ → 200 10ms
+INFO:webproof.recon:Deep path /upload~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/media.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/media.tmp → 200 9ms
+INFO:webproof.recon:Deep path /media.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/media.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/media.save → 200 6ms
+INFO:webproof.recon:Deep path /media.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/media~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/media~ → 200 6ms
+INFO:webproof.recon:Deep path /media~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/media.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/media.old → 200 5ms
+INFO:webproof.recon:Deep path /media.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/media.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/media.copy → 200 7ms
+INFO:webproof.recon:Deep path /media.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/media.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/media.swp → 200 5ms
+INFO:webproof.recon:Deep path /media.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/beta.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/beta.bak → 200 5ms
+INFO:webproof.recon:Deep path /beta.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/beta.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/beta.orig → 200 6ms
+INFO:webproof.recon:Deep path /beta.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/beta~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/beta~ → 200 17ms
+INFO:webproof.recon:Deep path /beta~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/beta.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/beta.old → 200 10ms
+INFO:webproof.recon:Deep path /beta.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/beta.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/beta.save → 200 11ms
+INFO:webproof.recon:Deep path /beta.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/beta.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/beta.tmp → 200 9ms
+INFO:webproof.recon:Deep path /beta.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/beta.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/beta.swp → 200 5ms
+INFO:webproof.recon:Deep path /beta.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/beta.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/beta.copy → 200 6ms
+INFO:webproof.recon:Deep path /beta.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/uploads.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/uploads.orig → 200 5ms
+INFO:webproof.recon:Deep path /uploads.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/uploads.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/uploads.bak → 200 5ms
+INFO:webproof.recon:Deep path /uploads.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/uploads.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/uploads.save → 200 5ms
+INFO:webproof.recon:Deep path /uploads.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/uploads.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/uploads.tmp → 200 7ms
+INFO:webproof.recon:Deep path /uploads.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/uploads.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/uploads.swp → 200 5ms
+INFO:webproof.recon:Deep path /uploads.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets.orig → 200 6ms
+INFO:webproof.recon:Deep path /assets.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets.bak → 200 5ms
+INFO:webproof.recon:Deep path /assets.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets.save → 200 5ms
+INFO:webproof.recon:Deep path /assets.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/uploads.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/uploads.copy → 200 7ms
+INFO:webproof.recon:Deep path /uploads.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/uploads.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/uploads.old → 200 5ms
+INFO:webproof.recon:Deep path /uploads.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/uploads~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/uploads~ → 200 5ms
+INFO:webproof.recon:Deep path /uploads~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets.tmp → 200 11ms
+INFO:webproof.recon:Deep path /assets.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets.old → 200 12ms
+INFO:webproof.recon:Deep path /assets.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets.copy → 200 5ms
+INFO:webproof.recon:Deep path /assets.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets.swp → 200 5ms
+INFO:webproof.recon:Deep path /assets.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cache.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cache.bak → 200 5ms
+INFO:webproof.recon:Deep path /cache.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cache.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cache.save → 200 5ms
+INFO:webproof.recon:Deep path /cache.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cache.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cache.swp → 200 5ms
+INFO:webproof.recon:Deep path /cache.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cache.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cache.old → 200 5ms
+INFO:webproof.recon:Deep path /cache.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cache.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cache.orig → 200 9ms
+INFO:webproof.recon:Deep path /cache.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cache~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cache~ → 200 8ms
+INFO:webproof.recon:Deep path /cache~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cache.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cache.copy → 200 5ms
+INFO:webproof.recon:Deep path /cache.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets~ → 200 5ms
+INFO:webproof.recon:Deep path /assets~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/cache.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/cache.tmp → 200 6ms
+INFO:webproof.recon:Deep path /cache.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/temp.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/temp.orig → 200 5ms
+INFO:webproof.recon:Deep path /temp.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/temp.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/temp.swp → 200 6ms
+INFO:webproof.recon:Deep path /temp.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/temp.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/temp.save → 200 6ms
+INFO:webproof.recon:Deep path /temp.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/tmp.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/tmp.bak → 200 5ms
+INFO:webproof.recon:Deep path /tmp.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/tmp.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/tmp.orig → 200 11ms
+INFO:webproof.recon:Deep path /tmp.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/temp.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/temp.bak → 200 7ms
+INFO:webproof.recon:Deep path /temp.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/tmp.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/tmp.old → 200 8ms
+INFO:webproof.recon:Deep path /tmp.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/temp.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/temp.old → 200 6ms
+INFO:webproof.recon:Deep path /temp.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/temp~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/temp~ → 200 4ms
+INFO:webproof.recon:Deep path /temp~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/tmp.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/tmp.save → 200 5ms
+INFO:webproof.recon:Deep path /tmp.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/temp.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/temp.copy → 200 6ms
+INFO:webproof.recon:Deep path /temp.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/temp.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/temp.tmp → 200 4ms
+INFO:webproof.recon:Deep path /temp.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/tmp.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/tmp.swp → 200 9ms
+INFO:webproof.recon:Deep path /tmp.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/tmp.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/tmp.copy → 200 6ms
+INFO:webproof.recon:Deep path /tmp.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/logs.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/logs.old → 200 5ms
+INFO:webproof.recon:Deep path /logs.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/tmp~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/tmp~ → 200 5ms
+INFO:webproof.recon:Deep path /tmp~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/logs.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/logs.save → 200 5ms
+INFO:webproof.recon:Deep path /logs.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/tmp.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/tmp.tmp → 200 8ms
+INFO:webproof.recon:Deep path /tmp.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/logs.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/logs.orig → 200 7ms
+INFO:webproof.recon:Deep path /logs.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/logs.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/logs.bak → 200 6ms
+INFO:webproof.recon:Deep path /logs.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/database.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/database.old → 200 7ms
+INFO:webproof.recon:Deep path /database.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/database.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/database.bak → 200 5ms
+INFO:webproof.recon:Deep path /database.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/logs~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/logs~ → 200 5ms
+INFO:webproof.recon:Deep path /logs~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/database.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/database.orig → 200 5ms
+INFO:webproof.recon:Deep path /database.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/database.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/database.save → 200 5ms
+INFO:webproof.recon:Deep path /database.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/logs.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/logs.swp → 200 4ms
+INFO:webproof.recon:Deep path /logs.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/logs.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/logs.tmp → 200 8ms
+INFO:webproof.recon:Deep path /logs.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/logs.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/logs.copy → 200 8ms
+INFO:webproof.recon:Deep path /logs.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/db.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/db.bak → 200 6ms
+INFO:webproof.recon:Deep path /db.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/database.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/database.copy → 200 14ms
+INFO:webproof.recon:Deep path /database.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/database.tmp "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/db.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/database.tmp → 200 18ms
+INFO:webproof.recon:Deep path /database.tmp → 200 (9984 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/db.old → 200 10ms
+INFO:webproof.recon:Deep path /db.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/db.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/db.save → 200 5ms
+INFO:webproof.recon:Deep path /db.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/db.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/db.orig → 200 6ms
+INFO:webproof.recon:Deep path /db.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/database.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/database.swp → 200 5ms
+INFO:webproof.recon:Deep path /database.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/database~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/database~ → 200 4ms
+INFO:webproof.recon:Deep path /database~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/db.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/db.copy → 200 6ms
+INFO:webproof.recon:Deep path /db.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/db.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/db.swp → 200 6ms
+INFO:webproof.recon:Deep path /db.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/db~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/db~ → 200 6ms
+INFO:webproof.recon:Deep path /db~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/db.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/db.tmp → 200 5ms
+INFO:webproof.recon:Deep path /db.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/log.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/log.orig → 200 5ms
+INFO:webproof.recon:Deep path /log.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/log.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/log.bak → 200 5ms
+INFO:webproof.recon:Deep path /log.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/log.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/log.tmp → 200 4ms
+INFO:webproof.recon:Deep path /log.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/log.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/log.swp → 200 4ms
+INFO:webproof.recon:Deep path /log.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/log~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/log~ → 200 6ms
+INFO:webproof.recon:Deep path /log~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/log.old "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/log.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/log.old → 200 12ms
+INFO:webproof.recon:Deep path /log.old → 200 (9984 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/log.save → 200 9ms
+INFO:webproof.recon:Deep path /log.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/sql.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/sql.old → 200 5ms
+INFO:webproof.recon:Deep path /sql.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/sql~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/sql~ → 200 5ms
+INFO:webproof.recon:Deep path /sql~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/sql.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/sql.orig → 200 5ms
+INFO:webproof.recon:Deep path /sql.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/log.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/log.copy → 200 7ms
+INFO:webproof.recon:Deep path /log.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/sql.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/sql.bak → 200 5ms
+INFO:webproof.recon:Deep path /sql.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/sql.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/sql.copy → 200 6ms
+INFO:webproof.recon:Deep path /sql.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/sql.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/sql.tmp → 200 5ms
+INFO:webproof.recon:Deep path /sql.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/sql.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/sql.save → 200 5ms
+INFO:webproof.recon:Deep path /sql.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dump.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dump.bak → 200 5ms
+INFO:webproof.recon:Deep path /dump.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/sql.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/sql.swp → 200 5ms
+INFO:webproof.recon:Deep path /sql.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dump.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dump.swp → 200 5ms
+INFO:webproof.recon:Deep path /dump.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dump.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dump.save → 200 4ms
+INFO:webproof.recon:Deep path /dump.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dump.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dump.old → 200 7ms
+INFO:webproof.recon:Deep path /dump.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dump.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dump.tmp → 200 6ms
+INFO:webproof.recon:Deep path /dump.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dump~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dump~ → 200 8ms
+INFO:webproof.recon:Deep path /dump~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dump.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dump.orig → 200 9ms
+INFO:webproof.recon:Deep path /dump.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.github.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.github.old → 200 5ms
+INFO:webproof.recon:Deep path /.github.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.github.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.github.orig → 200 5ms
+INFO:webproof.recon:Deep path /.github.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dump.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dump.copy → 200 4ms
+INFO:webproof.recon:Deep path /dump.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.github.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.github.save → 200 5ms
+INFO:webproof.recon:Deep path /.github.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.github.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.github.swp → 200 5ms
+INFO:webproof.recon:Deep path /.github.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.github.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.github.bak → 200 7ms
+INFO:webproof.recon:Deep path /.github.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.github~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.github~ → 200 4ms
+INFO:webproof.recon:Deep path /.github~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.github.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.github.tmp → 200 6ms
+INFO:webproof.recon:Deep path /.github.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/jenkins.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/jenkins.tmp → 200 5ms
+INFO:webproof.recon:Deep path /jenkins.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/jenkins.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/jenkins.swp → 200 5ms
+INFO:webproof.recon:Deep path /jenkins.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/jenkins.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/jenkins.bak → 200 5ms
+INFO:webproof.recon:Deep path /jenkins.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/bamboo.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/bamboo.bak → 200 5ms
+INFO:webproof.recon:Deep path /bamboo.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.github.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.github.copy → 200 6ms
+INFO:webproof.recon:Deep path /.github.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/jenkins.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/jenkins.old → 200 7ms
+INFO:webproof.recon:Deep path /jenkins.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/jenkins.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/jenkins.orig → 200 5ms
+INFO:webproof.recon:Deep path /jenkins.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/jenkins.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/jenkins.save → 200 5ms
+INFO:webproof.recon:Deep path /jenkins.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/jenkins~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/jenkins~ → 200 5ms
+INFO:webproof.recon:Deep path /jenkins~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/bamboo~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/bamboo~ → 200 10ms
+INFO:webproof.recon:Deep path /bamboo~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/bamboo.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/bamboo.orig → 200 6ms
+INFO:webproof.recon:Deep path /bamboo.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/bamboo.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/bamboo.old → 200 5ms
+INFO:webproof.recon:Deep path /bamboo.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/jenkins.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/jenkins.copy → 200 5ms
+INFO:webproof.recon:Deep path /jenkins.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/prometheus.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/prometheus.bak → 200 6ms
+INFO:webproof.recon:Deep path /prometheus.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/bamboo.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/bamboo.swp → 200 5ms
+INFO:webproof.recon:Deep path /bamboo.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/bamboo.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/bamboo.tmp → 200 8ms
+INFO:webproof.recon:Deep path /bamboo.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/bamboo.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/bamboo.save → 200 9ms
+INFO:webproof.recon:Deep path /bamboo.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/prometheus.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/prometheus.save → 200 5ms
+INFO:webproof.recon:Deep path /prometheus.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/bamboo.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/bamboo.copy → 200 5ms
+INFO:webproof.recon:Deep path /bamboo.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/prometheus.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/prometheus.swp → 200 5ms
+INFO:webproof.recon:Deep path /prometheus.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/prometheus.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/prometheus.orig → 200 5ms
+INFO:webproof.recon:Deep path /prometheus.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/prometheus.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/prometheus.old → 200 6ms
+INFO:webproof.recon:Deep path /prometheus.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/prometheus.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/prometheus.tmp → 200 5ms
+INFO:webproof.recon:Deep path /prometheus.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/adminer.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/adminer.bak → 200 6ms
+INFO:webproof.recon:Deep path /adminer.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/prometheus~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/prometheus~ → 200 5ms
+INFO:webproof.recon:Deep path /prometheus~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/adminer.orig "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/prometheus.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/adminer.orig → 200 8ms
+INFO:webproof.recon:Deep path /adminer.orig → 200 (9984 bytes)
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/prometheus.copy → 200 8ms
+INFO:webproof.recon:Deep path /prometheus.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/adminer~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/adminer~ → 200 5ms
+INFO:webproof.recon:Deep path /adminer~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/adminer.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/adminer.copy → 200 6ms
+INFO:webproof.recon:Deep path /adminer.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/adminer.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/adminer.old → 200 6ms
+INFO:webproof.recon:Deep path /adminer.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/adminer.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/adminer.tmp → 200 5ms
+INFO:webproof.recon:Deep path /adminer.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/hudson.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/hudson.bak → 200 5ms
+INFO:webproof.recon:Deep path /hudson.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/adminer.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/adminer.save → 200 6ms
+INFO:webproof.recon:Deep path /adminer.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/adminer.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/adminer.swp → 200 5ms
+INFO:webproof.recon:Deep path /adminer.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/hudson~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/hudson~ → 200 8ms
+INFO:webproof.recon:Deep path /hudson~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/hudson.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/hudson.orig → 200 6ms
+INFO:webproof.recon:Deep path /hudson.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/hudson.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/hudson.old → 200 6ms
+INFO:webproof.recon:Deep path /hudson.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/hudson.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/hudson.copy → 200 7ms
+INFO:webproof.recon:Deep path /hudson.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/hudson.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/hudson.save → 200 5ms
+INFO:webproof.recon:Deep path /hudson.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/solr.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/solr.old → 200 5ms
+INFO:webproof.recon:Deep path /solr.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/hudson.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/hudson.tmp → 200 4ms
+INFO:webproof.recon:Deep path /hudson.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/hudson.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/hudson.swp → 200 5ms
+INFO:webproof.recon:Deep path /hudson.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/solr.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/solr.copy → 200 5ms
+INFO:webproof.recon:Deep path /solr.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/solr.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/solr.bak → 200 5ms
+INFO:webproof.recon:Deep path /solr.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/solr.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/solr.orig → 200 5ms
+INFO:webproof.recon:Deep path /solr.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/solr.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/solr.save → 200 6ms
+INFO:webproof.recon:Deep path /solr.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/solr.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/solr.swp → 200 5ms
+INFO:webproof.recon:Deep path /solr.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/solr~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/solr~ → 200 5ms
+INFO:webproof.recon:Deep path /solr~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/kibana~ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/kibana~ → 200 5ms
+INFO:webproof.recon:Deep path /kibana~ → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/kibana.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/kibana.old → 200 8ms
+INFO:webproof.recon:Deep path /kibana.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/kibana.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/kibana.orig → 200 5ms
+INFO:webproof.recon:Deep path /kibana.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/solr.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/solr.tmp → 200 6ms
+INFO:webproof.recon:Deep path /solr.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/kibana.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/kibana.save → 200 8ms
+INFO:webproof.recon:Deep path /kibana.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/kibana.swp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/kibana.swp → 200 6ms
+INFO:webproof.recon:Deep path /kibana.swp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/kibana.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/kibana.bak → 200 6ms
+INFO:webproof.recon:Deep path /kibana.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/elasticsearch.orig "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/elasticsearch.orig → 200 5ms
+INFO:webproof.recon:Deep path /elasticsearch.orig → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/elasticsearch.bak "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/elasticsearch.bak → 200 4ms
+INFO:webproof.recon:Deep path /elasticsearch.bak → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/elasticsearch.save "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/elasticsearch.save → 200 5ms
+INFO:webproof.recon:Deep path /elasticsearch.save → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/kibana.tmp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/kibana.tmp → 200 6ms
+INFO:webproof.recon:Deep path /kibana.tmp → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/elasticsearch.old "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/elasticsearch.old → 200 5ms
+INFO:webproof.recon:Deep path /elasticsearch.old → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/kibana.copy "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/kibana.copy → 200 5ms
+INFO:webproof.recon:Deep path /kibana.copy → 200 (9984 bytes)
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wp-d744fa67c822a428 "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wp-d744fa67c822a428 → 200 6ms
+INFO:webproof.recon:Web trả 200 cho cả đường dẫn không tồn tại: bỏ 489 kết quả đoán mò
+INFO:httpx:HTTP Request: GET http://juiceshop:3000 "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000 → 200 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000 "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000 → 200 3ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000 "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000 → 200 2ms
+INFO:webproof.recon:Performance http://juiceshop:3000: avg=35.5ms p95=67.9ms speed=274.5 KB/s errors=0.0%
+INFO:webproof.recon:Recon done: 1 IPs, 1 open ports, 1 web services, 0 techs, 4 paths, 1 robots, 0 sitemap, perf=35.5ms
+INFO:webproof.engine:Recon: 1 IPs, 1 open ports, 1 web services
+INFO:httpx:HTTP Request: GET http://juiceshop:3000 "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000 → 200 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/polyfills.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/polyfills.js → 200 4ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/scripts.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/scripts.js → 200 4ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/main.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/main.js → 200 33ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/.well-known/security.txt "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/.well-known/security.txt → 200 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/metrics "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/metrics → 200 4ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/robots.txt "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/robots.txt → 200 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/security.txt "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/security.txt → 200 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp → 200 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/Feedbacks "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/Feedbacks → 200 14ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/web3 "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/web3 → 500 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/nftUnlocked "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/nftUnlocked → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/nftMintListen "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/nftMintListen → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/Challenges/?key=nftMintChallenge "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/Challenges/?key=REDACTED → 200 16ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/submitKey "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/submitKey → 200 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/walletNFTVerify "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/walletNFTVerify → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/walletExploitAddress "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/walletExploitAddress → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/Challenges "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/Challenges → 200 20ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/repeat-notification "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/repeat-notification → 200 3ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/continue-code "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/continue-code → 200 3ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/continue-code-findIt "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/continue-code-findIt → 200 13ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/continue-code-fixIt "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/continue-code-fixIt → 200 14ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/continue-code/apply/ "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/continue-code/apply/ → 500 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/continue-code-findIt/apply/ "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/continue-code-findIt/apply/ → 500 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/continue-code-fixIt/apply/ "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/continue-code-fixIt/apply/ → 500 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/address/edit/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/address/edit/ → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/address/edit/polyfills.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/address/edit/polyfills.js → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/address/edit/scripts.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/address/edit/scripts.js → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/address/edit/main.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/address/edit/main.js → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/Users "HTTP/1.1 401 Unauthorized"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/Users → 401 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/user/authentication-details/ "HTTP/1.1 401 Unauthorized"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/user/authentication-details/ → 401 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/user/login "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x2.2
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/user/login → 500 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/user/change-password?current= "HTTP/1.1 401 Unauthorized"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/user/change-password?current= → 401 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/user/reset-password "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x3.4
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/user/reset-password → 500 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/user/whoami "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/user/whoami → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/saveLoginIp "HTTP/1.1 401 Unauthorized"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/saveLoginIp → 401 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/deluxe-membership "HTTP/1.1 400 Bad Request"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/deluxe-membership → 400 3ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/Addresss "HTTP/1.1 401 Unauthorized"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/Addresss → 401 3ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/delivery-method "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/delivery-method → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/address/create "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/address/create → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/address/polyfills.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/address/polyfills.js → 200 8ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/address/scripts.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/address/scripts.js → 200 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/address/main.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/address/main.js → 200 9ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/Recycles "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/Recycles → 200 3ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/admin "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/admin → 500 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/application-configuration "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/application-configuration → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/country-mapping "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/country-mapping → 500 3ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/engine.io "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/engine.io → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/socket.io "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/socket.io → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/coding-challenge "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/coding-challenge → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/application-version "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/application-version → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/BasketItems "HTTP/1.1 401 Unauthorized"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/BasketItems → 401 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/search "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/search → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/profile "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/profile → 500 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/dataerasure "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/dataerasure → 500 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/login "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/login → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/accounting "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/accounting → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/basket "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/basket → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/order-history "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/order-history → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/recycle "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/recycle → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/address/saved "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/address/saved → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/saved-payment-methods "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/saved-payment-methods → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/wallet "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/wallet → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/contact "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/contact → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/complain "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/complain → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/chatbot "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/chatbot → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/about "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/about → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/photo-wall "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/photo-wall → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/deluxe-membership "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/deluxe-membership → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/score-board "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/score-board → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets/i18n/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets/i18n/ → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets/i18n/polyfills.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets/i18n/polyfills.js → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets/i18n/scripts.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets/i18n/scripts.js → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/assets/i18n/main.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/assets/i18n/main.js → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/Products "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/Products → 200 16ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/Quantitys "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/Quantitys → 200 12ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/address/select "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/address/select → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/track-order "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/track-order → 500 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/captcha "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/captcha → 200 17ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/160 "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/160 → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/SecurityAnswers "HTTP/1.1 401 Unauthorized"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/SecurityAnswers → 401 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/SecurityQuestions "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/SecurityQuestions → 200 13ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/user/security-question?email= "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/user/security-question?email= → 200 12ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/20 "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/20 → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/40 "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/40 → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/products "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/products → 500 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/reviews "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/reviews → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/2fa/enter "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/2fa/enter → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/2fa/polyfills.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/2fa/polyfills.js → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/2fa/scripts.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/2fa/scripts.js → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/2fa/main.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/2fa/main.js → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/forgot-password "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/forgot-password → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/register "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/register → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/Complaints "HTTP/1.1 401 Unauthorized"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/Complaints → 401 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/file-upload "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/file-upload → 200 4ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/6 "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/6 → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/image-captcha/ "HTTP/1.1 401 Unauthorized"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/image-captcha/ → 401 4ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/user "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/user → 500 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/erasure-request "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/erasure-request → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/data-export "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/data-export → 200 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/5 "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/5 → 200 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/wallet/balance "HTTP/1.1 401 Unauthorized"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/wallet/balance → 401 3ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/Deliverys "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/Deliverys → 200 4ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/Cards "HTTP/1.1 401 Unauthorized"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/Cards → 401 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/order-summary "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/order-summary → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/order-history "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/order-history → 500 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/orders "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/orders → 200 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/track-result/new "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/track-result/new → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/track-result/polyfills.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/track-result/polyfills.js → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/track-result/scripts.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/track-result/scripts.js → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/track-result/main.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/track-result/main.js → 200 7ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/order-completion "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/order-completion → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/payment "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/payment → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/track-result "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/track-result → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/memories "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/memories → 200 13ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/api/Hints "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/api/Hints → 200 20ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/chatbot/conversation "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/chatbot/conversation → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/chatbot/polyfills.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/chatbot/polyfills.js → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/chatbot/scripts.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/chatbot/scripts.js → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/chatbot/main.js "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/chatbot/main.js → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/rest/chat "HTTP/1.1 500 Internal Server Error"
+INFO:webproof.scope:[BACK-OFF] HTTP 500 → giãn nhịp x1.5
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/rest/chat → 500 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ → 200 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/quarantine "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/quarantine → 200 5ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/acquisitions.md "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/acquisitions.md → 200 3ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/announcement_encrypted.md "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/announcement_encrypted.md → 200 6ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/coupons_2013.md.bak "HTTP/1.1 403 Forbidden"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/coupons_2013.md.bak → 403 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/eastere.gg "HTTP/1.1 403 Forbidden"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/eastere.gg → 403 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/encrypt.pyc "HTTP/1.1 403 Forbidden"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/encrypt.pyc → 403 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/incident-support.kdbx "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/incident-support.kdbx → 200 4ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/legal.md "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/legal.md → 200 4ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/package-lock.json.bak "HTTP/1.1 403 Forbidden"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/package-lock.json.bak → 403 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/package.json.bak "HTTP/1.1 403 Forbidden"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/package.json.bak → 403 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/suspicious_errors.yml "HTTP/1.1 403 Forbidden"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/suspicious_errors.yml → 403 3ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/ → 200 3ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/quarantine/juicy_malware_linux_amd_64.url "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/quarantine/juicy_malware_linux_amd_64.url → 200 4ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/quarantine/juicy_malware_linux_arm_64.url "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/quarantine/juicy_malware_linux_arm_64.url → 200 2ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/quarantine/juicy_malware_macos_64.url "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/quarantine/juicy_malware_macos_64.url → 200 3ms
+INFO:httpx:HTTP Request: GET http://juiceshop:3000/ftp/quarantine/juicy_malware_windows_64.exe.url "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://juiceshop:3000/ftp/quarantine/juicy_malware_windows_64.exe.url → 200 2ms
+INFO:webproof.recon:Auth crawl: 117 trang thăm, 0 form-submit, 117 URL khám phá
+INFO:webproof.engine:Auth crawl: +112 URL seed (tổng 117)
+INFO:webproof.zap:Đã xóa context cũ 'webproof'
+INFO:webproof.zap:Tạo context mới 'webproof' (id=4)
+INFO:webproof.zap:Session không có cookie để tiêm vào ZAP
+INFO:webproof.zap:ZAP context 'webproof' (id=4) đã tạo cho http://juiceshop:3000
+INFO:webproof.zap:Recon cung cấp 117 seed URLs cho Spider
+INFO:webproof.zap:ZAP seed 117 URLs xong
+INFO:webproof.zap:Spider exclude: 7 regex (logout/xoá/đổi mật khẩu)
+INFO:webproof.zap:ZAP Spider bắt đầu: http://juiceshop:3000 (auth qua cookie injection)
+INFO:webproof.zap:ZAP Spider xong: 3149 URL
+INFO:webproof.zap:Đã seed 3149/3149 Spider URLs vào ZAP proxy
+INFO:webproof.zap:ZAP Client Spider bắt đầu: http://juiceshop:3000
+INFO:webproof.zap:ZAP Client Spider xong
+INFO:webproof.zap:Site tree + spider: 3639 URL tổng
+INFO:webproof.zap:Direct scrape: session cookies=[]
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000 ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+INFO:webproof.scope:[BACK-OFF] ConnectError → giãn nhịp x1.5
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000 ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+INFO:webproof.scope:[BACK-OFF] ConnectError → giãn nhịp x2.2
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000 ConnectError: [Errno -3] Temporary failure in name resolution
+INFO:webproof.scope:[BACK-OFF] ConnectError → giãn nhịp x3.4
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+INFO:webproof.scope:[BACK-OFF] ConnectError → giãn nhịp x5.1
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+INFO:webproof.scope:[BACK-OFF] ConnectError → giãn nhịp x7.6
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known ConnectError: [Errno -3] Temporary failure in name resolution
+INFO:webproof.scope:[BACK-OFF] ConnectError → giãn nhịp x8.0
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/ ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/ ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/ ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/ ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/ ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/ ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2017 ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2017 ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/2017 ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2017/juice-shop-sa-20200513-express-jwt.json ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2017/juice-shop-sa-20200513-express-jwt.json ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/2017/juice-shop-sa-20200513-express-jwt.json ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2017/juice-shop-sa-20200513-express-jwt.json.asc ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2017/juice-shop-sa-20200513-express-jwt.json.asc ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/2017/juice-shop-sa-20200513-express-jwt.json.asc ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2017/juice-shop-sa-20200513-express-jwt.json.sha512 ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2017/juice-shop-sa-20200513-express-jwt.json.sha512 ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/2017/juice-shop-sa-20200513-express-jwt.json.sha512 ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2021 ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2021 ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/2021 ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2021/juice-shop-sa-20211014-proto.json ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2021/juice-shop-sa-20211014-proto.json ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/2021/juice-shop-sa-20211014-proto.json ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2021/juice-shop-sa-20211014-proto.json.asc ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2021/juice-shop-sa-20211014-proto.json.asc ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/2021/juice-shop-sa-20211014-proto.json.asc ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2021/juice-shop-sa-20211014-proto.json.sha512 ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2021/juice-shop-sa-20211014-proto.json.sha512 ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/2021/juice-shop-sa-20211014-proto.json.sha512 ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2024 ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2024 ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/2024 ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2024/juice-shop-sa-disclaimer.json ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2024/juice-shop-sa-disclaimer.json ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/2024/juice-shop-sa-disclaimer.json ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2024/juice-shop-sa-disclaimer.json.asc ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2024/juice-shop-sa-disclaimer.json.asc ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/2024/juice-shop-sa-disclaimer.json.asc ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2024/juice-shop-sa-disclaimer.json.sha512 ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/2024/juice-shop-sa-disclaimer.json.sha512 ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/2024/juice-shop-sa-disclaimer.json.sha512 ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/changes.csv ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/changes.csv ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/changes.csv ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/index.txt ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/index.txt ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/index.txt ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/provider-metadata.json ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/csaf/provider-metadata.json ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/csaf/provider-metadata.json ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/security.txt ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/.well-known/security.txt ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/.well-known/security.txt ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/ ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/ ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/ ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/160 ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/160 ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/160 ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/20 ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/20 ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/20 ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/2fa ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/2fa/assets ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/2fa/assets/assets ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/2fa/assets/assets/public ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/2fa/assets/assets/public/assets ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/assets ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/assets ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/assets ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/assets/public ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/assets/public ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/assets/public ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/chunk-1qQQGal7.js ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/chunk-1qQQGal7.js ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/chunk-1qQQGal7.js ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/chunk-Cv2YgWUq.js ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/chunk-Cv2YgWUq.js ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/chunk-Cv2YgWUq.js ConnectError: [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/chunk-DBPdFzgj.js ConnectError (lần 1): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[RETRY] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/chunk-DBPdFzgj.js ConnectError (lần 2): [Errno -3] Temporary failure in name resolution
+WARNING:webproof.scope:[ERROR] GET http://juiceshop:3000/2fa/assets/assets/public/assets/public/chunk-DBPdFzgj.js ConnectError: [Errno -3] Temporary failure in name resolution
+ERROR:webproof.scope:[EMERGENCY STOP] 35/50 request gần nhất bị 5xx hoặc lỗi kết nối — target có thể đang bị quá tải, đã dừng quét
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/api/Challenges/ param=key (gửi kèm 1 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/api/Challenges/ param=name (gửi kèm 1 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/redirect param=to (gửi kèm 1 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/rest/products/search param=q (gửi kèm 1 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/rest/user/change-password param=current (gửi kèm 1 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/rest/user/security-question param=email (gửi kèm 1 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/rest/user/whoami param=fields (gửi kèm 1 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=EIO (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=transport (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=t (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=sid (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=EIO (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=transport (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=sid (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=EIO (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=transport (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=t (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=sid (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=EIO (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=transport (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=sid (gửi kèm 4 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=EIO (gửi kèm 3 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=transport (gửi kèm 3 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=sid (gửi kèm 3 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=EIO (gửi kèm 3 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=transport (gửi kèm 3 field)
+INFO:webproof.zap:  Direct: GET http://juiceshop:3000/socket.io/ param=t (gửi kèm 3 field)
+INFO:webproof.zap:Direct scrape: bỏ 2 trang cùng dạng với trang đã đọc
+INFO:webproof.zap:Direct scraping: 3639 URLs → 27 injection points
+INFO:webproof.zap:  ZAP-request JSON: POST http://juiceshop:3000/api/Feedbacks/ param=captcha
+INFO:webproof.zap:  ZAP-request JSON: POST http://juiceshop:3000/api/Feedbacks/ param=comment
+INFO:webproof.zap:  ZAP-request JSON: POST http://juiceshop:3000/rest/user/reset-password param=email
+INFO:webproof.zap:  ZAP-request JSON: POST http://juiceshop:3000/rest/user/reset-password param=answer
+INFO:webproof.zap:  ZAP-request JSON: POST http://juiceshop:3000/rest/user/reset-password param=new
+INFO:webproof.zap:  ZAP-request JSON: POST http://juiceshop:3000/rest/user/reset-password param=repeat
+INFO:webproof.zap:Thân JSON từ ZAP messages: 6 điểm chèn
+INFO:webproof.zap:ZAP params tìm thấy 38 tham số (site=http://juiceshop:3000)
+INFO:webproof.zap:Site tree: 2977 URLs
+INFO:webproof.zap:Form param map: 11 params mapped to URLs
+INFO:webproof.zap:  Injection point: GET http://juiceshop:3000/rest/products/search param=q type=url
+INFO:webproof.zap:  Injection point: GET http://juiceshop:3000/rest/user/change-password param=current type=url
+INFO:webproof.zap:  Injection point: GET http://juiceshop:3000/socket.io/ param=t type=url
+INFO:webproof.zap:  Injection point: GET http://juiceshop:3000/api/Challenges/ param=name type=url
+INFO:webproof.zap:  Injection point: GET http://juiceshop:3000/socket.io/ param=EIO type=url
+INFO:webproof.zap:  Injection point: GET http://juiceshop:3000/socket.io/ param=transport type=url
+INFO:webproof.zap:  Injection point: GET http://juiceshop:3000/redirect param=to type=url
+INFO:webproof.zap:  Injection point: GET http://juiceshop:3000/rest/user/whoami param=fields type=url
+INFO:webproof.zap:  Injection point: GET http://juiceshop:3000/api/Challenges/ param=key type=url
+INFO:webproof.zap:  Injection point: GET http://juiceshop:3000/rest/user/security-question param=email type=url
+INFO:webproof.zap:  Injection point: GET http://juiceshop:3000/socket.io/ param=sid type=url
+INFO:webproof.zap:ZAP params → 0 thêm (11 trùng bỏ qua)
+INFO:webproof.zap:Tổng injection point: 33
+INFO:webproof.engine:=== INJECTION POINTS: 33 ===
+INFO:webproof.engine:  [0] GET http://juiceshop:3000/api/Challenges/ param=key source=url-query
+INFO:webproof.engine:  [1] GET http://juiceshop:3000/api/Challenges/ param=name source=url-query
+INFO:webproof.engine:  [2] GET http://juiceshop:3000/redirect param=to source=url-query
+INFO:webproof.engine:  [3] GET http://juiceshop:3000/rest/products/search param=q source=url-query
+INFO:webproof.engine:  [4] GET http://juiceshop:3000/rest/user/change-password param=current source=url-query
+INFO:webproof.engine:  [5] GET http://juiceshop:3000/rest/user/security-question param=email source=url-query
+INFO:webproof.engine:  [6] GET http://juiceshop:3000/rest/user/whoami param=fields source=url-query
+INFO:webproof.engine:  [7] GET http://juiceshop:3000/socket.io/ param=EIO source=url-query
+INFO:webproof.engine:  [8] GET http://juiceshop:3000/socket.io/ param=transport source=url-query
+INFO:webproof.engine:  [9] GET http://juiceshop:3000/socket.io/ param=t source=url-query
+INFO:webproof.engine:  ... và 23 points nữa
+INFO:webproof.oob_listener:OOB listener started on 0.0.0.0:9999
+INFO:webproof.engine:=== DETECT PHASE: 33 points, 4 luồng song song, checks=['sqli', 'xss', 'cmdi', 'ssti', 'xxe', 'path-traversal', 'lfi', 'rfi', 'open-redirect', 'csrf', 'session-fixation', 'security-headers', 'idor', 'ssrf', 'cors', 'crlf', 'host-header', 'jwt', 'nosqli', 'deserialization', 'http-smuggling', 'websocket'], passive_only=False ===
+INFO:webproof.engine:Recon findings: 1 (TLS, ports, cookies, HSTS)
+INFO:webproof.oob_listener:OOB listener stopped
+  [report] LLM: đang viết báo cáo tiếng Việt...
+  [report] LLM: hoàn tất báo cáo
+Đã ghi báo cáo: output/results-juiceshop.json
+Đã ghi HTML: output/results-juiceshop.html

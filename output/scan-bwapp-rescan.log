@@ -1,0 +1,439 @@
+===================================================================
+>>> QUÉT: bwapp   (config=config.bwapp.yaml)   2026-12-25 16:09:42
+===================================================================
+============================================================
+WebProof sắp quét chủ động target sau:
+  Target         : http://bwapp:80
+  Scope (host)   : bwapp:80
+  Chế độ quét    : full
+  Mục kiểm tra   : sqli, xss, cmdi, ssti, xxe, path-traversal, lfi, rfi, open-redirect, csrf, session-fixation, security-headers, idor, ssrf, cors, crlf, host-header, jwt, nosqli, deserialization, http-smuggling, websocket
+Chỉ quét hệ thống bạn sở hữu hoặc có văn bản cho phép của chủ sở hữu.
+============================================================
+Gõ "yes" để xác nhận đã được phép quét: INFO:webproof.recon:DNS bwapp → 172.18.0.5
+INFO:webproof.recon:Port 80 open on bwapp (http)
+INFO:webproof.recon:Port 3306 open on bwapp (mysql)
+INFO:httpx:HTTP Request: GET http://bwapp/ "HTTP/1.1 302 Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/ → 302 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/portal.php "HTTP/1.1 302 Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/portal.php → 302 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/login.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/login.php → 200 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/ "HTTP/1.1 302 Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/ → 302 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/portal.php "HTTP/1.1 302 Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/portal.php → 302 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/login.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/login.php → 200 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/robots.txt "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/robots.txt → 200 2ms
+INFO:webproof.recon:robots.txt: 4 paths found
+INFO:httpx:HTTP Request: GET http://bwapp/sitemap.xml "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/sitemap.xml → 404 3ms
+INFO:webproof.recon:Sitemap: 0 URL từ 1 file
+INFO:httpx:HTTP Request: GET http://bwapp/sitemap.xml "HTTP/1.1 404 Not Found"
+INFO:httpx:HTTP Request: GET http://bwapp/robots.txt "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/sitemap.xml → 404 3ms
+INFO:webproof.scope:[SCAN] GET http://bwapp/robots.txt → 200 4ms
+INFO:webproof.recon:Deep path /robots.txt → 200 (102 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/favicon.ico "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/favicon.ico → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/administrator/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/administrator/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/login "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/login → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/admin "HTTP/1.1 301 Moved Permanently"
+INFO:webproof.scope:[SCAN] GET http://bwapp/admin → 301 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/admin/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/admin/ → 200 3ms
+INFO:webproof.recon:Deep path /admin/ → 200 (1158 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/wp-admin/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/wp-admin/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/api/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/api/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/api/v2/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/api/v2/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/wp-content/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/wp-content/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/login/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/login/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/admin/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/admin/ → 200 3ms
+INFO:webproof.recon:Deep path /admin → 200 (1158 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/wp-login.php "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/wp-login.php → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/api/v1/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/api/v1/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/swagger-ui.html "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/swagger-ui.html → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/info.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/info.php → 200 2ms
+INFO:webproof.recon:Deep path /info.php → 200 (1478 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/phpmyadmin/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/phpmyadmin/ → 404 1ms
+INFO:httpx:HTTP Request: GET http://bwapp/phpinfo.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/phpinfo.php → 200 6ms
+INFO:webproof.recon:Deep path /phpinfo.php → 200 (18618 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/swagger/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/swagger/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/console/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/console/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/manager/html "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/manager/html → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/.svn/entries "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/.svn/entries → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/manager/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/manager/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/.git/HEAD "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/.git/HEAD → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/.DS_Store "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/.DS_Store → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/server-info "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/server-info → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/.env "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/.env → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/elmah.axd "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/elmah.axd → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/debug/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/debug/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/trace.axd "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/trace.axd → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/actuator/health "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/actuator/health → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/server-status "HTTP/1.1 403 Forbidden"
+INFO:webproof.scope:[SCAN] GET http://bwapp/server-status → 403 3ms
+INFO:webproof.recon:Deep path /server-status → 403 (285 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/actuator "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/actuator → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/backup/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/backup/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/actuator/env "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/actuator/env → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/test/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/test/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/config.php "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/config.php → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/config.json "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/config.json → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/cgi-bin/printenv "HTTP/1.1 403 Forbidden"
+INFO:webproof.scope:[SCAN] GET http://bwapp/cgi-bin/printenv → 403 2ms
+INFO:webproof.recon:Deep path /cgi-bin/printenv → 403 (288 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/cgi-bin/ "HTTP/1.1 403 Forbidden"
+INFO:webproof.scope:[SCAN] GET http://bwapp/cgi-bin/ → 403 2ms
+INFO:webproof.recon:Deep path /cgi-bin/ → 403 (280 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/security.txt "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/security.txt → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/config.yml "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/config.yml → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/crossdomain.xml "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/crossdomain.xml → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/graphql "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/graphql → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/.well-known/security.txt "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/.well-known/security.txt → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/status "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/status → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/clientaccesspolicy.xml "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/clientaccesspolicy.xml → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/ping "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/ping → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/healthcheck "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/healthcheck → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/dashboard/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/dashboard/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/graphiql "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/graphiql → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/health "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/health → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/panel/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/panel/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/portal/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/portal/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/documentation/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/documentation/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/api/openapi.json "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/api/openapi.json → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/new/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/new/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/api/v3/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/api/v3/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/api/docs/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/api/docs/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/api/swagger.json "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/api/swagger.json → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/uploads/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/uploads/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/dev/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/dev/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/docs/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/docs/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/old/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/old/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/staging/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/staging/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/files/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/files/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/tmp/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/tmp/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/cache/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/cache/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/beta/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/beta/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/temp/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/temp/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/upload/ "HTTP/1.1 404 Not Found"
+INFO:httpx:HTTP Request: GET http://bwapp/media/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/upload/ → 404 3ms
+INFO:webproof.scope:[SCAN] GET http://bwapp/media/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/db/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/db/ → 200 2ms
+INFO:webproof.recon:Deep path /db/ → 200 (448 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/assets/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/assets/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/log/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/log/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/sql/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/sql/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/dump/ "HTTP/1.1 404 Not Found"
+INFO:httpx:HTTP Request: GET http://bwapp/logs/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/dump/ → 404 3ms
+INFO:webproof.scope:[SCAN] GET http://bwapp/logs/ → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/.github/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/.github/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/database/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/database/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/.htpasswd "HTTP/1.1 403 Forbidden"
+INFO:webproof.scope:[SCAN] GET http://bwapp/.htpasswd → 403 2ms
+INFO:webproof.recon:Deep path /.htpasswd → 403 (281 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/web.config "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/web.config → 200 2ms
+INFO:webproof.recon:Deep path /web.config → 200 (7556 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/composer.json "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/composer.json → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/.htaccess "HTTP/1.1 403 Forbidden"
+INFO:webproof.scope:[SCAN] GET http://bwapp/.htaccess → 403 2ms
+INFO:webproof.recon:Deep path /.htaccess → 403 (281 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/.gitlab-ci.yml "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/.gitlab-ci.yml → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/Dockerfile "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/Dockerfile → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/requirements.txt "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/requirements.txt → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/Gemfile "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/Gemfile → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/wp-config.php.old "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/wp-config.php.old → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/package.json "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/package.json → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/docker-compose.yml "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/docker-compose.yml → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/wp-config.php~ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/wp-config.php~ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/wp-config.php.bak "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/wp-config.php.bak → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/.env.bak "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/.env.bak → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/error_log "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/error_log → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/adminer/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/adminer/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/.env.local "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/.env.local → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/access_log "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/access_log → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/adminer.php "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/adminer.php → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/hudson/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/hudson/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/.env.production "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/.env.production → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/solr/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/solr/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/jenkins/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/jenkins/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/kibana/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/kibana/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/debug.log "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/debug.log → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/bamboo/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/bamboo/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/elasticsearch/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/elasticsearch/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/jmx-console/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/jmx-console/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/jolokia/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/jolokia/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/oauth/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/oauth/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/invoke/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/invoke/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/prometheus/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/prometheus/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/oauth2/ "HTTP/1.1 404 Not Found"
+INFO:httpx:HTTP Request: GET http://bwapp/.well-known/openid-configuration "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/oauth2/ → 404 3ms
+INFO:webproof.scope:[SCAN] GET http://bwapp/.well-known/openid-configuration → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/grafana/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/grafana/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/web-console/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/web-console/ → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/auth/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/auth/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/reset-password "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/reset-password → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/wp-cron.php "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/wp-cron.php → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/sso/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/sso/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/forgot-password "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/forgot-password → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/readme.html "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/readme.html → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/xmlrpc.php "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/xmlrpc.php → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/LICENSE "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/LICENSE → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/register "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/register → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/about "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/about → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/info "HTTP/1.1 404 Not Found"
+INFO:httpx:HTTP Request: GET http://bwapp/README.md "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/info → 404 3ms
+INFO:webproof.scope:[SCAN] GET http://bwapp/README.md → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/trace "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/trace → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/CHANGELOG.md "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/CHANGELOG.md → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/metrics "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/metrics → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/version "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/version → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/private/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/private/ → 404 4ms
+INFO:httpx:HTTP Request: GET http://bwapp/monitoring "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/monitoring → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/internal/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/internal/ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/secret/ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/secret/ → 404 2ms
+WARNING:webproof.scope:[BLOCKED] GET http://html5shiv.googlecode.com/svn/trunk/html5.js host ngoài scope
+INFO:httpx:HTTP Request: GET http://bwapp/admin.bak "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/admin.bak → 404 4ms
+INFO:httpx:HTTP Request: GET http://bwapp/admin.swp "HTTP/1.1 404 Not Found"
+INFO:httpx:HTTP Request: GET http://bwapp/admin.orig "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/admin.swp → 404 5ms
+INFO:webproof.scope:[SCAN] GET http://bwapp/admin.orig → 404 4ms
+INFO:httpx:HTTP Request: GET http://bwapp/admin.old "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/admin.old → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/admin.save "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/admin.save → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/admin~ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/admin~ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/admin.tmp "HTTP/1.1 404 Not Found"
+INFO:httpx:HTTP Request: GET http://bwapp/cgi-bin.swp "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/admin.tmp → 404 6ms
+INFO:webproof.scope:[SCAN] GET http://bwapp/cgi-bin.swp → 404 6ms
+INFO:httpx:HTTP Request: GET http://bwapp/cgi-bin.save "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/cgi-bin.save → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/admin.copy "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/admin.copy → 404 4ms
+INFO:httpx:HTTP Request: GET http://bwapp/cgi-bin.bak "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/cgi-bin.bak → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/cgi-bin.old "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/cgi-bin.old → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/cgi-bin.orig "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/cgi-bin.orig → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/db.bak "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/db.bak → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/cgi-bin.tmp "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/cgi-bin.tmp → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/db.old "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/db.old → 404 5ms
+INFO:httpx:HTTP Request: GET http://bwapp/db.swp "HTTP/1.1 404 Not Found"
+INFO:httpx:HTTP Request: GET http://bwapp/db.orig "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/db.swp → 404 4ms
+INFO:webproof.scope:[SCAN] GET http://bwapp/db.orig → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/cgi-bin~ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/cgi-bin~ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/cgi-bin.copy "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/cgi-bin.copy → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/db.save "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/db.save → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/ "HTTP/1.1 302 Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/ → 302 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/icons/blank.gif "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/icons/blank.gif → 200 4ms
+INFO:webproof.recon:Deep path /icons/blank.gif → 200 (148 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/db~ "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/db~ → 404 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/icons/back.gif "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET http://bwapp/db.tmp "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/icons/back.gif → 200 2ms
+INFO:webproof.recon:Deep path /icons/back.gif → 200 (216 bytes)
+INFO:webproof.scope:[SCAN] GET http://bwapp/db.tmp → 404 4ms
+INFO:httpx:HTTP Request: GET http://bwapp/icons/unknown.gif "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/icons/unknown.gif → 200 1ms
+INFO:webproof.recon:Deep path /icons/unknown.gif → 200 (245 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/db.copy "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/db.copy → 404 4ms
+INFO:httpx:HTTP Request: GET http://bwapp/portal.php "HTTP/1.1 302 Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/portal.php → 302 5ms
+INFO:httpx:HTTP Request: GET http://bwapp/login.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/login.php → 200 4ms
+INFO:webproof.recon:Deep path / → 200 (1370 bytes)
+INFO:httpx:HTTP Request: GET http://bwapp/wp-c0743997513c5fbb "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/wp-c0743997513c5fbb → 404 3ms
+INFO:httpx:HTTP Request: GET http://bwapp "HTTP/1.1 302 Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp → 302 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/portal.php "HTTP/1.1 302 Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/portal.php → 302 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/login.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/login.php → 200 3ms
+INFO:httpx:HTTP Request: GET http://bwapp "HTTP/1.1 302 Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp → 302 3ms
+INFO:httpx:HTTP Request: GET http://bwapp/portal.php "HTTP/1.1 302 Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/portal.php → 302 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/login.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/login.php → 200 3ms
+INFO:httpx:HTTP Request: GET http://bwapp "HTTP/1.1 302 Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp → 302 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/portal.php "HTTP/1.1 302 Found"
+INFO:webproof.scope:[SCAN] GET http://bwapp/portal.php → 302 2ms
+INFO:httpx:HTTP Request: GET http://bwapp/login.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/login.php → 200 2ms
+INFO:webproof.recon:Performance http://bwapp:80: avg=59.5ms p95=65.5ms speed=65.9 KB/s errors=0.0%
+INFO:webproof.recon:Recon done: 1 IPs, 2 open ports, 1 web services, 3 techs, 16 paths, 4 robots, 0 sitemap, perf=59.5ms
+INFO:webproof.engine:Recon: 1 IPs, 2 open ports, 1 web services
+INFO:webproof.auth:Auth form: GET http://bwapp:80/login.php
+INFO:httpx:HTTP Request: GET http://bwapp/login.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://bwapp/login.php → 200 3ms
+INFO:webproof.auth:Auth form: POST http://bwapp:80/login.php user=bee fields=['login', 'password', 'security_level', 'form']
+INFO:httpx:HTTP Request: POST http://bwapp/login.php "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] POST http://bwapp/login.php → 200 3ms
+Traceback (most recent call last):
+  File "/app/run_scan.py", line 45, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/app/run_scan.py", line 27, in main
+    result = run(cfg)
+             ^^^^^^^^
+  File "/app/webproof/engine.py", line 827, in run
+    return Engine(cfg, **kwargs).run()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/webproof/engine.py", line 385, in run
+    session = self._login(guard)
+              ^^^^^^^^^^^^^^^^^^
+  File "/app/webproof/engine.py", line 790, in _login
+    return self.login_fn(self.cfg.auth, guard)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/webproof/auth.py", line 51, in login
+    session = _login_form(cfg, guard)
+              ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/webproof/auth.py", line 166, in _login_form
+    raise AuthFailed(
+webproof.auth.AuthFailed: Đăng nhập thất bại tại http://bwapp:80/login.php: server không redirect và response không chứa dấu hiệu 'logout'.
+Đã gửi các trường: form, login, password, security_level
+Thường do sai tên trường hoặc thiếu tham số bắt buộc. Mỗi app đặt tên khác nhau — bWAPP dùng username_field='login' (không phải 'username') và bắt buộc có 'form=submit' trong tham số đăng nhập thêm. Hiện đang dùng username_field='login', password_field='password'.
+>>> XONG: bwapp   → output/results-bwapp.{json,html}
+
+Tất cả xong. Báo cáo trong ./output/ (results-*.json / results-*.html).

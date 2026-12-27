@@ -78,6 +78,8 @@ CATALOG: list[dict[str, str]] = [
     {"en": "malformed JWT accepted", "vi": "JWT sai định dạng vẫn được chấp nhận"},
     {"en": "NoSQL operator changed response",
      "vi": "toán tử NoSQL làm thay đổi response"},
+    {"en": "NoSQL: true/false operators produced a stable difference in the response",
+     "vi": "NoSQL: toán tử true/false tạo khác biệt ổn định trong phản hồi"},
     {"en": "deserialization signature '{hit}'",
      "vi": "dấu hiệu deserialization '{hit}'"},
     {"en": "ambiguous framing caused server error",

@@ -112,6 +112,22 @@ def test_redirect_in_scope_followed_and_post_becomes_get():
     assert methods == ["POST", "GET"]
 
 
+def test_redirect_khong_gan_lai_params_cua_request_dau():
+    """Location đã là URL đầy đủ. Gắn lại ?mode=on → server chuyển hướng lặp mãi (#33)."""
+    seen = []
+
+    def handler(request):
+        seen.append(str(request.url))
+        if "mode" in request.url.params:
+            return httpx.Response(302, headers={"location": "/settings?saved=1"})
+        return httpx.Response(200)
+
+    guard = ScopeGuard(["shop.test"], 100000, transport=httpx.MockTransport(handler))
+    resp = guard.request("GET", "http://shop.test/settings", params={"mode": "on"})
+    assert resp.status_code == 200
+    assert seen == ["http://shop.test/settings?mode=on", "http://shop.test/settings?saved=1"]
+
+
 def test_redirect_loop_capped():
     g, seen = _guard(["127.0.0.1:8080"], lambda r: httpx.Response(302, headers={"location": "/loop"}), max_redirects=3)
     with pytest.raises(TooManyRedirectsError):

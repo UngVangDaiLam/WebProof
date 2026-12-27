@@ -504,6 +504,322 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 
 ---
 
+## #29 — Bề mặt tấn công thiếu: điểm chèn THÂN (XML/JSON qua JS) và XXE thật ✅
+
+- **Triệu chứng:** 14/22 hạng mục cho **0 ca `verified`**. Trong đó `xxe`, `nosqli`,
+  `deserialization` **chưa bao giờ được thử thật** — không phải vì web sạch, mà vì bề mặt
+  không được mô hình hoá. Điểm chèn chỉ dựng từ *query URL* và *field form HTML*; những
+  request có thân XML/JSON do JavaScript gửi (vd bWAPP `xxe-1.php` gửi XML qua
+  `XMLHttpRequest` tới `xxe-2.php`) bị form scraper bỏ sót hoàn toàn.
+- **Vì sao payload cũ trượt (đã đo 25/12/2026):** `xxe-2.php` chỉ **phản chiếu phần tử
+  `<login>`** trong khuôn `<reset><login>…</login><secret>…</secret></reset>`. Detector/
+  verifier cũ tự dựng `<foo>{nonce}&xxe;</foo>` chung chung → `<foo>` không nằm trong khuôn
+  nên **không được phản chiếu**, oracle không thấy nội dung file → luôn `unconfirmed`. Đây
+  là lý do bắt buộc phải chèn vào **khuôn thật**, không phải thêm payload.
+- **Cách sửa (Mức 2 — khung chèn thân, 5 bước):**
+  1. **Model** ([webproof/models.py](../webproof/models.py)): thêm hằng `BODY_MARKER`,
+     và cho `InjectionPoint` các trường `body`, `content_type` + thuộc tính `is_body_point`.
+     Dựng kiểu cũ (5 tham số) vẫn chạy vì trường mới có mặc định.
+  2. **Gửi thân** ([webproof/scan_helpers.py](../webproof/scan_helpers.py)): `request_kwargs`
+     nhận ra điểm chèn thân → gửi `content=` (thân thô, thay `BODY_MARKER` bằng payload) kèm
+     đúng `Content-Type`, không còn gói vào `params/data`. Thêm hỗ trợ `PUT`. **Sửa kèm bug
+     đè header** ở cả `scanner._request` và `verifier._request`: trước gán đè
+     `kwargs["headers"] = session.headers` làm mất `Content-Type` của thân → đổi thành
+     **gộp** `{**session.headers, **kwargs.get("headers", {})}`.
+  3. **Nguồn `js-xhr`** ([webproof/url_discovery.py](../webproof/url_discovery.py) +
+     [webproof/zap_client.py](../webproof/zap_client.py)): `parse_xhr_bodies` trích
+     `XMLHttpRequest`/`fetch` (POST/PUT/PATCH có thân) từ HTML đã tải; `body_injection_variants`
+     đặt `BODY_MARKER` vào từng lá XML / giá trị chuỗi JSON. `_direct_scrape_forms` sinh
+     `InjectionPoint(source="js-xhr", body=…, content_type=…)`. Khoá dedupe thêm
+     `is_body_point` để điểm thân **không bị gộp nhầm** với điểm form cùng (url, method, param).
+  4. **Detector/verifier dùng khuôn thật** ([webproof/scanner.py](../webproof/scanner.py),
+     [webproof/verifier.py](../webproof/verifier.py)): thêm helper `xxe_body_payload` — giữ
+     nguyên khuôn, chỉ thêm `DOCTYPE` (tên gốc khớp phần tử gốc) và thay marker bằng
+     `&entity;` đúng chỗ được phản chiếu. `_detect_xxe`/`_verify_xxe` có nhánh riêng cho
+     điểm chèn thân; trích nội dung sau nonce bằng `_content_after_nonce` (bất kể thẻ đóng
+     tên gì, không còn cứng `</foo>`). `find_candidates` **chặn** check theo-param
+     (sqli/xss/…) chạy trên điểm chèn thân (`_BODY_AWARE_CHECKS = {"xxe"}`), và bỏ anomaly/LLM
+     cho điểm thân để tránh nhiễu/FP.
+- **Bằng chứng test đỏ-trên-bản-lỗi:** đã ép `is_body_point=False` (mô phỏng quay về `<foo>`
+  chung) trên mock bWAPP trung thực (chỉ phản chiếu `<login>`) → verdict `unconfirmed`,
+  tức test body-point **đỏ** đúng như yêu cầu; **xanh** trên bản đã sửa.
+- **Mở rộng NoSQL-body (đã làm tiếp sau XXE):** `_BODY_AWARE_CHECKS` giờ gồm cả `nosqli`.
+  - *Vì sao không thể thay marker như chuỗi thường:* `body_injection_variants` đặt marker
+    *trong* nháy `{"user":"__WP_INJECT__"}`; thay thẳng toán tử vào đó sinh
+    `{"user":"{"$ne":""}"}` → **JSON vỡ**, toán tử kẹt trong nháy thành chuỗi literal.
+    Helper `json_operator_body` ([webproof/scan_helpers.py](../webproof/scan_helpers.py))
+    thay **cả token có nháy** `"__WP_INJECT__"` → `{"$ne":""}` cho ra JSON hợp lệ.
+  - *Hai hướng chèn:* **field-level** (toán tử `$ne/$gt/$gte/$lt/$lte/$regex/$in/$nin/$exists/
+    $not` vào giá trị một field) và **whole-body** (object đủ field / `$where` gửi làm cả thân).
+    Phân loại probe một lần trong `__init__` qua `_NOSQL_VALUE_OP_RE`. **Giữ `$where`** (toán
+    tử truy vấn read-only, đã qua `safety_filter`), xếp vào nhóm whole-body vì nó không hợp lệ
+    ở mức field-value.
+  - *Oracle xác minh* ([webproof/verifier.py](../webproof/verifier.py) `_verify_nosqli`): cặp
+    true/false là object toán tử hợp lệ — field-level `{"$ne":nonce}` vs `{"$eq":nonce}`, rồi
+    whole-body `{"$where":"return true"}` vs `"return false"`. Verified khi chênh độ dài > 50,
+    status < 400, và không dính dấu hiệu SQL-engine (`_SQL_ENGINE_RE` thêm vào verifier).
+  - *Bằng chứng đỏ-trên-bản-lỗi:* ép `json_operator_body` về thay-marker-ngây-thơ, chạy
+    verifier trên mock Mongo **không hỗ trợ `$where`** (để `$where` không che đường field-level)
+    → `unconfirmed`; bản đã sửa → `verified`. Test `test_verify_nosqli_field_level_khong_can_where`
+    khoá riêng đường này.
+- **Nguồn thân JSON thật từ ZAP (`zap-request`) — xử lý JSON cho API SPA/REST:** parser
+  JS-literal (`parse_xhr_bodies`) chỉ bắt được `.send("<literal>")` như bWAPP; app thật
+  (Angular/React, vd OWASP Juice Shop) dựng thân JSON động bằng `JSON.stringify` nên literal
+  không có trong HTML. Nhưng **AJAX/Client Spider của ZAP chạy app rồi gửi XHR thật**, và ZAP
+  **ghi lại** request đó. Trước đây `_build_form_param_map`/`_scrape_forms_from_urls` đọc
+  `core.messages` nhưng CHỈ lấy `responseBody`, **bỏ hẳn `requestBody`**. Đã thêm
+  `_parse_zap_request_message` + `_scrape_json_bodies_from_messages`
+  ([webproof/zap_client.py](../webproof/zap_client.py)): đọc `requestHeader`+`requestBody`,
+  lọc POST/PUT/PATCH có thân JSON hợp lệ, trong scope → sinh điểm chèn thân `source="zap-request"`.
+  Gọi ở bước 1b của `_extract_injection_points`.
+- **Vá kèm — cổng XML cho `_detect_xxe` body:** nhánh body của `_detect_xxe` trước đó không
+  kiểm content-type → với thân JSON sẽ gửi XML rác tới endpoint JSON. Đã chặn: chỉ chạy khi
+  content-type là XML hoặc thân bắt đầu bằng `<`. Thân JSON để `_detect_nosqli` lo.
+- **i18n nguồn:** thêm nhãn `fsrc.js-xhr` và `fsrc.zap-request` vào
+  [dashboard/i18n.py](../dashboard/i18n.py) (trước đó `js-xhr` ở bước 3 chưa có nhãn).
+- **Ba lab để test chéo:** DVWA = [config.docker.yaml](../config.docker.yaml) (form cổ điển),
+  bWAPP = [config.bwapp.yaml](../config.bwapp.yaml) (form + XML XHR), Juice Shop (mới) =
+  [config.juiceshop.yaml](../config.juiceshop.yaml) + [docker-compose.juiceshop.yml](../docker-compose.juiceshop.yml)
+  (SPA + thân JSON, cổng host 8082, JWT nên quét không-đăng-nhập). Mỗi app bày ra một kiểu bề
+  mặt khác nhau → test đủ cả form, thân XML, thân JSON.
+- **Chưa kiểm chứng end-to-end trên lab:** bWAPP là MySQL, **không có MongoDB**, và chỉ gửi một
+  thân XHR là XML → **0 điểm chèn JSON-body** trên lab này. NoSQL-body/JSON kiểm chứng bằng mock
+  + dành cho Juice Shop (chạy khi người dùng kích hoạt). Vẫn cần quét lại để xác nhận **XXE**
+  (bWAPP) và **thân JSON** (Juice Shop) ra kết quả end-to-end.
+- **File:** models.py, scan_helpers.py, url_discovery.py, zap_client.py, scanner.py,
+  verifier.py, evidence.py, dashboard/i18n.py; + config.juiceshop.yaml, docker-compose.juiceshop.yml.
+- **Test:** `test_xhr_bat_duoc_request_xml_gui_qua_js`, `test_fetch_json_duoc_bat`,
+  `test_bien_the_chen_xml_dat_marker_dung_cho`, `test_direct_scrape_sinh_diem_chen_than_tu_xhr`,
+  `test_verify_xxe_diem_chen_than_dung_khuon_that_thi_verified`,
+  `test_verify_xxe_payload_foo_chung_truot_tren_bwapp`,
+  `test_xxe_detector_tren_diem_than_chen_vao_khuon_that`,
+  `test_detector_theo_param_bi_chan_tren_diem_than`,
+  `test_verify_nosqli_than_json_toan_tu_hop_le_thi_verified`,
+  `test_verify_nosqli_than_json_thay_marker_ngay_tho_thi_truot`,
+  `test_verify_nosqli_field_level_khong_can_where`,
+  `test_nosqli_detector_tren_than_json_chen_toan_tu_hop_le`,
+  `test_nosqli_detector_bo_qua_than_khong_phai_json`,
+  `test_parse_zap_request_message_lay_dung_method_url_ct_body`,
+  `test_parse_zap_request_origin_form_ghep_host`,
+  `test_scrape_json_bodies_sinh_diem_chen_tu_request_that`,
+  `test_scrape_json_bodies_bo_url_ngoai_scope`.
+
+
+## #30 — Check host-header bị bỏ nguyên vì payload CRLF làm server đóng kết nối ✅
+
+- **Phát hiện:** quét tự động 3 lab (DVWA→bWAPP→Juice Shop, exit 0). Log bWAPP lặp
+  lại 20 lần (10 URL × 2 lần retry + 1 error) dạng:
+  `[ERROR] GET http://bwapp/<page>.php RemoteProtocolError: Server disconnected without sending a response`
+  ngay sau đó `check host-header tại … → bỏ qua check (lỗi HTTP: RemoteProtocolError)`.
+  DVWA/Juice Shop không dính. Không phải crash (chỉ WARNING) nhưng check host-header
+  bị **bỏ hoàn toàn** trên ~10 URL bWAPP → mất coverage.
+- **Tái hiện (xác nhận gốc rễ):** gửi httpx từ container webproof lên
+  `http://bwapp/xss_json.php` với từng giá trị Host. `evil.com`, `evil.com:443`,
+  `target.com:evil`, `[::1]`, `evil com` → đều **302 OK**. Riêng
+  `evil.com\r\nHost: target.com` (payload "double Host/CRLF" trong
+  `payloads/host-header.txt`, lưu dạng escape literal `\r\n`) → **RemoteProtocolError:
+  Server disconnected** — đúng lỗi trong log. Thủ phạm: đúng 5 dòng mục "4. DOUBLE
+  HOST / X-FORWARDED-HOST".
+- **Vì sao chí mạng:** `_detect_host_header` gọi `guard.request` KHÔNG bọc try/except
+  theo từng probe. ScopeGuard coi `RemoteProtocolError` là retryable → retry 3 lần
+  với **cùng giá trị Host độc** → Apache lại drop → raise lên dispatcher →
+  `POINT_ERRORS` bắt → bỏ **cả check** cho URL đó; các probe sạch phía sau (evil.com,
+  attacker.com…) không bao giờ được thử.
+- **Vì sao payload đó vô dụng qua client an toàn:** h11 TỪ CHỐI CR/LF thật trong giá
+  trị header (LocalProtocolError), còn lưu dạng literal `\r\n` thì không server nào
+  phản chiếu mà server strict (Apache) lại đóng kết nối. Kỹ thuật CRLF-trên-Host cần
+  raw socket — nằm ngoài phạm vi client an toàn của WebProof.
+- **Sửa triệt để (2 tầng, không vá gọn):**
+  1. **Cô lập lỗi per-probe:** `_detect_host_header` dùng helper `_probe()` bọc
+     `try/except POINT_ERRORS` — một giá trị Host làm server drop chỉ bỏ probe đó,
+     các probe còn lại vẫn chạy. Đây là fix robustness tổng quát: mọi payload độc
+     tương lai / mọi target đều không thể giết cả check nữa.
+  2. **Lọc giá trị không gửi được:** regex module-level `_HOST_HEADER_UNSAFE_RE =
+     re.compile(r"[\r\n]|\\[rn]")` chặn CR/LF thật và escape literal `\r`/`\n`.
+     Lọc tại `__init__` khi dựng `host_header_probes` (chặn từ file) và kiểm lại trong
+     `_probe` (chặn nếu lọt vào từ LLM). Không phí request + không spam log.
+  3. **Dọn dữ liệu:** gỡ 5 dòng CRLF chết khỏi `payloads/host-header.txt`, thay bằng
+     comment giải thích vì sao không dùng được qua client an toàn.
+- **Test (RED trên code cũ, GREEN sau sửa — đã kiểm cả hai chiều):**
+  `test_host_header_isolates_poison_probe_and_still_finds_reflection` (bỏ try/except →
+  FAIL do "bỏ qua check"), `test_host_header_loc_bo_gia_tri_crlf` (bỏ lọc init → FAIL).
+  Full suite **851 passed** (từ 849; +2).
+- **Xác thực run thật (quét lại bWAPP sạch sau rebuild):** login OK (auto-reset bee),
+  scan hoàn tất, **"bỏ qua check" = 0** (trước 20), host-header finding=1 giữ nguyên.
+  Các disconnect chập chờn của Apache bWAPP (HTTP/1.0 keep-alive) nay được retry +
+  cô lập per-probe nên KHÔNG check nào bị bỏ (nhiều log RemoteProtocolError hơn chỉ vì
+  check giờ chạy HẾT probe thay vì bail sớm) → bug ĐÓNG.
+- **Lưu ý tránh đè #4:** KHÔNG gỡ `_HOST_HEADER_UNSAFE_RE` khỏi `__init__` lẫn `_probe`
+  (hai tầng phòng thủ khác nguồn: file vs LLM). KHÔNG bỏ `try/except POINT_ERRORS`
+  trong `_probe` (xem thêm #18/#28 về cô lập lỗi theo check). KHÔNG thêm lại payload
+  chứa `\r`/`\n` vào `host-header.txt`.
+
+---
+
+## #31 — bWAPP mất đăng nhập giữa scan vì Spider tự gửi form đổi mật khẩu (bug C)
+
+- **Triệu chứng:** `Re-login thất bại sau Spider: Đăng nhập thất bại tại
+  http://bwapp:80/login.php`, sau đó hàng loạt trang bị `redirect về login`. Coverage
+  bWAPP thấp (54 findings). Sau khi quét, hash của `bee` khác `SHA1('bug')`.
+- **Bằng chứng:** `output/scan-bwapp-rescan3.log` có request
+  `GET /csrf_1.php?action=change&password_conf=ZAP&password_new=ZAP`. `ZAP` là giá trị
+  ZAP Spider tự điền vào ô form. User rác `ZAP` trong bảng `users` cùng nguồn này.
+- **Gốc rễ (hai lớp):**
+  1. ZAP Spider mặc định tự điền và gửi mọi form, kể cả form đổi mật khẩu và form tạo
+     user. Crawler riêng (`recon.py`) không phải thủ phạm: nó đã bỏ qua form có ô nhập.
+  2. `csrf_1.php` gửi bằng GET nên URL đổi mật khẩu nằm lại trong kết quả Spider và site
+     tree. WebProof mở lại URL đó khi seed và khi trích điểm chèn, tức là đổi mật khẩu
+     thêm lần nữa. Vì vậy chỉ reset `bee` rồi đăng nhập lại giữa scan là không đủ.
+- **Cách sửa:**
+  1. `ZapClient.crawl` gọi `spider.set_option_process_form("false")` trước khi chạy Spider.
+     Điểm chèn của form vẫn đủ vì `_direct_scrape_forms` tự đọc form trên từng trang.
+  2. `is_unsafe_link` nhận thêm URL có tham số mật khẩu mới/nhập lại
+     (`PASSWORD_CHANGE_PARAM`). `SPIDER_EXCLUDE_REGEXES` dùng chung mẫu này, nên Client
+     Spider cũng không ghé.
+  3. Vòng seed lại URL của Spider bỏ qua mọi link không an toàn.
+- **Test:** `test_crawl_khong_de_spider_gui_form`,
+  `test_crawl_khong_seed_lai_url_doi_mat_khau`, thêm ca cho `test_unsafe_links` và
+  `test_zap_spider_exclude_looks_at_path_not_hostname`. 6 ca FAIL trên code cũ, PASS sau
+  khi sửa. Full suite 862 passed.
+- **Đã xác thực trên bWAPP thật (25/12/2026, 21:03–22:05, full 22 check, tắt LLM):**
+  `Re-login sau Spider: 2 cookies`. Access log Apache của bWAPP: 0 request
+  `password_new=ZAP`. Sau khi quét, hash của `bee` vẫn là `SHA1('bug')`. Điểm chèn tăng
+  từ 87 (rescan3) lên 124; 211 findings, 29 verified.
+- **Còn sót:** Client Spider (Firefox) vẫn tự gửi form POST. Access log có 4 lần
+  `POST /password_change.php` và 4 lần `POST /user_extra.php` của Firefox, nên user rác
+  `ZAP` vẫn xuất hiện. `bee` không bị đổi mật khẩu trong lần quét này.
+- **Đánh đổi:** trang chỉ tới được bằng cách gửi form có ô nhập sẽ không còn được Spider
+  tìm ra. Menu `<select>` vẫn do `discover_authenticated_urls` xử lý.
+- **Lưu ý tránh đè:** KHÔNG bật lại `process_form` của Spider. KHÔNG bỏ
+  `PASSWORD_CHANGE_PARAM` khỏi `is_unsafe_link`: ZAP giữ site tree từ lần quét trước, nên
+  URL cũ vẫn có thể quay lại. Giữ `reset_bwapp_account` trong `scripts/scan-ba-lab.sh`.
+
+---
+
+## #32 — Link nằm trong JSON thành URL dị dạng `/api/\"https:/...` (bug B)
+
+- **Triệu chứng:** quét Juice Shop (25/12/2026) có 11 điểm chèn dạng
+  `/rest/admin/\"https:/w.soundcloud.com/player/`. Server trả 500 cho gần như mọi request
+  tới đó: tốn hàng nghìn request và sinh 11 SSRF không có bằng chứng.
+- **Gốc rễ:** API trả JSON có chứa HTML, dấu nháy bị escape: `<a href=\"https://x\">`.
+  `_PageParser` lấy nguyên `\"https://x\"` làm href, rồi `urljoin` coi là đường dẫn tương
+  đối. ZAP không phải nguồn: site tree của ZAP có 884 URL, 0 URL dị dạng.
+- **Cách sửa:** `_PageParser._url` bỏ dấu nháy escape và đổi `\/` về `/`, chỉ khi giá trị bắt
+  đầu bằng `\"` hoặc `\'`. Link ra ngoài trở lại đúng là link ngoài scope nên bị loại.
+- **Test:** `test_link_trong_json_khong_giu_dau_escape` (FAIL trên code cũ),
+  `test_link_html_thuong_khong_bi_doi`. Chạy lại trên 15 phản hồi thật ZAP đã lưu: link dị
+  dạng từ 110 còn 0, link của trang HTML thường không đổi.
+- **Không liên quan:** 12 check `InvalidURL` trên bWAPP. Chúng nằm ở `ReturnUrl` và `url`
+  của trang chuyển hướng, URL điểm chèn không dị dạng.
+- **Lưu ý tránh đè:** KHÔNG bỏ bước gỡ escape trong `_url`; KHÔNG gỡ nháy cho mọi href, vì
+  dấu nháy trong URL HTML thường là hợp lệ.
+
+---
+
+## #33 — ScopeGuard gắn lại query cũ sau redirect (bug A)
+
+- **Triệu chứng:** DVWA mất 16 check tại `/security.php` param `phpids` với
+  `TooManyRedirectsError`.
+- **Gốc rễ:** `ScopeGuard.request` truyền nguyên `kwargs` cho mọi chặng. Server trả 302 về
+  `/security.php`, tool lại gắn `?phpids=on` vào, server lại trả 302. Lỗi của tool, không
+  phải của DVWA; xảy ra với mọi trang nhận tham số rồi chuyển hướng về chính nó. Trang
+  chuyển hướng sang nơi khác thì bị gửi thừa tham số cũ.
+- **Cách sửa:** bỏ `params` khỏi `kwargs` khi đi sang chặng sau, vì `Location` đã là URL đầy đủ.
+- **Test:** `test_redirect_khong_gan_lai_params_cua_request_dau` (FAIL trên code cũ).
+- **Kèm theo (phần còn sót của #31):** `SPIDER_EXCLUDE_REGEXES` thêm trang đổi mật khẩu theo
+  tên đường dẫn, để Client Spider không vào đó gửi form. Regex này chỉ áp cho Spider; trang
+  vẫn được trích điểm chèn. Chưa xác thực trên bWAPP thật. Client Spider vẫn có thể tạo user
+  rác ở trang khác (vd `user_extra.php`); `scripts/scan-ba-lab.sh` dọn trước mỗi lần quét.
+- **Xác thực trên DVWA thật (26/12/2026):** `TooManyRedirectsError` từ 16 còn 0, `phpids` đã
+  được kiểm tra. Còn 6 check bị bỏ, đều do `ReadTimeout`.
+- **Lưu ý tránh đè:** KHÔNG truyền lại `params` sau redirect.
+
+---
+
+## #34 — ZAP tự gửi request ra ngoài scope, kèm cookie phiên
+
+- **Triệu chứng:** cây URL của ZAP sau các lần quét 25/12/2026 có `github.com`, `linkedin.com`,
+  `twitter.com`, `itsecgames.blogspot.com`, `www.mmeit.be`. Đây là request thật, đã nhận 200.
+- **Gốc rễ:** ScopeGuard chỉ chặn request do WebProof gửi, không chặn request do ZAP gửi.
+  - `core.access_url(followredirects="true")`: trang chuyển hướng của bWAPP đưa ZAP sang
+    LinkedIn, Twitter... Replacer gắn luôn cookie phiên (`PHPSESSID`) vào các request đó.
+  - Client Spider để `scope_check = Flexible` (mặc định): trình duyệt mở link GitHub trong
+    Juice Shop và tải mọi tài nguyên của trang đó.
+- **Mức độ:** chỉ là request xem trang, không có payload; cookie bị gửi là của lab. Nhưng quét
+  web thật thì phiên đăng nhập sẽ lộ ra bên thứ ba.
+- **Cách sửa:** `followredirects="false"` ở cả hai chỗ; đặt Client Spider sang `Strict` trước
+  khi chạy, không đặt được thì bỏ qua Client Spider.
+- **Test:** `test_crawl_khong_de_zap_ra_ngoai_scope`,
+  `test_khong_khoa_duoc_scope_thi_bo_client_spider` (cả hai FAIL trên code cũ).
+- **Lưu ý tránh đè:** KHÔNG đổi lại `followredirects="true"`; KHÔNG để Client Spider ở `Flexible`.
+
+---
+
+## #35 — Crawl lặp đường dẫn vô tận làm Juice Shop hết bộ nhớ
+
+- **Triệu chứng:** quét lại Juice Shop 26/12/2026 (log `130011`) chỉ gửi 681 request, 0 verified.
+  Container thoát mã 139, `JavaScript heap out of memory`, ngay trong pha crawl. Kết quả lần
+  quét này bỏ, không dùng.
+- **Gốc rễ:** Juice Shop trả trang chủ cho mọi đường dẫn lạ, link trong trang là tương đối, nên
+  Spider đi mãi `/assets/public/assets/public/...`. ZAP giữ cây URL giữa các lần quét nên lần
+  sau phình thêm: 634 lên 3149 URL. Container cũng đã chạy hơn 15 giờ, qua một lần quét.
+- **Cách sửa:** `SPIDER_EXCLUDE_REGEXES` thêm regex cụm 2-3 đoạn đường dẫn lặp liền nhau. Áp lên
+  danh sách URL thật: Juice Shop loại 2154/3149 và 263/634; bWAPP 0/294; DVWA 0/172.
+- **Test:** 4 ca trong `test_zap_spider_exclude_looks_at_path_not_hostname`.
+- **Khi quét lại:** khởi động lại container Juice Shop; phiên ZAP mới thì tool tự mở (#36).
+- **Lưu ý tránh đè:** KHÔNG nới thành loại cả một đoạn lặp đơn, vì `/api/1/1` là hợp lệ.
+
+---
+
+## #36 — Dùng lại phiên ZAP làm Client Spider dừng ngay ở trang chủ
+
+- **Triệu chứng:** quét Juice Shop lần hai (26/12/2026, log `145714`) chỉ còn 21 điểm chèn, mất
+  `/api/Feedbacks/`, `/rest/user/reset-password`, `/redirect`. Báo cáo lại có 2676 cảnh báo CSP
+  dù chỉ crawl 437 URL.
+- **Gốc rễ:** ZAP giữ dữ liệu client giữa các lần quét, trang đã thấy thì Client Spider không đi
+  tiếp. Xoá cây URL không xoá phần này. Cảnh báo cũ cũng còn nguyên.
+- **Đo:** cùng cấu hình, phiên mới 347 request/47 đường dẫn, dùng lại phiên cũ 29 request/19 đường
+  dẫn rồi dừng sau 11 giây. `Strict` (#34) không phải nguyên nhân.
+- **Cách sửa:** `Engine` gọi `ZapClient.new_session()` trước `setup_context`, nên quét bằng script,
+  dòng lệnh hay dashboard đều có phiên riêng tên `webproof-<host>-<giờ>`. Phiên cũ vẫn nằm trong
+  container ZAP (`/home/zap/.ZAP/session`). Mở không được thì cảnh báo rồi quét tiếp.
+- **Xác thực trên Juice Shop thật (26/12/2026, log `152216`):** 22 phút, 24.513 request, 31 điểm
+  chèn, 0 URL dị dạng (#32), app không sập (#35), ZAP chỉ có đúng một site là Juice Shop (#34).
+  Có lại `/api/Feedbacks/` và `/redirect`, thêm `/rest/user/login`; `/rest/user/reset-password`
+  không thấy lần này vì Client Spider hết 300 giây. Bỏ 8 check: 6 WebSocket, 2 SQLi do timeout.
+- **Test:** `test_new_session_*` trong `tests/test_zap_client.py`,
+  `test_engine_mo_phien_zap_moi_truoc_khi_dung_context` trong `tests/test_engine.py`.
+- **Lưu ý tránh đè:** KHÔNG chuyển `new_session` xuống sau `setup_context`: context nằm trong phiên,
+  mở phiên sau là mất context.
+
+---
+
+## Còn mở (26/12/2026)
+
+- Bộ xác minh còn báo sai ở NoSQL, SSRF và SQLi, nên số `verified` của DVWA và Juice Shop
+  chưa dùng cho báo cáo được. Phần này để Hiệp soát.
+- Juice Shop: 6 `verified` đều là CORS, server trả `Access-Control-Allow-Origin: *` thật, nhưng
+  nhãn `reflected-origin` là sai. Các mục SQLi, NoSQL còn ở mức `unconfirmed`.
+- DVWA có lúc bật PHPIDS: chưa kết luận nguyên nhân, để Hiệp soát.
+- Đã soát tay trên DVWA: Command Injection (`/vulnerabilities/exec/`) và Local File Inclusion
+  (`/vulnerabilities/fi/`) là đúng, dựa trên response đã lưu.
+- bWAPP quét lại (`logs/scan-bwapp-20261226-170823.log`, 59,6 phút, 99.667 request): 204 finding,
+  28 `verified`, 15 check bị bỏ qua (12 `InvalidURL`, 3 `ReadTimeout`). Soát tay 28 mục theo
+  response đã lưu:
+  - Đúng: 3 open redirect, host header `ws_soap.php`, path traversal và LFI
+    `directory_traversal_1.php` (cùng một lỗi, báo hai lần), path traversal `rlfi.php`,
+    Command Injection `commandi.php`.
+  - 7 SQLi: input làm hỏng câu SQL thật, nhưng marker chỉ nằm trong thông báo lỗi cú pháp của
+    MySQL. Bằng chứng đã lưu không chứng minh UNION chạy được như nhãn ghi.
+  - 12 XSS: dựa vào bước chạy trình duyệt của tool, response đã lưu không tự chứng minh được.
+  - LFI `rlfi.php` qua php filter: chưa tự giải mã để kiểm tra.
+  - CRLF `xss_stored_2.php` (`genre`): không thấy header chứa marker trong response đã lưu,
+    chưa xác nhận được.
+- Scanner vẫn gửi GET có `password_new`/`password_conf` tới `csrf_1.php` của bWAPP (1302 request).
+  Mật khẩu `bee` không đổi sau lần quét, nhưng cần Hiệp xem có nên loại các tham số này.
+
+---
+
 ## Checklist trước khi commit thay đổi tầng mạng/scan
 
 1. `pytest tests/test_scope_guard.py tests/test_scanner.py tests/test_engine.py -q`
