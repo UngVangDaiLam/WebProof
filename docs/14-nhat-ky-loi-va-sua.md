@@ -937,6 +937,24 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
 - **Lưu ý tránh đè #4:** KHÔNG gộp lại `{evil, "*"}` về một nhãn. Giữ `wildcard-acao`
   riêng với `origin-reflection`.
 
+
+## #42 — Verifier CRLF: marker trong GIÁ TRỊ header bị coi là header-injection ✅
+
+- **Phát hiện:** soát tay — CRLF ở `xss_stored_2.php` (`genre`) báo `verified` nhưng
+  **không thấy marker trong header của response đã lưu**.
+- **Gốc rễ (tín hiệu không đặc hiệu):** `_verify_crlf` kiểm `marker in str(response.headers)`.
+  `str(headers)` gồm cả TÊN lẫn GIÁ TRỊ → khớp cả khi server chỉ **phản chiếu value**
+  chứa marker (ví dụ `X-Reflected-Genre: ...X-WP-xxx:verified`) mà KHÔNG tách header.
+  Đó không phải CRLF splitting thật.
+- **Sửa triệt để:** CRLF thật tạo **HEADER MỚI tên = marker**. Đổi điều kiện sang
+  `marker in {tên header}` (`response.headers.keys()`) — chỉ `verified` khi marker là
+  TÊN một header response, không phải chuỗi con trong value. (Đúng cho mọi lab: trong
+  lần quét thật httpx parse header bị tách thành key riêng.)
+- **Test (RED/GREEN đã kiểm):** `test_crlf_marker_chi_trong_value_khong_verified`
+  (code cũ dùng `str(headers)` → verified → FAIL), `test_crlf_header_moi_bi_tach_thi_verified`.
+- **Lưu ý tránh đè #4:** KHÔNG quay lại `marker in str(response.headers)`. Giữ kiểm theo
+  TÊN header (`.keys()`).
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan

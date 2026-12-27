@@ -275,3 +275,24 @@ def test_cors_wildcard_khong_phai_reflected_origin():
 def test_cors_khong_co_acao_unconfirmed():
     verdict, _ = run("cors", lambda r: httpx.Response(200))
     assert verdict == "unconfirmed"
+
+
+# --- CRLF: đòi marker là TÊN header (header mới bị tách), không phải chuỗi con trong value ---
+
+def test_crlf_header_moi_bi_tach_thi_verified(monkeypatch):
+    monkeypatch.setattr("webproof.verifier.secrets.token_hex", lambda *_: "fixed")
+    # CRLF splitting thật: header mới tên X-WP-fixed xuất hiện.
+    verdict, f = run("crlf", lambda r: httpx.Response(200, headers={"x-wp-fixed": "verified"}))
+    assert verdict == "verified"
+    assert f.verification["oracle"] == "header-injection"
+
+
+def test_crlf_marker_chi_trong_value_khong_verified(monkeypatch):
+    """RED trên code cũ: marker chỉ là chuỗi con trong GIÁ TRỊ một header (server phản
+    chiếu value, không tách header) vẫn 'verified'. Sau sửa: unconfirmed."""
+    monkeypatch.setattr("webproof.verifier.secrets.token_hex", lambda *_: "fixed")
+    def handler(request):
+        # marker nằm trong VALUE của header phản chiếu, KHÔNG phải tên header mới.
+        return httpx.Response(200, headers={"x-reflected-genre": "rock X-WP-fixed:verified"})
+    verdict, _ = run("crlf", handler)
+    assert verdict == "unconfirmed"

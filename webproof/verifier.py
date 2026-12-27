@@ -510,7 +510,11 @@ class Verifier:
     def _verify_crlf(self, finding: Finding, ip: InjectionPoint) -> str:
         marker = f"X-WP-{secrets.token_hex(6)}"
         response = self._request(ip, f"%0d%0a{marker}:verified")
-        if marker.lower() in str(response.headers).lower():
+        # CRLF splitting THẬT tạo một HEADER MỚI tên = marker. Oracle cũ kiểm
+        # `marker in str(response.headers)` → khớp cả khi marker chỉ là CHUỖI CON trong
+        # GIÁ TRỊ một header (server phản chiếu value, KHÔNG tách header) → verified sai
+        # mà header lưu không có marker (ca xss_stored_2.php `genre`). Phải là TÊN header.
+        if marker.lower() in {name.lower() for name in response.headers.keys()}:
             finding.verification = {"oracle": "header-injection", "marker": marker}; return "verified"
         return "unconfirmed"
 
