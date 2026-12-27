@@ -29,6 +29,19 @@ from webproof.text_compare import similarity
 
 logger = logging.getLogger("webproof.verifier")
 
+# Khoá NỐI TIẾP mọi probe đo-thời-gian giữa các luồng verify (xem lỗi #61).
+# Gốc rễ: 4 luồng quét dùng chung MỘT PHPSESSID, mà PHP khoá file session theo từng
+# request. Khi luồng A đo một payload SLEEP(2) thật, luồng B chạy SLEEP(2) trên điểm
+# tiêm khác cùng lúc sẽ làm MỌI request của A (kể cả mẫu kẹp vô hại) đứng ~2 giây.
+# Hậu quả kép:
+#   - FP (#50): trang KHÔNG có SQL (vd /security.php) bị đo thành 'trễ 2s';
+#   - FN (#60 sau khi sửa): SQLi THẬT bị loại vì mẫu kẹp đối chứng cũng chậm theo.
+# Vòng xác nhận kiểu-kẹp (#50) không phân biệt được 'độ trễ do CHÍNH payload này' với
+# 'độ trễ do payload của luồng anh em'. Chỉ cần đảm bảo KHÔNG luồng nào sleep song song
+# trong cửa sổ đo: giữ khoá này suốt một lần `_verify_sqli_time`. Chi phí chấp nhận được
+# vì time-based chỉ chạy ở full/aggressive và chỉ trên điểm tiêm nghi SQLi.
+_TIME_BASED_LOCK = threading.Lock()
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -862,7 +875,18 @@ class Verifier:
         return None
 
     def _verify_sqli_time(self, ip: InjectionPoint) -> dict | None:
-        """Oracle time-based giới hạn cho full mode, tối đa 3 giây mỗi probe.
+        """Oracle time-based, NỐI TIẾP giữa các luồng để mẫu kẹp không bị nhiễu (#61).
+
+        Giữ `_TIME_BASED_LOCK` suốt một lần đo: trong cửa sổ đo của điểm tiêm này,
+        không luồng verify nào khác được chạy một SLEEP song song làm khựng phiên dùng
+        chung. Nhờ vậy vòng xác nhận kiểu-kẹp (#50) phân biệt đúng 'độ trễ do payload
+        này' với 'cả server đang khựng vì lý do ngoại lai'."""
+        with _TIME_BASED_LOCK:
+            return self._verify_sqli_time_impl(ip)
+
+    def _verify_sqli_time_impl(self, ip: InjectionPoint) -> dict | None:
+        """Thân đo thời gian thực sự. KHÔNG gọi trực tiếp — qua `_verify_sqli_time`
+        để được nối tiếp bằng khoá (#61).
 
         Payload SLEEP được build nội bộ, KHÔNG đi qua payloads.safety_filter()
         (filter đó chặn SLEEP có chủ đích — xem ghi chú trong payloads.py).

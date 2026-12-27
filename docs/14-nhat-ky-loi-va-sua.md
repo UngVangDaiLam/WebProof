@@ -1489,6 +1489,33 @@ Ghi lại cả những cái **giữ nguyên** để sau này không phải soát
   biến thể số. Benign rỗng là trường hợp **thường gặp nhất** (form gửi ô trống), không phải
   ngoại lệ.
 
+## #61 — Vòng xác nhận time-based loại oan SQLi thật khi quét song song ✅
+
+> Đây là mặt trái của #50, chỉ lộ ra sau khi #60 làm payload dạng số chạy được.
+
+- **Phát hiện:** rebuild với #60, quét lại — trang SQLi DVWA **vẫn** `unconfirmed`. Nhưng
+  soi log thấy POST tới `/vulnerabilities/sqli/` **có** chậm 2010ms (payload `1 AND
+  SLEEP(2)` chạy đúng), thậm chí có mẫu 3992ms. Gọi thẳng `_verify_sqli_time` một luồng
+  thì trả `verified`. Khác biệt duy nhất: lượt quét thật chạy **4 luồng**.
+- **Gốc rễ:** 4 luồng verify dùng chung **một PHPSESSID**, PHP khoá file session theo từng
+  request. Khi luồng A đo payload SLEEP(2) thật, luồng B chạy SLEEP(2) trên điểm tiêm KHÁC
+  cùng lúc → mọi request của A (kể cả **mẫu kẹp vô hại** của vòng xác nhận #50) đứng ~2s →
+  `max(confirm_control) >= delta_floor` → #50 loại. Vòng kẹp của #50 không phân biệt được
+  "độ trễ do payload NÀY" với "độ trễ do payload luồng anh em". Cùng một cơ chế gây **FP
+  #50** (trang vô can chậm) nay gây **FN**: SQLi thật bị bỏ.
+- **Sửa (root):** `_TIME_BASED_LOCK = threading.Lock()` nối tiếp mọi probe time-based —
+  `_verify_sqli_time` giữ khoá suốt một lần đo, gọi `_verify_sqli_time_impl` bên trong.
+  Trong cửa sổ đo không luồng nào sleep song song → mẫu kẹp sạch. Khoá này đồng thời **triệt
+  gốc #50**: trang `/security.php` chỉ chậm vì luồng khác sleep — nay không có nên nó không
+  còn bị đo nhầm. Vòng kẹp (#50) giữ lại làm lớp chặn stall ngoại lai thật (GC pause…).
+- **Chi phí:** time-based chỉ chạy ở full/aggressive và chỉ trên điểm tiêm nghi SQLi, số
+  ít, nên nối tiếp vài probe là chấp nhận được.
+- **Test (RED):** `test_sqli_time_noi_tiep_giua_cac_luong` — 4 luồng cùng gọi
+  `_verify_sqli_time`, đếm số probe chạy đồng thời phải luôn = 1; FAIL khi bỏ khoá (chạm 2).
+- **Lưu ý tránh đè:** KHÔNG bỏ khoá để "chạy nhanh hơn". Không gọi `_verify_sqli_time_impl`
+  trực tiếp ở nơi khác — luôn qua `_verify_sqli_time` để được nối tiếp. Nếu sau này cấp cho
+  mỗi luồng một session riêng (bỏ dùng chung PHPSESSID) thì mới gỡ được khoá này.
+
 ---
 
 ## Soi lượt quét code-mới 27/12 (sau #46–#58) — những cờ KHÔNG phải bug
