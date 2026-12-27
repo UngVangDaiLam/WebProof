@@ -490,8 +490,21 @@ class Verifier:
         headers = {"Origin": evil}; headers.update(self.session.headers if self.session else {})
         response = self.guard.request(ip.method, ip.url, headers=headers, cookies=self.session.cookies if self.session else None)
         acao = response.headers.get("access-control-allow-origin", "")
-        if acao in {evil, "*"}:
-            finding.verification = {"oracle": "origin-reflection", "acao": acao}; return "verified"
+        acac = response.headers.get("access-control-allow-credentials", "").strip().lower() == "true"
+        # PHẢN CHIẾU Origin tùy ý: máy chủ dội lại đúng Origin độc ta gửi — nguy hiểm,
+        # nhất là khi kèm Allow-Credentials (đọc được dữ liệu có phiên của nạn nhân).
+        if acao == evil:
+            finding.verification = {"oracle": "origin-reflection", "acao": acao, "allow_credentials": acac}
+            finding.evidence = ("CORS: máy chủ phản chiếu Origin tùy ý"
+                                + (" KÈM Allow-Credentials: true" if acac else ""))
+            return "verified"
+        # WILDCARD '*' KHÁC phản chiếu: không dội theo Origin, và '*' + credentials bị
+        # trình duyệt chặn nên tác động thường thấp. Gán ĐÚNG nhãn (trước đây gán nhầm
+        # 'origin-reflection' cho cả '*' → 6 ca Juice Shop nhãn sai).
+        if acao == "*":
+            finding.verification = {"oracle": "wildcard-acao", "acao": "*", "allow_credentials": acac}
+            finding.evidence = "CORS: Access-Control-Allow-Origin = * (wildcard, không phải phản chiếu Origin)"
+            return "verified"
         return "unconfirmed"
 
     def _verify_crlf(self, finding: Finding, ip: InjectionPoint) -> str:

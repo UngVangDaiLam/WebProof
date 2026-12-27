@@ -248,3 +248,30 @@ def test_nosqli_param_mongo_that_verified():
     verdict, finding_obj = run("nosqli", _nosqli_param_handler("RECORD " * 60))
     assert verdict == "verified"
     assert finding_obj.verification["oracle"] == "operator-differential:ne-vs-eq"
+
+
+# --- CORS: tách nhãn wildcard '*' khỏi reflected-origin ---
+
+def test_cors_reflected_origin_dung_nhan():
+    def handler(request):
+        return httpx.Response(200, headers={"access-control-allow-origin": "http://proof-of-concept.evil.example",
+                                            "access-control-allow-credentials": "true"})
+    verdict, f = run("cors", handler)
+    assert verdict == "verified"
+    assert f.verification["oracle"] == "origin-reflection"
+    assert f.verification["allow_credentials"] is True
+
+
+def test_cors_wildcard_khong_phai_reflected_origin():
+    """RED trên code cũ: '*' bị gán nhãn 'origin-reflection'. Sau sửa: 'wildcard-acao'."""
+    def handler(request):
+        return httpx.Response(200, headers={"access-control-allow-origin": "*"})
+    verdict, f = run("cors", handler)
+    assert verdict == "verified"
+    assert f.verification["oracle"] == "wildcard-acao"
+    assert f.verification["acao"] == "*"
+
+
+def test_cors_khong_co_acao_unconfirmed():
+    verdict, _ = run("cors", lambda r: httpx.Response(200))
+    assert verdict == "unconfirmed"

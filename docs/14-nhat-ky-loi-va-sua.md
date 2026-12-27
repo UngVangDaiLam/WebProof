@@ -917,6 +917,26 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
   SQL/PHP + yêu cầu ổn định + tác động. `_PHP_ARRAY_RE` chỉ nhắm cảnh báo mảng PHP
   (đừng nới thành bắt mọi "warning").
 
+
+## #41 — Verifier CORS gán nhãn sai: wildcard `*` bị ghi là `origin-reflection` ✅
+
+- **Phát hiện:** soát tay — Juice Shop có **6 mục CORS** với `Access-Control-Allow-Origin:
+  *` nhưng nhãn ghi `reflected-origin`. Header có thật nhưng **nhãn sai**.
+- **Gốc rễ (nhãn gán cứng):** `_verify_cors` gộp `acao in {evil, "*"}` rồi gán cùng một
+  oracle `origin-reflection`. Nhưng `*` KHÁC phản chiếu Origin: nó không dội theo Origin,
+  và `*` + credentials bị trình duyệt chặn nên tác động thường thấp.
+- **Sửa triệt để:** tách hai nhánh:
+  - `acao == evil` (dội lại đúng Origin độc ta gửi) → oracle `origin-reflection`, ghi
+    thêm `allow_credentials` (kèm credentials thì đọc được dữ liệu có phiên — nguy hiểm).
+  - `acao == "*"` → oracle `wildcard-acao` (đúng nhãn), ghi `allow_credentials`, evidence
+    nói rõ là wildcard chứ không phải phản chiếu.
+  - Cả hai vẫn `verified` (header là sự thật kiểm chứng được), chỉ khác NHÃN + mức.
+- **Test (RED/GREEN đã kiểm):** `test_cors_wildcard_khong_phai_reflected_origin`
+  (code cũ gán `origin-reflection` cho `*` → FAIL), `test_cors_reflected_origin_dung_nhan`
+  (thiếu khóa `allow_credentials` ở code cũ → FAIL), `test_cors_khong_co_acao_unconfirmed`.
+- **Lưu ý tránh đè #4:** KHÔNG gộp lại `{evil, "*"}` về một nhãn. Giữ `wildcard-acao`
+  riêng với `origin-reflection`.
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan
