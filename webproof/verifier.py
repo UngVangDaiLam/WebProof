@@ -38,6 +38,19 @@ def _similarity(left: str, right: str) -> float:
     return similarity(left, right)
 
 
+def _numeric_seed(benign: str) -> str:
+    """Toán hạng trái hợp lệ cho payload SQLi DẠNG SỐ (xem lỗi #60).
+
+    Điểm tiêm dạng số nằm trong truy vấn không có dấu nháy bao quanh
+    (``... WHERE id = $x``). Payload ``{benign} AND SLEEP(2)`` chỉ chạy khi
+    ``benign`` là một toán hạng trái HỢP LỆ. Nhưng giá trị gốc của tham số thường
+    RỖNG trên form (DVWA gửi ``id=``) → ``WHERE id =  AND SLEEP`` là lỗi cú pháp,
+    không bao giờ trễ. Giữ giá trị gốc nếu nó là số nguyên; nếu không, thay bằng
+    ``1`` — một giá trị gần như luôn khớp một dòng và cho cú pháp đúng."""
+    value = (benign or "").strip()
+    return value if value.isdigit() else "1"
+
+
 _SQL_ENGINE_RE = re.compile(r'mysql|mariadb|postgre|sqlite|mssql|sql syntax|sqlstate', re.I)
 
 # Chữ ký TRANG LỖI SQL (khác _SQL_ENGINE_RE vốn gồm cả tên engine có thể xuất hiện
@@ -856,18 +869,24 @@ class Verifier:
         """
         benign = ip.params.get(ip.param, "")
         n = int(self.time_delay)
+        num = _numeric_seed(benign)
         # Hai HỌ ngữ cảnh tiêm, không chỉ một. Bản cũ chỉ có biến thể mở đầu bằng dấu
         # nháy `'`, nên bỏ sót mọi điểm tiêm DẠNG SỐ — tham số nằm trong truy vấn không
         # có dấu nháy bao quanh (`... WHERE id = $x`). Đo 27/12 trên chính DVWA mức
         # medium: `1' AND SLEEP(2)-- ` không trễ (0,010s) vì medium thoát dấu nháy,
         # nhưng `1 AND SLEEP(2)` trễ đúng 2,01s → SQLi THẬT bị bỏ sót chỉ vì thiếu biến
         # thể số. Xem lỗi #59. Dấu `#` là biến thể chú thích thứ hai của MySQL.
+        #
+        # Biến thể SỐ phải có TOÁN HẠNG TRÁI hợp lệ (xem lỗi #60): giá trị gốc của tham
+        # số thường RỖNG trên form (DVWA gửi `id=`), nên `{benign} AND SLEEP` thành
+        # ` AND SLEEP` → `WHERE id =  AND SLEEP` → lỗi cú pháp, không bao giờ trễ. Dùng
+        # `_numeric_seed`: giữ giá trị gốc nếu là số, không thì thay bằng `1`.
         candidates = (
             f"{benign}' AND SLEEP({n})-- ",
             f"{benign}' AND pg_sleep({n})-- ",
-            f"{benign} AND SLEEP({n})-- ",       # dạng số, chú thích --
-            f"{benign} AND SLEEP({n})#",         # dạng số, chú thích #
-            f"{benign} AND pg_sleep({n})-- ",
+            f"{num} AND SLEEP({n})-- ",       # dạng số, chú thích --
+            f"{num} AND SLEEP({n})#",         # dạng số, chú thích #
+            f"{num} AND pg_sleep({n})-- ",
         )
 
         def _do(value: str) -> float:
@@ -937,10 +956,11 @@ class Verifier:
         # Cùng lý do với oracle time-based (#59): thử cả họ NHÁY lẫn họ SỐ. Điểm tiêm
         # dạng số (`... WHERE id = $x`) không có dấu nháy bao quanh nên biến thể `'`
         # không bao giờ ăn. Mỗi phần tử là cặp (payload đúng, payload sai).
+        num = _numeric_seed(benign)   # toán hạng trái hợp lệ cho ngữ cảnh số, xem #60
         families = (
             (f"{benign}' AND 1=1-- ", f"{benign}' AND 1=2-- "),
-            (f"{benign} AND 1=1-- ", f"{benign} AND 1=2-- "),
-            (f"{benign} AND 1=1#", f"{benign} AND 1=2#"),
+            (f"{num} AND 1=1-- ", f"{num} AND 1=2-- "),
+            (f"{num} AND 1=1#", f"{num} AND 1=2#"),
         )
         for true_payload, false_payload in families:
             true_values: list[str] = []

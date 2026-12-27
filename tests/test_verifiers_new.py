@@ -604,3 +604,39 @@ def test_sqli_boolean_dang_so_khong_nhay_van_verified():
     assert verdict == "verified"
     assert f.verification["method"] == "boolean-differential"
     assert "'" not in f.verification["true_payload"], "phải là biến thể dạng số"
+
+
+# --- #60: biến thể SỐ cần toán hạng trái HỢP LỆ khi benign rỗng -------------
+
+def test_sqli_boolean_benign_rong_van_seed_duoc_so_hop_le():
+    """RED trên code #59: giá trị gốc của tham số thường RỖNG trên form (DVWA gửi
+    id=), nên `{benign} AND 1=1` thành ` AND 1=1` → `WHERE id =  AND 1=1` → lỗi cú
+    pháp, không bao giờ phân biệt true/false. #60 seed `1` làm toán hạng trái.
+
+    Handler mô phỏng đúng hành vi đó: chỉ khi vế trái là SỐ hợp lệ (`1 AND 1=1`)
+    thì true/false mới khác nhau; payload mở đầu bằng khoảng trắng (` AND ...`) hay
+    bằng dấu nháy đều trả cùng một trang lỗi."""
+    import re as _re
+
+    def handler(request):
+        val = request.url.params.get("value", "")
+        if "'" in val:                       # nháy: medium thoát → trang lỗi cố định
+            return httpx.Response(200, text="trang loi " * 30)
+        m = _re.match(r"\s*(\d+)\s+AND\s+1=([12])", val)
+        if not m:                            # vế trái rỗng/không hợp lệ → lỗi cú pháp
+            return httpx.Response(200, text="trang loi " * 30)
+        if m.group(2) == "1":
+            return httpx.Response(200, text="First name: admin Surname: admin " * 20)
+        return httpx.Response(200, text="khong co ket qua")
+
+    guard = ScopeGuard(["test.local"], 1000,
+                       transport=httpx.MockTransport(handler), sleep=lambda _: None)
+    ip_rong = InjectionPoint("http://test.local/api", "GET", "value", {"value": ""}, "test")
+    try:
+        f = Finding("sqli", "test", "sqli", ip_rong.url, "GET", "value", "'", "suspected",
+                    "", "evidence", "test", "2026-01-01T00:00:00Z")
+        verdict = Verifier(guard, browser_factory=lambda: None).verify(f, ip_rong)
+        assert verdict == "verified", "benign rỗng phải được seed '1' để tiêm số hợp lệ"
+        assert f.verification["method"] == "boolean-differential"
+    finally:
+        guard.close()

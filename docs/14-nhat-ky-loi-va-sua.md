@@ -1469,6 +1469,28 @@ Ghi lại cả những cái **giữ nguyên** để sau này không phải soát
   nháy. Dạng số và dạng nháy là hai lớp lỗ hổng tách biệt; bỏ một bên là bỏ sót thật. Nếu
   thêm DBMS khác (vd MSSQL `WAITFOR DELAY`) thì thêm vào cả hai họ.
 
+## #60 — Biến thể SQLi dạng số vô dụng vì thiếu toán hạng trái (nối tiếp #59) ✅
+
+- **Phát hiện:** rebuild với #59 xong, quét lại — trang SQLi thật của DVWA **vẫn**
+  `unconfirmed`. #59 chưa đủ.
+- **Gốc rễ:** scanner lưu điểm tiêm với giá trị gốc (`benign`) **rỗng** — request thật là
+  `id=%27&Submit=Submit` tức `id='`, không có số nào. #59 dựng payload dạng số bằng
+  `f"{benign} AND SLEEP(2)"` → với benign rỗng thành `" AND SLEEP(2)"` → truy vấn
+  `WHERE user_id =  AND SLEEP(2)` → **lỗi cú pháp**, không bao giờ trễ. Khai thác thật cần
+  một toán hạng trái hợp lệ: `1 AND SLEEP(2)`.
+- **Sửa:** thêm `_numeric_seed(benign)` — giữ giá trị gốc nếu là số nguyên, ngược lại thay
+  bằng `1`. Mọi biến thể dạng số của cả time-based lẫn boolean dùng seed này.
+- **Kiểm trên target thật** (mô phỏng đúng điểm tiêm benign rỗng, chạy trong container):
+  time-based trả `verified` — baseline 0,009s, payload (`1 AND SLEEP(2)`) 2,01s, mẫu kẹp
+  đối chứng 0,004s (server không khựng) → `stable-delay-beyond-paired-control`.
+- **Test (RED):** `test_sqli_boolean_benign_rong_van_seed_duoc_so_hop_le` — handler chỉ phân
+  biệt true/false khi vế trái là số hợp lệ; FAIL trên code #59 (benign rỗng → ` AND 1=1`).
+- **Lưu ý tránh đè:** KHÔNG bỏ `_numeric_seed`, cũng đừng đổi về dùng thẳng `benign` cho
+  biến thể số. Benign rỗng là trường hợp **thường gặp nhất** (form gửi ô trống), không phải
+  ngoại lệ.
+
+---
+
 ## Soi lượt quét code-mới 27/12 (sau #46–#58) — những cờ KHÔNG phải bug
 
 Chạy `scripts/audit-scan-log.py` trên lượt quét đầu tiên có đủ #46–#58. Kết quả xác nhận
