@@ -1489,50 +1489,51 @@ Ghi lại cả những cái **giữ nguyên** để sau này không phải soát
   biến thể số. Benign rỗng là trường hợp **thường gặp nhất** (form gửi ô trống), không phải
   ngoại lệ.
 
-## #61 — SQLi time-based không xác minh được khi quét đa luồng (giới hạn đã biết) ⚠️
+## #61 — Nối tiếp probe time-based để cứu SQLi thật khi quét đa luồng ✅ (một phần)
 
-> Mặt trái của #50, lộ ra sau khi #60 làm payload dạng số chạy được. KHÁC các mục trên:
-> đây **chưa sửa triệt để** — đã điều tra tới gốc, chốt hành vi AN TOÀN, và scope lại
-> cách sửa đúng để làm cùng chủ dự án (đụng tầng auth → cần duyệt).
+> Mặt trái của #50, lộ ra sau khi #60 làm payload dạng số chạy được.
 
 - **Hiện tượng:** rebuild với #60, quét lại — trang SQLi DVWA **vẫn** `unconfirmed`. Soi
   log thấy POST tới `/vulnerabilities/sqli/` **có** chậm 2010ms (payload `1 AND SLEEP(2)`
   chạy đúng), thậm chí 3992ms. Gọi thẳng `_verify_sqli_time` một luồng → `verified`. Khác
   biệt duy nhất: lượt quét thật chạy **4 luồng**.
 - **Gốc rễ:** 4 luồng verify dùng chung **một PHPSESSID**; PHP khoá file session theo từng
-  request. Trong cửa sổ đo của luồng A, **lưu lượng của 3 luồng kia** (kể cả request thường,
-  không riêng SLEEP) xếp hàng chờ khoá session rồi ùa ra khi A nhả khoá, làm **mẫu kẹp đối
-  chứng** của A (#50) chậm theo → `max(confirm_control) >= delta_floor` → #50 loại. Cùng cơ
-  chế gây **FP #50** (trang vô can chậm) nay gây **FN**: SQLi thật bị bỏ.
-- **Vì sao khoá toàn cục KHÔNG đủ (đã thử rồi gỡ):** từng thêm `threading.Lock()` nối tiếp
-  mọi probe time-based. (a) Chậm bệnh lý: nối tiếp mọi sleep 2s. (b) **Vẫn không cứu được**:
-  khoá chỉ chặn hai probe time-based chồng nhau, nhưng lưu lượng **non-time-based** của luồng
-  khác vẫn xếp hàng trên session dùng chung và làm trễ mẫu kẹp của chủ-khoá. Đo lại lượt quét
-  có khoá: DVWA sqli vẫn `unconfirmed`. Giữ một bản sửa vừa chậm vừa vô hiệu là băng dán →
-  **đã gỡ**.
-- **Hành vi hiện tại (an toàn):** khi không đo được sạch, `_verify_sqli_time` trả None →
-  finding ở `unconfirmed`. Đây là **FN AN TOÀN**, đúng triết lý Detector/Verifier: thà bỏ
-  sót còn hơn báo `verified` sai. #50 vẫn chặn FP (trang vô can → `unconfirmed`).
-- **Bằng chứng đã thu để sửa đúng về sau** (đo thật trên DVWA, lặp 2 lần, rất tất định):
-  | | trong-lớp sim | giữa-lớp sim(true,false) | true vs base | false vs base |
-  |---|---|---|---|---|
-  | **SQLi thật** | 1.0000 | 0.9928 | **0.9991** | **0.9937** (bất đối xứng) |
-  | **Param echo (XSS, không SQL)** | 1.0000 | 0.9998 | 0.9991 | 0.9991 (đối xứng) |
-  Chữ ký boolean-blind lộ rõ: payload `1 AND 1=1` cho kết quả **GIỐNG baseline** (dòng dữ
-  liệu còn), `1 AND 1=2` **khác baseline** (mất dòng) — **bất đối xứng**. Param echo thì
-  true/false cách baseline **bằng nhau** (đối xứng) → loại được.
-- **Hai hướng sửa đúng (đề xuất, cần duyệt):**
-  1. **Session riêng mỗi luồng** cho probe time-based (PHPSESSID khác → không tranh chấp
-     khoá file session). Đúng gốc nhất nhưng đụng auth: engine phải login phiên thứ hai và
-     truyền vào Verifier.
-  2. **Oracle boolean tương đối, miễn nhiễm đa luồng** (không cần timing): xác minh khi
-     trang **tất định** (trong-lớp sim ≥ 0.999) VÀ `sim(true,baseline)` cao HƠN
-     `sim(false,baseline)` một biên ổn định (true≈baseline, false lệch). Rủi ro: biên hẹp
-     (~0.005), phụ thuộc target → phải hiệu chỉnh và test FP trên cả DVWA/bWAPP/Juice Shop
-     trước khi bật. Làm khi tỉnh, không làm vội ban đêm.
-- **Lưu ý tránh đè:** KHÔNG thêm lại khoá toàn cục cho time-based (đã chứng minh vô hiệu).
-  `_verify_sqli_time` trả None khi nhiễu là CỐ Ý, không phải lỗi — đừng "sửa" bằng cách nới
-  ngưỡng `delta_floor`/bỏ vòng kẹp #50, sẽ mở lại FP #50.
+  request. Khi luồng A đo payload SLEEP(2), luồng B chạy SLEEP(2) trên điểm tiêm khác cùng
+  lúc → mẫu kẹp đối chứng của A (#50) chậm theo → `max(confirm_control) >= delta_floor` →
+  #50 loại. Cùng cơ chế gây **FP #50** (trang vô can chậm) nay gây **FN**: SQLi thật bị bỏ.
+- **Sửa:** `_TIME_BASED_LOCK = threading.Lock()` nối tiếp mọi probe time-based —
+  `_verify_sqli_time` giữ khoá suốt một lần đo, gọi `_verify_sqli_time_impl` bên trong. Chỉ
+  MỘT probe SLEEP chạy tại một thời điểm → ít nhất khử được nhiễu do probe time-based khác.
+- **Hiệu quả ĐO ĐƯỢC (so hai lượt quét thật 3 lab):**
+  | | bWAPP sqli time-based verified | DVWA sqli |
+  |---|---|---|
+  | **final2** (không khoá, #60) | 0 | unconfirmed |
+  | **final3** (có khoá, #61) | **2** (`sqli_2.php`, `sqli_13.php`) | unconfirmed |
+  Khoá cứu được **2 SQLi THẬT** trên bWAPP (đều qua `stable-delay-beyond-paired-control`,
+  mẫu kẹp sạch), **0 FP**, lượt quét 3 lab vẫn xong trong ~1h51 (không chậm bệnh lý như lo
+  ngại ban đầu). Đã cân nhắc gỡ khoá nhưng **giữ lại** vì bằng chứng cho thấy nó có ích.
+- **GIỚI HẠN còn lại (DVWA):** DVWA có TỚI 3 điểm time-based cùng lúc (`/sqli/`,
+  `/sqli_blind/`, `/brute/` username) trên session dùng chung. Dù khoá chặn hai probe SLEEP
+  chồng nhau, **lưu lượng non-time-based** của các luồng khác vẫn xếp hàng trên session và
+  làm trễ mẫu kẹp của chủ-khoá → DVWA sqli vẫn `unconfirmed`. Đây là **FN AN TOÀN** (không
+  FP), đúng triết lý Detector/Verifier: thà bỏ sót còn hơn báo verified sai.
+- **Hai hướng sửa triệt để phần còn lại (đề xuất, cần duyệt — đụng auth/threshold):**
+  1. **Session riêng mỗi luồng** cho probe time-based (PHPSESSID khác → hết tranh chấp khoá
+     file session). Đúng gốc nhất nhưng engine phải login phiên thứ hai và truyền vào Verifier.
+  2. **Oracle boolean tương đối, miễn nhiễm đa luồng** (không cần timing). Bằng chứng đã thu
+     (đo thật trên DVWA, lặp 2 lần, rất tất định):
+     | | trong-lớp sim | giữa-lớp sim(true,false) | true vs base | false vs base |
+     |---|---|---|---|---|
+     | **SQLi thật** | 1.0000 | 0.9928 | **0.9991** | **0.9937** (bất đối xứng) |
+     | **Param echo (XSS, không SQL)** | 1.0000 | 0.9998 | 0.9991 | 0.9991 (đối xứng) |
+     Chữ ký boolean-blind: `1 AND 1=1` cho kết quả GIỐNG baseline (dòng dữ liệu còn),
+     `1 AND 1=2` KHÁC (mất dòng) — **bất đối xứng**. Param echo thì đối xứng → loại được.
+     Rủi ro: biên hẹp (~0.005), phụ thuộc target → phải hiệu chỉnh + test FP trên cả
+     DVWA/bWAPP/Juice Shop trước khi bật. Làm khi tỉnh, không làm vội ban đêm.
+- **Lưu ý tránh đè:** KHÔNG bỏ khoá để "chạy nhanh hơn" — đã chứng minh nó cứu được TP thật
+  trên bWAPP. Luôn gọi qua `_verify_sqli_time` (không gọi thẳng `_verify_sqli_time_impl`).
+  `_verify_sqli_time` trả None khi nhiễu là CỐ Ý — đừng "sửa" bằng cách nới `delta_floor` hay
+  bỏ vòng kẹp #50, sẽ mở lại FP #50.
 
 ---
 

@@ -29,6 +29,16 @@ from webproof.text_compare import similarity
 
 logger = logging.getLogger("webproof.verifier")
 
+# Khoá NỐI TIẾP mọi probe đo-thời-gian giữa các luồng verify (xem lỗi #61).
+# 4 luồng quét dùng chung MỘT PHPSESSID; PHP khoá file session theo từng request. Nếu
+# hai luồng cùng chạy SLEEP(2) thì mẫu kẹp đối chứng (#50) của nhau bị khựng → loại oan.
+# Khoá bảo đảm chỉ MỘT probe time-based chạy tại một thời điểm. Hiệu quả đã ĐO được:
+# bWAPP xác minh thêm 2 SQLi thật qua time-based (sqli_2.php, sqli_13.php) mà lượt quét
+# KHÔNG khoá bỏ sót; không sinh FP; lượt quét 3 lab vẫn xong trong ~1h51. (DVWA vẫn
+# chưa qua được vì có tới 3 điểm time-based cùng lúc trên session dùng chung — lưu lượng
+# non-time-based xen vào vẫn làm trễ mẫu kẹp; đó là GIỚI HẠN còn lại, xem #61.)
+_TIME_BASED_LOCK = threading.Lock()
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -862,13 +872,20 @@ class Verifier:
         return None
 
     def _verify_sqli_time(self, ip: InjectionPoint) -> dict | None:
-        """Oracle time-based giới hạn cho full mode, tối đa 3 giây mỗi probe.
+        """Oracle time-based, NỐI TIẾP giữa các luồng để mẫu kẹp không bị nhiễu (#61).
 
-        GIỚI HẠN ĐÃ BIẾT (xem #61 trong docs/14): khi quét đa luồng dùng chung một
-        PHPSESSID (DVWA/bWAPP), độ trễ do payload KHÔNG tách sạch được khỏi nhiễu —
-        lưu lượng của luồng anh em xếp hàng trên phiên dùng chung làm mẫu kẹp đối
-        chứng (#50) chậm theo → oracle trả None (unconfirmed). Đây là FN AN TOÀN:
-        thà bỏ sót còn hơn báo verified sai. Chỉ xác minh khi đo được sạch.
+        Giữ `_TIME_BASED_LOCK` suốt một lần đo: trong cửa sổ đo của điểm tiêm này,
+        không luồng verify nào khác chạy SLEEP song song làm khựng phiên dùng chung.
+        Nhờ vậy vòng xác nhận kiểu-kẹp (#50) phân biệt đúng 'độ trễ do payload này'
+        với 'cả server khựng vì lý do ngoại lai'. Khi vẫn không đo sạch được (DVWA có
+        nhiều điểm time-based tranh chấp session) thì trả None → unconfirmed: FN AN
+        TOÀN, thà bỏ sót còn hơn báo verified sai."""
+        with _TIME_BASED_LOCK:
+            return self._verify_sqli_time_impl(ip)
+
+    def _verify_sqli_time_impl(self, ip: InjectionPoint) -> dict | None:
+        """Thân đo thời gian. KHÔNG gọi trực tiếp — qua `_verify_sqli_time` để được
+        nối tiếp bằng khoá (#61).
 
         Payload SLEEP được build nội bộ, KHÔNG đi qua payloads.safety_filter()
         (filter đó chặn SLEEP có chủ đích — xem ghi chú trong payloads.py).

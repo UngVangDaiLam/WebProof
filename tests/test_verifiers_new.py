@@ -640,3 +640,47 @@ def test_sqli_boolean_benign_rong_van_seed_duoc_so_hop_le():
         assert f.verification["method"] == "boolean-differential"
     finally:
         guard.close()
+
+
+# --- #61: probe time-based NỐI TIẾP giữa các luồng (không chồng lấn) ---------
+
+def test_sqli_time_noi_tiep_giua_cac_luong():
+    """4 luồng verify dùng chung một PHPSESSID. Nếu hai luồng cùng chạy probe SLEEP
+    song song thì mẫu kẹp đối chứng của nhau bị khựng → vòng xác nhận (#50) loại
+    oan cả SQLi thật. _TIME_BASED_LOCK bảo đảm KHÔNG quá MỘT probe chạy cùng lúc.
+
+    Đo thật đã chứng tỏ ích lợi: bWAPP xác minh thêm 2 SQLi thật qua time-based
+    (sqli_2.php, sqli_13.php) mà lượt quét không khoá bỏ sót. Test này chốt bất biến
+    'nối tiếp': đếm số probe chạy đồng thời phải luôn = 1 (bỏ khoá thì chạm 2)."""
+    import threading as _th
+    import time as _time
+
+    guard = ScopeGuard(["test.local"], 1000,
+                       transport=httpx.MockTransport(lambda r: httpx.Response(200, text="ok")),
+                       sleep=lambda _: None)
+    v = Verifier(guard, browser_factory=lambda: None,
+                 enable_time_based=True, time_delay=2.0, time_repetitions=2)
+
+    dang_chay = {"n": 0}
+    cao_nhat = {"n": 0}
+    khoa_dem = _th.Lock()
+
+    def fake_request(ip, value):
+        with khoa_dem:
+            dang_chay["n"] += 1
+            cao_nhat["n"] = max(cao_nhat["n"], dang_chay["n"])
+        _time.sleep(0.01)          # giữ cửa sổ mở đủ lâu để luồng kia chen vào nếu có thể
+        with khoa_dem:
+            dang_chay["n"] -= 1
+        return httpx.Response(200, text="ok")
+
+    v._request = fake_request
+    threads = [_th.Thread(target=lambda: v._verify_sqli_time(IP)) for _ in range(4)]
+    try:
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+        assert cao_nhat["n"] == 1, f"probe time-based bị chồng lấn ({cao_nhat['n']} luồng cùng lúc)"
+    finally:
+        guard.close()
