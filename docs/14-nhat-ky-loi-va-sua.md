@@ -891,6 +891,32 @@ Kiểm lại sau lần quét 07:21 (chế độ `full`, 6 check, 143 điểm, 22
   tách riêng với `_SQL_ENGINE_RE` (đừng gộp — gộp dễ loại nhầm trang UNION thật chỉ vì
   có chữ "mysql").
 
+
+## #40 — Verifier NoSQL báo sai trên backend SQL: chỉ cần chênh độ dài là "verified" ✅
+
+- **Phát hiện:** soát tay — **DVWA (dùng MySQL)** vẫn có mục NoSQL `verified`.
+- **Gốc rễ (chung):** nhánh theo-param của `_verify_nosqli` chỉ cần
+  `len([$ne]) > len([$eq])+50` là verified. Nhưng **mọi app PHP** cũng đổi phản hồi khi
+  `param[$ne]=` biến tham số thành MẢNG — chênh độ dài KHÔNG chứng minh `$ne` được diễn
+  giải như toán tử NoSQL. Nhánh này cũng **không loại backend SQL**.
+- **Sửa triệt để (áp cả body JSON lẫn non-body):**
+  - Non-body: 3 trạng thái — giá trị thường, `[$ne]=` (match-all), `[$eq]=<nonce>`
+    (match-none). `verified` chỉ khi: (a) phản hồi `[$ne]` **không** có chữ ký SQL
+    (`_SQL_ENGINE_RE`/`_SQL_ERROR_RE`) hay cảnh báo mảng PHP (`_PHP_ARRAY_RE` mới:
+    "Array to string conversion", "expects parameter N", "illegal offset"); (b)
+    match-all **rộng hơn** match-none ỔN ĐỊNH qua nhiều lần (`_similarity`); (c) input
+    có **tác động** lên trang (khác "giá trị thường" > 50 byte). oracle:
+    `operator-differential:ne-vs-eq`.
+  - Body JSON: thêm loại `_SQL_ERROR_RE` (ngoài `_SQL_ENGINE_RE` đã có).
+- **Test (RED/GREEN đã kiểm):** `test_nosqli_param_backend_sql_khong_verified` &
+  `test_nosqli_param_backend_php_array_khong_verified` (bỏ bước loại SQL/PHP → verify
+  sai → FAIL), `test_nosqli_param_khong_on_dinh_khong_verified`,
+  `test_nosqli_param_mongo_that_verified`. Cập nhật `_nosqli_verified_handler` trong
+  `test_verifiers_new.py` theo oracle mới (phân biệt [$ne]/[$eq] qua `url.params` đã decode).
+- **Lưu ý tránh đè #4:** KHÔNG quay lại oracle "chỉ chênh độ dài". Giữ bộ loại
+  SQL/PHP + yêu cầu ổn định + tác động. `_PHP_ARRAY_RE` chỉ nhắm cảnh báo mảng PHP
+  (đừng nới thành bắt mọi "warning").
+
 ---
 
 ## Checklist trước khi commit thay đổi tầng mạng/scan

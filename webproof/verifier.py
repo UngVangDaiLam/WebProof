@@ -50,6 +50,12 @@ _SQL_ERROR_RE = re.compile(
     r'unrecognized token|ora-\d{5}|mysql_fetch|pg_query|sqlite3',
     re.I)
 
+# Dấu hiệu param bị PHP biến thành MẢNG (param[$ne]= → ['$ne'=>'']). Nếu xuất hiện
+# thì backend KHÔNG diễn giải $ne như toán tử NoSQL — đó là app PHP/SQL (vd DVWA/MySQL).
+_PHP_ARRAY_RE = re.compile(
+    r'array to string conversion|expects parameter \d|illegal (?:string )?offset',
+    re.I)
+
 # Chữ ký của dịch vụ CHỈ-nội-bộ: nếu xuất hiện trong phản hồi (ngoài chỗ echo probe,
 # không có trong baseline, lặp lại ổn định) thì chứng tỏ server ĐÃ thật sự gọi tới
 # tài nguyên nội bộ — bằng chứng SSRF không cần OOB. Giữ đồng bộ với scanner._detect_ssrf.
@@ -536,16 +542,41 @@ class Verifier:
                 t, f = _send(true_body), _send(false_body)
                 if (t.status_code < 400
                         and not _SQL_ENGINE_RE.search(_body(t))
+                        and not _SQL_ERROR_RE.search(_body(t))
                         and len(_body(t)) > len(_body(f)) + 50):
                     finding.verification = {"oracle": f"boolean-differential:{oracle}"}
                     finding.evidence = "NoSQL: toán tử true/false tạo khác biệt ổn định trong phản hồi"
                     return "verified"
             return "unconfirmed"
 
-        true_response = self._request(ip, "[$ne]=")
-        false_response = self._request(ip, "[$eq]=webproof-nonexistent")
-        if true_response.status_code < 400 and len(_body(true_response)) > len(_body(false_response)) + 50:
-            finding.verification = {"oracle": "boolean-differential"}; return "verified"
+        # Bề mặt theo-param: 3 trạng thái — giá trị thường, [$ne]= (match-all, nới rộng),
+        # [$eq]=<nonce> (match-none, rỗng). Oracle CŨ chỉ cần len([$ne]) > len([$eq])+50
+        # → mọi app PHP cũng đổi phản hồi khi param thành mảng (DVWA/MySQL bị báo NoSQL
+        # oan). Chỉ kết luận khi toán tử THẬT SỰ được diễn giải: backend KHÔNG phải SQL/PHP,
+        # match-all rộng hơn match-none ỔN ĐỊNH, và input có TÁC ĐỘNG lên trang.
+        nonce = f"wp-{secrets.token_hex(6)}"
+        reps = max(2, self.boolean_repetitions)
+        normal_body = _body(self._request(ip, ip.params.get(ip.param, "1")))
+        ne_bodies: list[str] = []
+        eq_bodies: list[str] = []
+        for _ in range(reps):
+            ne = self._request(ip, "[$ne]=")
+            eq = self._request(ip, f"[$eq]={nonce}")
+            ne_body = _body(ne)
+            if (ne.status_code >= 400
+                    or _SQL_ENGINE_RE.search(ne_body)
+                    or _SQL_ERROR_RE.search(ne_body)
+                    or _PHP_ARRAY_RE.search(ne_body)):
+                return "unconfirmed"          # backend SQL/PHP, không phải toán tử NoSQL
+            ne_bodies.append(ne_body)
+            eq_bodies.append(_body(eq))
+        broadened = all(len(n) > len(e) + 50 for n, e in zip(ne_bodies, eq_bodies))
+        stable = all(_similarity(ne_bodies[0], n) >= 0.90 for n in ne_bodies[1:])
+        reacts = (any(abs(len(n) - len(normal_body)) > 50 for n in ne_bodies)
+                  or any(abs(len(e) - len(normal_body)) > 50 for e in eq_bodies))
+        if broadened and stable and reacts:
+            finding.verification = {"oracle": "operator-differential:ne-vs-eq", "repetitions": reps}
+            return "verified"
         return "unconfirmed"
 
     def _verify_deserialization(self, finding: Finding, ip: InjectionPoint) -> str:

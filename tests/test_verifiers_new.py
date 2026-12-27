@@ -26,10 +26,15 @@ def run(check, handler, payload="probe", monkeypatch=None, **verifier_kwargs):
 
 
 def _nosqli_verified_handler():
-    calls = {"count": 0}
+    """App NoSQL thật: [$ne] (match-all) trả trang rộng, [$eq]=nonce (match-none) rỗng,
+    ổn định, không có chữ ký SQL/PHP."""
     def handler(request):
-        calls["count"] += 1
-        return httpx.Response(200, text="x" * (200 if calls["count"] == 1 else 1))
+        val = request.url.params.get("value", "")
+        if "$ne" in val:
+            return httpx.Response(200, text="RECORD " * 60)      # match-all: rộng
+        if "$eq" in val:
+            return httpx.Response(200, text="none")              # match-none: rỗng
+        return httpx.Response(200, text="one record")            # giá trị thường
     return handler
 
 
@@ -198,3 +203,48 @@ def test_sqli_time_stall_vuot_tran_khong_verified(monkeypatch):
         assert v._verify_sqli_time(IP) is None
     finally:
         guard.close()
+
+
+# --- NoSQL theo-param: loại backend SQL/PHP + đòi toán tử được diễn giải ổn định ---
+
+def _nosqli_param_handler(ne_text, eq_text="none", normal_text="one record"):
+    def handler(request):
+        val = request.url.params.get("value", "")
+        if "$ne" in val:
+            return httpx.Response(200, text=ne_text() if callable(ne_text) else ne_text)
+        if "$eq" in val:
+            return httpx.Response(200, text=eq_text)
+        return httpx.Response(200, text=normal_text)
+    return handler
+
+
+def test_nosqli_param_backend_sql_khong_verified():
+    """DVWA/MySQL: [$ne] (param thành mảng PHP) cho trang DÀI hơn [$eq] → oracle cũ
+    'verified' chỉ nhờ chênh độ dài. Có chữ ký lỗi SQL → oracle mới loại."""
+    ne = "You have an error in your SQL syntax; " + ("x" * 300)
+    verdict, _ = run("nosqli", _nosqli_param_handler(ne))
+    assert verdict == "unconfirmed"
+
+
+def test_nosqli_param_backend_php_array_khong_verified():
+    """[$ne] gây cảnh báo PHP 'Array to string conversion' → không phải toán tử NoSQL."""
+    ne = "Warning: Array to string conversion in /var/www/x.php " + ("y" * 300)
+    verdict, _ = run("nosqli", _nosqli_param_handler(ne))
+    assert verdict == "unconfirmed"
+
+
+def test_nosqli_param_khong_on_dinh_khong_verified():
+    """[$ne] lúc dài lúc ngắn → không ổn định → unconfirmed."""
+    calls = {"n": 0}
+    def ne_text():
+        calls["n"] += 1
+        return "RECORD " * 60 if calls["n"] % 2 == 1 else "x"
+    verdict, _ = run("nosqli", _nosqli_param_handler(ne_text))
+    assert verdict == "unconfirmed"
+
+
+def test_nosqli_param_mongo_that_verified():
+    """App Mongo thật: [$ne] rộng & sạch, [$eq]=nonce rỗng, ổn định → verified."""
+    verdict, finding_obj = run("nosqli", _nosqli_param_handler("RECORD " * 60))
+    assert verdict == "verified"
+    assert finding_obj.verification["oracle"] == "operator-differential:ne-vs-eq"
