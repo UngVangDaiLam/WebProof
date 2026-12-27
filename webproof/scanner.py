@@ -373,8 +373,12 @@ class Detector:
             try:
                 findings.extend(method(ip))
             except POINT_ERRORS as e:
-                logger.warning("  check %s tại %s param=%s → bỏ qua check (lỗi HTTP: %s)",
-                               check, ip.url[:50], ip.param, type(e).__name__)
+                # Ghi CẢ nội dung lỗi, không chỉ tên loại. Lỗi #46 phải truy mất nhiều
+                # giờ chỉ vì dòng log này giấu mất thông điệp: 12 check bị bỏ mà không
+                # biết URL nào làm httpx ném InvalidURL. Một dòng log thiếu thông tin
+                # đắt hơn nhiều so với một dòng log dài.
+                logger.warning("  check %s tại %s param=%s → bỏ qua check (lỗi HTTP: %s: %s)",
+                               check, ip.url[:50], ip.param, type(e).__name__, str(e)[:200])
         # Anomaly detection — khi đủ baseline stats, tìm bất thường về size/status
         # (bỏ qua điểm chèn thân: baseline/LLM theo-param không hợp với thân XML/JSON)
         profile = None if ip.is_body_point else self._profiles.get(ip.url)

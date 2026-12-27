@@ -20,6 +20,42 @@
 # dashboard). Giữ phiên remote, hoặc quét qua dashboard, kẻo máy ngủ giữa chừng.
 set -u
 
+# ---------------------------------------------------------------------------
+# CHẶN QUÉT TRÊN CODE CŨ. Dockerfile dùng `COPY . .` và compose chỉ mount
+# ./output:/app/output, nên CODE NẰM TRONG IMAGE: sửa file trên host mà không
+# `docker compose build` thì container vẫn chạy bản cũ — lần quét trông như chạy
+# bình thường nhưng KHÔNG hề kiểm bản sửa nào.
+# Đã dính 27/12/2026: quét trọn một lượt 3 lab để "xác nhận" fix #46–#49 trong khi
+# image build từ 07:43 không chứa fix nào; mọi con số y hệt lượt trước, suýt kết
+# luận nhầm là "sửa không ăn". Ghi chú suông ở phần DÙNG không đủ — phải chặn cứng.
+kiem_image_moi_hon_code() {
+  local img_ts src_ts newest
+  img_ts=$(docker image inspect webproof-webproof --format '{{.Created}}' 2>/dev/null) || return 0
+  [ -n "$img_ts" ] || return 0
+  img_ts=$(date -d "$img_ts" +%s 2>/dev/null) || return 0
+  # File nguồn mới nhất (chỉ thứ được COPY vào image và ảnh hưởng hành vi quét).
+  newest=$(find webproof scripts payloads requirements.txt Dockerfile -type f \
+             \( -name '*.py' -o -name '*.txt' -o -name 'Dockerfile' \) -printf '%T@\n' \
+             2>/dev/null | sort -rn | head -1)
+  [ -n "$newest" ] || return 0
+  src_ts=${newest%.*}
+  if [ "$src_ts" -gt "$img_ts" ]; then
+    echo "DUNG: image 'webproof-webproof' CŨ HƠN mã nguồn." >&2
+    echo "  image build : $(date -d @"$img_ts" '+%Y-%m-%d %H:%M:%S')" >&2
+    echo "  code sửa lúc: $(date -d @"$src_ts" '+%Y-%m-%d %H:%M:%S')" >&2
+    echo "" >&2
+    echo "Code nằm TRONG image (Dockerfile: COPY . .), nên quét bây giờ sẽ chạy bản" >&2
+    echo "CŨ và không kiểm được bản sửa nào. Rebuild trước:" >&2
+    echo "    docker compose build webproof && docker compose up -d webproof" >&2
+    echo "" >&2
+    echo "Nếu CỐ Ý quét bản cũ (vd so sánh đối chứng): WEBPROOF_BO_QUA_KIEM_IMAGE=1" >&2
+    exit 2
+  fi
+}
+if [ "${WEBPROOF_BO_QUA_KIEM_IMAGE:-0}" != "1" ]; then
+  kiem_image_moi_hon_code
+fi
+
 # Mỗi lần quét bWAPP tự làm hỏng tài khoản 'bee' (crawler đi qua form đổi mật khẩu
 # → hash password khác SHA1('bug')). Hệ quả: re-login giữa lần quét fail, và lần quét
 # bWAPP KẾ TIẾP crash ngay ở _login (AuthFailed). install.php?install=yes KHÔNG sửa
