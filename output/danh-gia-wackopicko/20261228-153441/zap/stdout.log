@@ -1,0 +1,1 @@
+ERROR HTTPConnectionPool(host='localhost', port=52075): Max retries exceeded with url: http://zap/JSON/ascan/view/status/?scanId=0 (Caused by ProxyError('Unable to connect to proxy', NewConnectionError("HTTPConnection(host='localhost', port=52075): Failed to establish a new connection: [Errno 111] Connection refused")))

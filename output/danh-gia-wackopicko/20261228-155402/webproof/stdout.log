@@ -1,0 +1,20 @@
+============================================================
+WebProof sắp quét chủ động target sau:
+  Target         : http://wackopicko:80
+  Scope (host)   : wackopicko:80
+  Chế độ quét    : full
+  Mục kiểm tra   : sqli, xss, cmdi, ssti, xxe, path-traversal, lfi, rfi, open-redirect, csrf, session-fixation, security-headers, idor, ssrf, cors, crlf, host-header, jwt, nosqli, deserialization, http-smuggling, websocket
+Chỉ quét hệ thống bạn sở hữu hoặc có văn bản cho phép của chủ sở hữu.
+============================================================
+Gõ "yes" để xác nhận đã được phép quét:   [report] LLM enrichment: 2 finding(s) verified cần mô tả — bắt đầu
+  [report] LLM enrichment 1/2: Cross-Site Scripting
+  [report] LLM: viết impact cho Cross-Site Scripting @ http://wackopicko/pictures/search.php
+  [report] LLM: viết remediation cho Cross-Site Scripting
+  [report] LLM enrichment 2/2: SQL Injection
+  [report] LLM: viết impact cho SQL Injection @ http://wackopicko/guestbook.php
+  [report] LLM: viết remediation cho SQL Injection
+  [report] LLM: đang viết báo cáo tiếng Việt...
+  [report] LLM: hoàn tất báo cáo
+Đã ghi báo cáo: output/cham-wackopicko-20261228-155402.json
+Đã ghi HTML: output/cham-wackopicko-20261228-155402.html
+Đã lưu vào DB: scan_id=61 (hiện trên trang Lịch sử của dashboard)

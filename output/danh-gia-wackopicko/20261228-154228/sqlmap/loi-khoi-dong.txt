@@ -1,0 +1,3 @@
+docker: Error response from daemon: Conflict. The container name "/cham-sqlmap" is already in use by container "84bdc06ff697494484221c5f405c32b11239e87d590df84f4de4eddb20874fc7". You have to remove (or rename) that container to be able to reuse that name.
+
+Run 'docker run --help' for more information

@@ -1,0 +1,28 @@
+{
+  "cong_cu": "zap",
+  "thoi_gian_giay": 341.36,
+  "exit_code": 0,
+  "tai_nguyen": {
+    "so_mau": 102,
+    "cpu_percent_max": 383.55,
+    "cpu_percent_tb": 19.26,
+    "ram_bytes_max": 1586990415,
+    "ram_mb_max": 1513.5,
+    "ram_mb_tb": 1406.9,
+    "ram_percent_max": 73.88,
+    "net_rx_bytes_cuoi": 0,
+    "net_tx_bytes_cuoi": 0,
+    "net_tong_mb": 0.0,
+    "block_read_bytes_cuoi": 0,
+    "block_write_bytes_cuoi": 0,
+    "pids_max": 91
+  },
+  "thong_ke_cong_cu": {
+    "so_fail": 0,
+    "so_warn": 11,
+    "so_pass": 132,
+    "so_ignore": 0,
+    "so_phat_hien": 20,
+    "so_instance": 76
+  }
+}

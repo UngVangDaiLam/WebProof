@@ -1,0 +1,10 @@
+CÔNG CỤ           GIÂY   CPU% đỉnh  RAM MB đỉnh   MẠNG MB  EXIT
+---------------------------------------------------------------
+nuclei            76.5      137.73        904.2     45.29     0
+
+LƯU Ý khi đọc bảng này:
+ · Thời gian của webproof GỒM CẢ LLM viết báo cáo — các công cụ khác không
+   viết văn, nên đừng so thẳng; tách riêng trước khi kết luận.
+ · sqlmap CHỈ tìm SQLi -> chỉ so ở hạng mục SQLi, không so tổng số lỗ hổng.
+ · Nhanh hơn KHÔNG có nghĩa là tốt hơn: phải ghép với TP/FP. Chỉ số đáng
+   dùng là 'giây cho mỗi true positive đã xác minh'.

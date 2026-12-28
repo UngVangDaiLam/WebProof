@@ -1,0 +1,9 @@
+{
+  "thoi_diem": "2026-12-28T21:12:10+07:00",
+  "os": "MINGW64_NT-10.0-26300 3.6.12-d25c02bd.x86_64",
+  "cpu_model": "",
+  "cpu_cores_logic": 12,
+  "ram_total_mb": ,
+  "docker_version": "29.10.2",
+  "gioi_han_ap_cho_moi_cong_cu": {"cpus": "8", "memory": "2g"}
+}

@@ -1,0 +1,36 @@
+- Nikto v2.1.6
+---------------------------------------------------------------------------
++ Target IP:          172.18.0.8
++ Target Hostname:    wackopicko
++ Target Port:        80
++ Start Time:         2026-12-28 12:09:01 (GMT0)
+---------------------------------------------------------------------------
++ Server: Apache/2.4.7 (Ubuntu)
++ Retrieved x-powered-by header: PHP/5.5.9-1ubuntu4.29
++ The anti-clickjacking X-Frame-Options header is not present.
++ The X-XSS-Protection header is not defined. This header can hint to the user agent to protect against some forms of XSS
++ The X-Content-Type-Options header is not set. This could allow the user agent to render the content of the site in a different fashion to the MIME type
++ Cookie PHPSESSID created without the httponly flag
++ Apache/2.4.7 appears to be outdated (current is at least Apache/2.4.41). Apache 2.2.34 is the EOL for the 2.x branch.
++ Web Server returns a valid response with junk HTTP methods, this may cause false positives.
++ OSVDB-5034: /admin/login.php?action=insert&username=test&password=test: phpAuction may allow user admin accounts to be inserted without proper authentication. Attempt to log in with user 'test' password 'test' to verify.
++ /admin/: PHP include error may indicate local or remote file inclusion is possible.
++ OSVDB-3092: /admin/: This might be interesting.
++ OSVDB-3268: /cart/: Directory indexing found.
++ OSVDB-3092: /cart/: This might be interesting.
++ OSVDB-3268: /css/: Directory indexing found.
++ OSVDB-3092: /css/: This might be interesting.
++ OSVDB-3268: /users/: Directory indexing found.
++ OSVDB-3092: /users/: This might be interesting.
++ /admin/index.php: PHP include error may indicate local or remote file inclusion is possible.
++ OSVDB-3093: /admin/index.php: This might be interesting:  has been seen in web logs from an unknown scanner.
++ OSVDB-3268: /images/: Directory indexing found.
++ OSVDB-3233: /icons/README: Apache default file found.
++ /admin/login.php: Admin login page/section found.
++ OSVDB-3092: /test.php: This might be interesting.
++ /#wp-config.php#: #wp-config.php# file found. This file contains the credentials.
++ 8628 requests: 0 error(s) and 23 item(s) reported on remote host
++ End Time:           2026-12-28 12:10:04 (GMT0) (63 seconds)
+---------------------------------------------------------------------------
+{"host":"wackopicko","ip":"172.18.0.8","port":"80","banner":"Apache/2.4.7 (Ubuntu)","vulnerabilities":[{"id": "999986","OSVDB": "0","method":"GET","url":"/","msg":"Retrieved x-powered-by header: PHP/5.5.9-1ubuntu4.29"},{"id": "999957","OSVDB": "0","method":"GET","url":"/","msg":"The anti-clickjacking X-Frame-Options header is not present."},{"id": "999102","OSVDB": "0","method":"GET","url":"/","msg":"The X-XSS-Protection header is not defined. This header can hint to the user agent to protect against some forms of XSS"},{"id": "999103","OSVDB": "0","method":"GET","url":"/","msg":"The X-Content-Type-Options header is not set. This could allow the user agent to render the content of the site in a different fashion to the MIME type"},{"id": "999961","OSVDB": "0","method":"GET","url":"/","msg":"Cookie PHPSESSID created without the httponly flag"},{"id": "600050","OSVDB": "0","method":"HEAD","url":"/","msg":"Apache/2.4.7 appears to be outdated (current is at least Apache/2.4.41). Apache 2.2.34 is the EOL for the 2.x branch."},{"id": "999967","OSVDB": "0","method":"VRVETCCP","url":"/","msg":"Web Server returns a valid response with junk HTTP methods, this may cause false positives."},{"id": "001086","OSVDB": "5034","method":"GET","url":"/admin/login.php?action=insert&username=test&password=test","msg":"phpAuction may allow user admin accounts to be inserted without proper authentication. Attempt to log in with user 'test' password 'test' to verify."},{"id": "750501","OSVDB": "0","method":"GET","url":"/admin/","msg":"PHP include error may indicate local or remote file inclusion is possible."},{"id": "001551","OSVDB": "3092","method":"GET","url":"/admin/","msg":"This might be interesting."},{"id": "750500","OSVDB": "3268","method":"GET","url":"/cart/","msg":"Directory indexing found."},{"id": "001596","OSVDB": "3092","method":"GET","url":"/cart/","msg":"This might be interesting."},{"id": "750500","OSVDB": "3268","method":"GET","url":"/css/","msg":"Directory indexing found."},{"id": "001631","OSVDB": "3092","method":"GET","url":"/css/","msg":"This might be interesting."},{"id": "750500","OSVDB": "3268","method":"GET","url":"/users/","msg":"Directory indexing found."},{"id": "001907","OSVDB": "3092","method":"GET","url":"/users/","msg":"This might be interesting."},{"id": "750501","OSVDB": "0","method":"GET","url":"/admin/index.php","msg":"PHP include error may indicate local or remote file inclusion is possible."},{"id": "002279","OSVDB": "3093","method":"GET","url":"/admin/index.php","msg":"This might be interesting:  has been seen in web logs from an unknown scanner."},{"id": "750500","OSVDB": "3268","method":"GET","url":"/images/","msg":"Directory indexing found."},{"id": "003584","OSVDB": "3233","method":"GET","url":"/icons/README","msg":"Apache default file found."},{"id": "006233","OSVDB": "0","method":"GET","url":"/admin/login.php","msg":"Admin login page/section found."},{"id": "006425","OSVDB": "3092","method":"GET","url":"/test.php","msg":"This might be interesting."},{"id": "007252","OSVDB": "0","method":"GET","url":"/#wp-config.php#","msg":"#wp-config.php# file found. This file contains the credentials."}]}
++ 1 host(s) tested

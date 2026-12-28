@@ -1,0 +1,87 @@
+
+=============================================================
+ CHẤM 6 CÔNG CỤ TRÊN WACKOPICKO — lượt 20261228-182813
+=============================================================
+[18:28:13] Thư mục kết quả : output/danh-gia-wackopicko/20261228-182813
+[18:28:13] Công cụ sẽ chạy  : zap nikto wapiti sqlmap
+[18:28:13] Giới hạn tài nguyên mỗi công cụ: cpus=8 memory=2g
+[18:28:13] Lấy mẫu CPU/RAM mỗi 2s
+[18:28:13] Ghi cấu hình máy -> may.json
+[18:28:14] Ghi phiên bản công cụ -> phien-ban.txt (mất ~1 phút, phải khởi động 5 container)
+# Phiên bản các công cụ dùng trong lượt chấm 20261228-182813
+webproof : c83fcfc (git commit)
+zap      : 2.17.1
+nikto    : 2.1.6
+nuclei   : v3.11.1
+wapiti   : 3.2.10
+sqlmap   : 1.10.4#stable
+
+=============================================================
+ CÔNG CỤ: zap
+=============================================================
+[18:28:19]   Reset WackoPicko (down -v && up -d)...
+[18:28:31]   App sẵn sàng sau ~10s, HTTP 200
+[18:28:35]   Đã nâng max_connections: 151 → 1000
+[18:28:35]   Tạo lại tài khoản 'webproof'...
+[18:28:35]   register.php -> HTTP 303
+[18:28:35]   Cookie dùng chung: PHPSESSID=f0b96ent5j5dned7timmh0dep4
+[18:28:35]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[19:08:42]   !! zap vượt chặn trên 2400s — CẮT
+[19:08:43]   -> zap xong: 2406.8s, exit=137
+[19:08:43]   thống kê: {"so_phat_hien": 0}
+
+=============================================================
+ CÔNG CỤ: nikto
+=============================================================
+[19:08:43]   Reset WackoPicko (down -v && up -d)...
+[19:08:56]   App sẵn sàng sau ~10s, HTTP 200
+[19:08:59]   Đã nâng max_connections: 151 → 1000
+[19:08:59]   Tạo lại tài khoản 'webproof'...
+[19:08:59]   register.php -> HTTP 303
+[19:09:00]   Cookie dùng chung: PHPSESSID=lg56ojmf4v5bo71hfkrc7d2551
+[19:09:00]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[19:10:13]   -> nikto xong: 72.69s, exit=0
+[19:10:14]   thống kê: {"so_phat_hien": 23, "so_muc_bao_cao": 23}
+
+=============================================================
+ CÔNG CỤ: wapiti
+=============================================================
+[19:10:14]   Reset WackoPicko (down -v && up -d)...
+[19:10:26]   App sẵn sàng sau ~10s, HTTP 200
+[19:10:30]   Đã nâng max_connections: 151 → 1000
+[19:10:30]   Tạo lại tài khoản 'webproof'...
+[19:10:30]   register.php -> HTTP 303
+[19:10:30]   Cookie dùng chung: PHPSESSID=m9dfqofprcsh6hbkokcnk80dm4
+[19:10:30]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[19:17:54]   !! wapiti ĐỨNG IM >420s (lưu lượng mạng không đổi) — CẮT
+[19:17:55]   -> wapiti xong: 443.37s, exit=137
+[19:17:55]   thống kê: {"so_url_crawl": 134, "so_phat_hien": 4}
+
+=============================================================
+ CÔNG CỤ: sqlmap
+=============================================================
+[19:17:55]   Reset WackoPicko (down -v && up -d)...
+[19:18:08]   App sẵn sàng sau ~10s, HTTP 200
+[19:18:11]   Đã nâng max_connections: 151 → 1000
+[19:18:11]   Tạo lại tài khoản 'webproof'...
+[19:18:11]   register.php -> HTTP 303
+[19:18:12]   Cookie dùng chung: PHPSESSID=e2bf9d60jrfck2fp67elpaaae0
+[19:18:12]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[19:18:24]   -> sqlmap xong: 11.16s, exit=0
+[19:18:24]   thống kê: {"so_tham_so_dinh_sqli": 0, "co_tim_thay_sqli": false, "chay_den_cuoi": true, "so_phat_hien": 0}
+
+=============================================================
+ TỔNG HỢP
+=============================================================
+[19:18:24] 
+[19:18:24] XONG. Kết quả: output/danh-gia-wackopicko/20261228-182813
+[19:18:24]   tong-hop.json     — bảng chỉ số gộp
+[19:18:24]   may.json          — cấu hình máy đo
+[19:18:24]   phien-ban.txt     — phiên bản từng công cụ
+[19:18:24]   <tool>/chi-so.json    — thời gian + CPU/RAM/mạng/IO
+[19:18:24]   <tool>/tai-nguyen.csv — chuỗi mẫu theo thời gian (vẽ biểu đồ được)
+[19:18:24]   <tool>/stdout.log     — kết quả thô của công cụ
+[19:18:24]   <tool>/lenh.txt       — đúng lệnh đã chạy (để tái lập)
+[19:18:25] 
+[19:18:25] CHƯA LÀM (bước sau): đối chiếu phát hiện với ground-truth của WackoPicko
+[19:18:25] để tính TP/FP/precision/recall. Script này mới thu thập dữ liệu thô.

@@ -1,0 +1,94 @@
+[
+  {
+    "cong_cu": "nikto",
+    "thoi_gian_giay": 0.85,
+    "exit_code": 0,
+    "tai_nguyen": {
+      "so_mau": 0,
+      "ghi_chu": "khong lay duoc mau nao"
+    },
+    "thong_ke_cong_cu": {
+      "so_phat_hien": 0
+    }
+  },
+  {
+    "cong_cu": "nuclei",
+    "thoi_gian_giay": 46.12,
+    "exit_code": 0,
+    "tai_nguyen": {
+      "so_mau": 13,
+      "cpu_percent_max": 469.63,
+      "cpu_percent_tb": 62.45,
+      "ram_bytes_max": 895483904,
+      "ram_mb_max": 854.0,
+      "ram_mb_tb": 638.2,
+      "ram_percent_max": 41.7,
+      "net_rx_bytes_cuoi": 32200000,
+      "net_tx_bytes_cuoi": 1260000,
+      "net_tong_mb": 31.91,
+      "block_read_bytes_cuoi": 0,
+      "block_write_bytes_cuoi": 96900000,
+      "pids_max": 15
+    },
+    "thong_ke_cong_cu": {
+      "so_request": 43,
+      "so_loi_mang": 46,
+      "rps": 1.0,
+      "so_template": 12024,
+      "phan_tram_hoan_thanh": 0,
+      "so_khop": 0,
+      "so_phat_hien": 0
+    }
+  },
+  {
+    "loi": "khong khoi dong duoc"
+  },
+  {
+    "cong_cu": "wapiti",
+    "thoi_gian_giay": 137.42,
+    "exit_code": 137,
+    "tai_nguyen": {
+      "so_mau": 35,
+      "cpu_percent_max": 108.25,
+      "cpu_percent_tb": 9.32,
+      "ram_bytes_max": 118803660,
+      "ram_mb_max": 113.3,
+      "ram_mb_tb": 104.9,
+      "ram_percent_max": 5.53,
+      "net_rx_bytes_cuoi": 1590000,
+      "net_tx_bytes_cuoi": 1170000,
+      "net_tong_mb": 2.63,
+      "block_read_bytes_cuoi": 0,
+      "block_write_bytes_cuoi": 2240000,
+      "pids_max": 19
+    },
+    "thong_ke_cong_cu": {
+      "so_phat_hien": 0
+    }
+  },
+  {
+    "cong_cu": "webproof",
+    "thoi_gian_giay": 8.5,
+    "exit_code": 1,
+    "ghi_chu": "thoi gian NAY gom ca LLM viet bao cao; xem ket-qua.json de tach",
+    "tai_nguyen": {
+      "so_mau": 2,
+      "cpu_percent_max": 3.4,
+      "cpu_percent_tb": 2.25,
+      "ram_bytes_max": 113036492,
+      "ram_mb_max": 107.8,
+      "ram_mb_tb": 107.2,
+      "ram_percent_max": 5.26,
+      "net_rx_bytes_cuoi": 25800000,
+      "net_tx_bytes_cuoi": 1370000,
+      "net_tong_mb": 25.91,
+      "block_read_bytes_cuoi": 127000,
+      "block_write_bytes_cuoi": 401000,
+      "pids_max": 15
+    },
+    "thong_ke_cong_cu": {}
+  },
+  {
+    "loi": "khong khoi dong duoc"
+  }
+]

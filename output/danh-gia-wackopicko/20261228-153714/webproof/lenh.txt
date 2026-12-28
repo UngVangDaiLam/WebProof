@@ -1,0 +1,1 @@
+docker exec webproof-webproof-1 python run_scan.py --config config.wackopicko.yaml

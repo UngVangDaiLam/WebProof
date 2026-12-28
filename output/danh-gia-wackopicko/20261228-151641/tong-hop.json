@@ -1,0 +1,22 @@
+[
+  {
+    "cong_cu": "nuclei",
+    "thoi_gian_giay": 76.45,
+    "exit_code": 0,
+    "tai_nguyen": {
+      "so_mau": 23,
+      "cpu_percent_max": 137.73,
+      "cpu_percent_tb": 25.07,
+      "ram_bytes_max": 948122419,
+      "ram_mb_max": 904.2,
+      "ram_mb_tb": 732.9,
+      "ram_percent_max": 44.15,
+      "net_rx_bytes_cuoi": 42500000,
+      "net_tx_bytes_cuoi": 4990000,
+      "net_tong_mb": 45.29,
+      "block_read_bytes_cuoi": 0,
+      "block_write_bytes_cuoi": 98800000,
+      "pids_max": 16
+    }
+  }
+]

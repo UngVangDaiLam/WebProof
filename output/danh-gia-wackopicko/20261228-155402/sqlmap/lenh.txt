@@ -1,0 +1,1 @@
+--network webproof-net --cpus 8 --memory 2g parrotsec/sqlmap -u http://wackopicko --cookie=PHPSESSID=5f8q21eh89rl6pg1pca952ai02 --batch --crawl=2 --forms --level=2 --risk=1 --technique=BEUST --time-sec=2 --disable-coloring 

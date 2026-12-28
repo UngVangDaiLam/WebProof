@@ -1,0 +1,23 @@
+{
+  "cong_cu": "wapiti",
+  "thoi_gian_giay": 137.42,
+  "exit_code": 137,
+  "tai_nguyen": {
+    "so_mau": 35,
+    "cpu_percent_max": 108.25,
+    "cpu_percent_tb": 9.32,
+    "ram_bytes_max": 118803660,
+    "ram_mb_max": 113.3,
+    "ram_mb_tb": 104.9,
+    "ram_percent_max": 5.53,
+    "net_rx_bytes_cuoi": 1590000,
+    "net_tx_bytes_cuoi": 1170000,
+    "net_tong_mb": 2.63,
+    "block_read_bytes_cuoi": 0,
+    "block_write_bytes_cuoi": 2240000,
+    "pids_max": 19
+  },
+  "thong_ke_cong_cu": {
+    "so_phat_hien": 0
+  }
+}

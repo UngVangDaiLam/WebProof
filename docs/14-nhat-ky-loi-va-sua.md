@@ -1581,6 +1581,130 @@ các bản sửa, và ba điểm script cảnh báo đều đã truy và kết l
 
 ---
 
+## #63 — Sửa script lúc nó đang chạy → bash nhảy vào chỗ rác ✅
+
+- **Dấu hiệu:** lượt chấm 2 tiếng chết lặng ngay trước bước tổng hợp, không báo lỗi gì.
+- **Nguyên nhân gốc:** bash đọc script theo **vị trí byte**, không nạp sẵn cả file. Sửa
+  file đang chạy làm con trỏ byte rơi vào giữa một lệnh khác.
+- **Cách sửa:** script **tự chép sang `/tmp` rồi `exec` bản sao** (`CHAM6_BAN_SAO=1`).
+  Sửa file gốc lúc đang chạy từ đó trở đi là vô hại.
+- **File:** [scripts/cham-6-cong-cu.sh](../scripts/cham-6-cong-cu.sh) — khối đầu file.
+- **Lưu ý tránh đè:** đừng bỏ khối tự-sao-chép để "cho gọn". Không có nó thì mọi lần sửa
+  script giữa chừng đều có thể giết lượt đo mà **không để lại dấu vết**.
+
+## #64 — Bản tự-sao-chép thoát IM LẶNG, đẻ kết quả ra ngoài repo ✅
+
+- **Dấu hiệu:** chạy script xong không có gì trong `output/`; thư mục lạ
+  `C:\Program Files\Git\output` xuất hiện.
+- **Nguyên nhân gốc:** bản sao ở `/tmp` tự tính `dirname(/tmp/cham6-xxx)/..` = `/`, và
+  **`cd /` THÀNH CÔNG** nên chốt `cd ... || exit 1` hoàn toàn vô dụng.
+- **Cách sửa:** truyền `CHAM6_REPO_DIR` sang bản sao, **và** kiểm sự tồn tại của file dấu
+  hiệu (`docker-compose.wackopicko.yml`, `config.wackopicko.yaml`, `run_scan.py`).
+- **Test thật:** chạy từ `/tmp` → báo `LỖI: '/' không phải thư mục repo WebProof` và từ chối.
+- **Lưu ý tránh đè:** `cd` thành công **không** chứng minh đã vào đúng chỗ. Luôn kiểm bằng
+  một file dấu hiệu, không chỉ bằng mã thoát của `cd`.
+
+## #65 — Hai lượt chấm chạy chồng lên nhau ✅
+
+- **Dấu hiệu:** hai tiến trình cùng quét một target, số liệu nhiễu hoàn toàn.
+- **Nguyên nhân gốc:** `LOCK_FILE` dùng **đường dẫn tương đối**. Lượt chạy nhầm từ `/` giữ
+  khoá `/output/.../lock`, lượt đúng giữ `<repo>/output/.../lock` → hai khoá khác nhau,
+  cơ chế chống chạy chồng **không bảo vệ gì cả**.
+- **Cách sửa:** `LOCK_FILE="$REPO_DIR/output/danh-gia-wackopicko/.dang-chay.lock"`.
+- **Lưu ý tránh đè:** mọi đường dẫn khoá/trạng thái phải **tuyệt đối**. Khoá tương đối là
+  khoá giả.
+
+## #66 — Nikto 0 phát hiện trong 0,64 giây ✅
+
+- **Dấu hiệu:** nikto chạy 0,64s, exit 0, "0 phát hiện".
+- **Nguyên nhân gốc:** hai lỗi cờ, và nikto **in bảng trợ giúp rồi thoát 0** nên trông như
+  chạy thành công: (1) Nikto 2.1.6 **không có cờ `-H`** để gửi header; (2) `-maxtime 1800`
+  thiếu đơn vị.
+- **Cách sửa:** `-Option "STATIC-COOKIE=$ck"` + `-maxtime 30m`.
+- **Kết quả:** 0 → **23 phát hiện**, 72,69s.
+- **Lưu ý tránh đè:** **exit 0 không có nghĩa là đã chạy**. Đó là lý do có
+  `canh_bao_dang_ngo()` — hét lên khi công cụ chạy <5s hoặc 0 phát hiện quá nhanh.
+
+## #67 — Mất trắng báo cáo Wapiti ✅
+
+- **Nguyên nhân gốc:** ghi báo cáo vào `/tmp` **trong container**; khi `docker kill` thì
+  container bay, báo cáo bay theo.
+- **Cách sửa:** mount `-v "$(pwd -W)/$OUT_ROOT/wapiti:/ketqua"` và ghi vào `/ketqua/`.
+- **Lưu ý tránh đè:** mọi kết quả phải rơi vào **bind-mount**, không bao giờ vào filesystem
+  tạm của container.
+
+## #68 — Bộ dò treo suýt giết nhầm công cụ đang chạy ✅
+
+- **Dấu hiệu:** ZAP đang quét bình thường thì bị báo "đứng im".
+- **Nguyên nhân gốc:** bộ dò **so chuỗi** cột NetIO, mà `docker stats` chỉ in **3 chữ số có
+  nghĩa** → `132,0MB` và `132,4MB` đều hiện `"132MB"`, nhìn như không đổi.
+- **Cách sửa:** parse NetIO **ra byte** (`NGUONG_BYTE = 512*1024`) **và** đòi thêm điều kiện
+  `CPU < 1%` mới coi là treo.
+- **Test trên dữ liệu thật 5 ca:** wapiti treo thật → cắt ✓ · zap/nuclei/webproof đang chạy
+  → tha ✓ · zap lượt cũ CPU đỉnh 10,76% → tha ✓.
+- **Lưu ý tránh đè:** không bao giờ so sánh chuỗi do `docker stats` in ra. Nó làm tròn.
+
+## #69 — Báo cáo ZAP 0 byte sau 40 và 57 phút quét ✅
+
+- **Dấu hiệu:** "0 phát hiện" sau gần một tiếng — một **số 0 giả**.
+- **Nguyên nhân gốc:** `zap-full-scan.py` chỉ xuất báo cáo **ở cuối**. `docker kill` khi hết
+  giờ làm mất sạch công sức.
+- **Cách sửa:** đặt ngân sách để ZAP **tự dừng rồi tự xuất**:
+  `-config scanner.maxScanDurationInMins` + `maxRuleDurationInMins`.
+- **Đã kiểm tên khoá thật:** dựng ZAP daemon, truyền song song `scanner.*=5` và `ascan.*=7`,
+  API trả **5** → tiền tố `scanner.` đúng (dù API view nằm dưới `/JSON/ascan/`).
+- **Lưu ý tránh đè:** đừng đổi sang `ascan.maxScanDurationInMins` — đã thử, không ăn.
+
+## #70 — Target sập lần 1: MySQL hết kết nối ✅
+
+- **Dấu hiệu:** 57 lỗi `Too many connections`, 251 tiến trình Apache.
+- **Nguyên nhân gốc:** `max_connections = 151` mặc định, mà WackoPicko dùng
+  `mysql_connect()` → **1 kết nối mỗi request**.
+- **Cách sửa:** `SET GLOBAL max_connections = 1000` sau **mỗi** lần reset target.
+- **Ghi chú:** file `.cnf` bind-mount từ Windows **không dùng được** — MySQL bỏ qua file
+  cấu hình quyền 0777 ("World-writable config file ... is ignored"). Phải dùng `SET GLOBAL`.
+
+## #71 — Bản vá Apache KHÔNG ăn dù file đã ghi đúng ✅
+
+- **Dấu hiệu:** `MaxRequestWorkers 400` đã nằm trong file, nhưng target vẫn sập; đếm được
+  **257 tiến trình = 256 + 1**.
+- **Nguyên nhân gốc:** Apache tự ghi vào `error.log`:
+  `AH00179: changing ServerLimit to 400 from original value of 256 not allowed during restart`
+  → **`ServerLimit` chỉ đổi được khi khởi động lại hẳn**, `reload`/`graceful` không đủ.
+- **Cách sửa:** `supervisorctl restart apache2` (PID 1 của container là `supervisord`), rồi
+  **kiểm chính error.log** tìm `AH00179|AH00181`; nếu có thì **báo số liệu lượt đó không dùng được**.
+- **Kết quả đo được:** trần 256 → sập phút 14 · trần 400 (ăn thật, đếm 401 tiến trình) →
+  sập phút 17. Tức ZAP **vét cạn mọi trần**, không phải thiếu cấu hình.
+- **Lưu ý tránh đè:** đừng bỏ bước kiểm `AH00179`. Không có nó thì một lượt đo hỏng vẫn
+  trông như hợp lệ, và kết luận rút ra sẽ sai.
+
+## #72 — `replace()` âm thầm không khớp làm vỡ slide 🔁
+
+- **Dấu hiệu:** `docs/19-bao-cao-cho-thay.md` có slide trùng nội dung, và **hai tiêu đề `#`
+  dính trong cùng một slide** (thiếu `---`) → chiếu lên sẽ vỡ.
+- **Nguyên nhân gốc:** sửa file bằng nhiều `str.replace()` liên tiếp. Khi chuỗi tìm không
+  khớp, `replace()` **không báo lỗi** — nó lặng lẽ trả về nguyên văn.
+- **Cách sửa:** sau mỗi lần sửa, chạy kiểm tự động: đếm slide có **>1 tiêu đề cấp 1**, đếm
+  slide rỗng.
+- **Lưu ý tránh đè:** với file nhiều lần sửa, **phải xác minh sau khi ghi**, không tin
+  `replace()`. Hoặc dùng chỉ số (cắt theo `index`) thay vì so khớp chuỗi.
+
+## #73 — Ground-truth dựng thiếu, dẫn tới chấm điểm sai 🔁
+
+- **Dấu hiệu:** ban đầu liệt WackoPicko có **7** lỗ hổng, kết luận "không công cụ nào bắt
+  được lỗi nghiêm trọng" và "WebProof bỏ sót RFI".
+- **Nguyên nhân gốc:** chỉ `grep` vài mẫu injection thay vì **liệt kê mọi chỗ đọc
+  `$_GET/$_POST/$_FILES` rồi truy từng chỗ**.
+- **Hậu quả, tất cả đều sai lệch theo hướng THIỆT cho WebProof:**
+  - 7 → **18** lỗ hổng sau khi đọc có hệ thống.
+  - WebProof **có** dò ra File Inclusion (`unconfirmed`), không hề bỏ sót.
+  - Nikto **có** trúng File Inclusion ("PHP include error may indicate…"), mình ghi là 0.
+  - Tìm thêm lỗ hổng **chỉ WebProof phát hiện**: `/users/sample.php` đặt `$usercheck=False`
+    rồi `include("view.php")` → **bỏ qua `require_login()`**. Xác minh: `view.php` → **303**,
+    `sample.php` → **200**.
+- **Lưu ý tránh đè:** khi dựng ground-truth, **đừng tin pattern-matching**. WackoPicko bật
+  tắt lỗ hổng bằng cờ `$vuln` truyền từ nơi gọi, nên phải truy ngược từng chỗ gọi hàm.
+
 ## Checklist trước khi commit thay đổi tầng mạng/scan
 
 1. `pytest tests/test_scope_guard.py tests/test_scanner.py tests/test_engine.py -q`

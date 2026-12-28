@@ -1,0 +1,1 @@
+--network webproof-net --cpus 8 --memory 2g alpine/nikto -h http://wackopicko -Format json -output /dev/stdout -H Cookie:\ PHPSESSID=aerti4o323s1mi2ealqbloovg1 -maxtime 1800 

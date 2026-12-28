@@ -1,0 +1,37 @@
+        ___
+       __H__
+ ___ ___[,]_____ ___ ___  {1.10.4#stable}
+|_ -| . [,]     | .'| . |
+|___|_  [(]_|_|_|__,|  _|
+      |_|V...       |_|   https://sqlmap.org
+
+[!] legal disclaimer: Usage of sqlmap for attacking targets without prior mutual consent is illegal. It is the end user's responsibility to obey all applicable local, state and federal laws. Developers assume no liability and are not responsible for any misuse or damage caused by this program
+
+[*] starting @ 08:43:41 /2026-12-28/
+
+do you want to check for the existence of site's sitemap(.xml) [y/N] N
+[08:43:41] [INFO] starting crawler for target URL 'http://wackopicko'
+[08:43:41] [INFO] searching for links with depth 1
+[08:43:41] [INFO] searching for links with depth 2
+please enter number of threads? [Enter for 1 (current)] 1
+[08:43:41] [WARNING] running in a single-thread mode. This could take a while
+do you want to normalize crawling results [Y/n] Y
+do you want to store crawling results to a temporary file for eventual further processing with other tools [y/N] N
+[1/1] Form:
+GET http://wackopicko/pictures/search.php?query=
+Cookie: PHPSESSID=p12m2gui5i31h82odvb9tkh014
+do you want to test this form? [Y/n/q] 
+> Y
+Edit GET data [default: query=]: query=
+do you want to fill blank fields with random values? [Y/n] Y
+[08:43:41] [INFO] using '/root/.local/share/sqlmap/output/results-12282026_0843am.csv' as the CSV results file in multiple targets mode
+[08:43:42] [INFO] checking if the target is protected by some kind of WAF/IPS
+[08:43:42] [INFO] testing if the target URL content is stable
+[08:43:45] [WARNING] turning off pre-connect mechanism because of connection reset(s)
+[08:43:45] [CRITICAL] connection reset to the target URL. sqlmap is going to retry the request(s)
+[08:43:45] [ERROR] connection reset to the target URL, skipping to the next target
+[08:43:45] [INFO] you can find results of scanning in multiple targets mode inside the CSV file '/root/.local/share/sqlmap/output/results-12282026_0843am.csv'
+[08:43:45] [WARNING] your sqlmap version is outdated
+
+[*] ending @ 08:43:45 /2026-12-28/
+

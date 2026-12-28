@@ -1,0 +1,12 @@
+{
+  "cong_cu": "nikto",
+  "thoi_gian_giay": 0.64,
+  "exit_code": 0,
+  "tai_nguyen": {
+    "so_mau": 0,
+    "ghi_chu": "khong lay duoc mau nao"
+  },
+  "thong_ke_cong_cu": {
+    "so_phat_hien": 0
+  }
+}

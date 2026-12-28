@@ -1,0 +1,15 @@
+CÔNG CỤ        GIÂY  PHÁT HIỆN   REQUEST    CPU%   RAM MB  MẠNG MB  EXIT
+------------------------------------------------------------------------
+
+LƯU Ý khi đọc bảng này:
+ · Thời gian của webproof GỒM CẢ LLM viết báo cáo — các công cụ khác không
+   viết văn, nên đừng so thẳng; tách riêng trước khi kết luận.
+ · sqlmap CHỈ tìm SQLi -> chỉ so ở hạng mục SQLi, không so tổng số lỗ hổng.
+ · Nhanh hơn KHÔNG có nghĩa là tốt hơn: phải ghép với TP/FP. Chỉ số đáng
+   dùng là 'giây cho mỗi true positive đã xác minh'.
+ · ĐỘ PHỦ KHÔNG BẰNG NHAU — phải nói rõ khi báo cáo: webproof/zap/wapiti CÓ
+   crawl (tự đi hết site); nuclei/nikto chỉ bắn vào URL được đưa. Đo thật
+   28/12: nuclei gửi 8164 request nhưng CHỈ vào trang gốc, không hề chạm
+   /users/login.php hay /guestbook.php. So tổng số phát hiện khi độ phủ lệch
+   là so sai. Cách sửa: crawl một lần, lấy danh sách URL, đưa CÙNG danh sách
+   đó cho các công cụ không biết crawl (nuclei -l, nikto từng URL).

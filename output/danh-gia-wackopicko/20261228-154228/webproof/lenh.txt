@@ -1,0 +1,1 @@
+docker compose exec -T webproof sh -c "echo yes | python run_scan.py --config config.wackopicko.yaml --output output/cham-wackopicko-20261228-154228.json"

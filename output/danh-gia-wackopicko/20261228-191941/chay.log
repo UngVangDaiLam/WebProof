@@ -1,0 +1,46 @@
+
+=============================================================
+ CHẤM 6 CÔNG CỤ TRÊN WACKOPICKO — lượt 20261228-191941
+=============================================================
+[19:19:41] Thư mục kết quả : output/danh-gia-wackopicko/20261228-191941
+[19:19:41] Công cụ sẽ chạy  : zap
+[19:19:41] Giới hạn tài nguyên mỗi công cụ: cpus=8 memory=2g
+[19:19:41] Lấy mẫu CPU/RAM mỗi 2s
+[19:19:41] Ghi cấu hình máy -> may.json
+[19:19:42] Ghi phiên bản công cụ -> phien-ban.txt (mất ~1 phút, phải khởi động 5 container)
+# Phiên bản các công cụ dùng trong lượt chấm 20261228-191941
+webproof : c83fcfc (git commit)
+zap      : 2.17.1
+nikto    : 2.1.6
+nuclei   : v3.11.1
+wapiti   : 3.2.10
+sqlmap   : 1.10.4#stable
+
+=============================================================
+ CÔNG CỤ: zap
+=============================================================
+[19:19:47]   Reset WackoPicko (down -v && up -d)...
+[19:20:00]   App sẵn sàng sau ~10s, HTTP 200
+[19:20:03]   Đã nâng max_connections: 151 → 1000
+[19:20:03]   Tạo lại tài khoản 'webproof'...
+[19:20:03]   register.php -> HTTP 303
+[19:20:04]   Cookie dùng chung: PHPSESSID=ma8osgvjvjub811v48kbvhmat0
+[19:20:04]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[20:15:08]   -> zap xong: 3302.79s, exit=137
+[20:15:08]   thống kê: {"so_phat_hien": 0}
+
+=============================================================
+ TỔNG HỢP
+=============================================================
+[20:15:08] 
+[20:15:08] XONG. Kết quả: output/danh-gia-wackopicko/20261228-191941
+[20:15:08]   tong-hop.json     — bảng chỉ số gộp
+[20:15:08]   may.json          — cấu hình máy đo
+[20:15:08]   phien-ban.txt     — phiên bản từng công cụ
+[20:15:08]   <tool>/chi-so.json    — thời gian + CPU/RAM/mạng/IO
+[20:15:08]   <tool>/tai-nguyen.csv — chuỗi mẫu theo thời gian (vẽ biểu đồ được)
+[20:15:08]   <tool>/stdout.log     — kết quả thô của công cụ
+[20:15:08]   <tool>/lenh.txt       — đúng lệnh đã chạy (để tái lập)
+[20:15:08] 
+[20:15:08] CHƯA LÀM (bước sau): đối chiếu phát hiện với ground-truth của WackoPicko
+[20:15:08] để tính TP/FP/precision/recall. Script này mới thu thập dữ liệu thô.

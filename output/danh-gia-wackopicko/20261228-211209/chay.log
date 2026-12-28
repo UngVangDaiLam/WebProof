@@ -1,0 +1,57 @@
+
+=============================================================
+ CHẤM 6 CÔNG CỤ TRÊN WACKOPICKO — lượt 20261228-211209
+=============================================================
+[21:12:09] Thư mục kết quả : output/danh-gia-wackopicko/20261228-211209
+[21:12:09] Công cụ sẽ chạy  : zap
+[21:12:09] Giới hạn tài nguyên mỗi công cụ: cpus=8 memory=2g
+[21:12:09] Lấy mẫu CPU/RAM mỗi 2s
+[21:12:10] Ghi cấu hình máy -> may.json
+[21:12:10] Ghi phiên bản công cụ -> phien-ban.txt (mất ~1 phút, phải khởi động 5 container)
+# Phiên bản các công cụ dùng trong lượt chấm 20261228-211209
+webproof : c83fcfc (git commit)
+zap      : 2.17.1
+nikto    : 2.1.6
+nuclei   : v3.11.1
+wapiti   : 3.2.10
+sqlmap   : 1.10.4#stable
+
+=============================================================
+ CÔNG CỤ: zap
+=============================================================
+[21:12:16]   Reset WackoPicko (down -v && up -d)...
+[21:12:29]   App sẵn sàng sau ~10s, HTTP 200
+[21:12:41]   Đã nâng sức chịu tải: MySQL 151→1000, Apache worker 250→400, KeepAliveTimeout 5→2s
+[21:12:42]   Tạo lại tài khoản 'webproof'...
+[21:12:42]   register.php -> HTTP 303
+[21:12:42]   Cookie dùng chung: PHPSESSID=qev3jpjl1vsfv4ras9ju17ceh7
+[21:12:42]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[21:12:42]   Ngân sách ZAP: spider 5 phút, active scan 20 phút
+[21:12:47]   [0ph] zap: CPU 268.64%, mạng 872B / 126B, target đã nhận 32 request
+[21:14:56]   [2ph] zap: CPU 0.43%, mạng 134MB / 4.24MB, target đã nhận 1878 request
+[21:17:03]   [4ph] zap: CPU 0.39%, mạng 134MB / 4.31MB, target đã nhận 2046 request
+[21:19:10]   [6ph] zap: CPU 0.60%, mạng 134MB / 4.4MB, target đã nhận 2241 request
+[21:21:17]   [8ph] zap: CPU 0.56%, mạng 134MB / 4.46MB, target đã nhận 2401 request
+[21:23:26]   [10ph] zap: CPU 0.36%, mạng 134MB / 4.53MB, target đã nhận 2636 request
+[21:25:34]   [12ph] zap: CPU 0.36%, mạng 134MB / 4.57MB, target đã nhận 2822 request
+[21:27:41]   [14ph] zap: CPU 5.30%, mạng 136MB / 4.65MB, target đã nhận 3056 request
+[21:29:48]   [17ph] zap: CPU 0.43%, mạng 136MB / 4.75MB, target đã nhận 3222 request
+[21:31:56]   [19ph] zap: CPU 0.47%, mạng 136MB / 4.83MB, target đã nhận 3222 request
+[21:33:29]   -> zap xong: 1246.25s, exit=0
+[21:33:29]   thống kê: {"so_fail": 0, "so_warn": 11, "so_pass": 132, "so_ignore": 0, "so_phat_hien": 20, "so_instance": 79}
+
+=============================================================
+ TỔNG HỢP
+=============================================================
+[21:33:30] 
+[21:33:30] XONG. Kết quả: output/danh-gia-wackopicko/20261228-211209
+[21:33:30]   tong-hop.json     — bảng chỉ số gộp
+[21:33:30]   may.json          — cấu hình máy đo
+[21:33:30]   phien-ban.txt     — phiên bản từng công cụ
+[21:33:30]   <tool>/chi-so.json    — thời gian + CPU/RAM/mạng/IO
+[21:33:30]   <tool>/tai-nguyen.csv — chuỗi mẫu theo thời gian (vẽ biểu đồ được)
+[21:33:30]   <tool>/stdout.log     — kết quả thô của công cụ
+[21:33:30]   <tool>/lenh.txt       — đúng lệnh đã chạy (để tái lập)
+[21:33:30] 
+[21:33:30] CHƯA LÀM (bước sau): đối chiếu phát hiện với ground-truth của WackoPicko
+[21:33:30] để tính TP/FP/precision/recall. Script này mới thu thập dữ liệu thô.

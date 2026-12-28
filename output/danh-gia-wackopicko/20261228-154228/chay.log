@@ -1,0 +1,111 @@
+
+=============================================================
+ CHẤM 6 CÔNG CỤ TRÊN WACKOPICKO — lượt 20261228-154228
+=============================================================
+[15:42:28] Thư mục kết quả : output/danh-gia-wackopicko/20261228-154228
+[15:42:29] Công cụ sẽ chạy  : webproof zap nikto nuclei wapiti sqlmap
+[15:42:29] Giới hạn tài nguyên mỗi công cụ: cpus=8 memory=2g
+[15:42:29] Lấy mẫu CPU/RAM mỗi 2s
+[15:42:29] Ghi cấu hình máy -> may.json
+[15:42:30] Ghi phiên bản công cụ -> phien-ban.txt (mất ~1 phút, phải khởi động 5 container)
+# Phiên bản các công cụ dùng trong lượt chấm 20261228-154228
+webproof : aa48c8e (git commit)
+zap      : 2.17.1
+nikto    : 2.1.6
+nuclei   : v3.11.1
+wapiti   : 3.2.10
+sqlmap   : 1.10.4#stable
+
+=============================================================
+ CÔNG CỤ: webproof
+=============================================================
+[15:42:37]   Reset WackoPicko (down -v && up -d)...
+[15:42:47]   App sẵn sàng sau ~10s, HTTP 200
+[15:42:50]   Tạo lại tài khoản 'webproof'...
+[15:42:50]   register.php -> HTTP 303
+[15:42:50]   Cookie dùng chung: PHPSESSID=qqoab8p4e585srt57lq76flin0
+[15:42:50]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:42:50]   WebProof tự đăng nhập qua config.wackopicko.yaml (không dùng cookie chung)
+[15:42:59]   !! không thấy /app/output/cham-wackopicko-20261228-154228.json — scan hỏng, KHÔNG chép báo cáo cũ thay thế
+[15:42:59]   -> webproof xong: 8.5s, exit=1
+[15:43:00]   thống kê: {}
+
+=============================================================
+ CÔNG CỤ: zap
+=============================================================
+[15:43:00]   Reset WackoPicko (down -v && up -d)...
+[15:43:12]   App sẵn sàng sau ~10s, HTTP 200
+[15:43:15]   Tạo lại tài khoản 'webproof'...
+[15:43:15]   register.php -> HTTP 200
+[15:43:16]   Cookie dùng chung: PHPSESSID=4tv3gue7a50d906r0f593u1pd5
+[15:43:16]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:43:16]   !! không khởi động được container cham-zap
+docker: Error response from daemon: Conflict. The container name "/cham-zap" is already in use by container "fcb54dc38efa68fcb676d13a9b755b73fd78ebac79585145ce4155d4cd693fa7". You have to remove (or rename) that container to be able to reuse that name.
+
+Run 'docker run --help' for more information
+
+=============================================================
+ CÔNG CỤ: nikto
+=============================================================
+[15:43:17]   Reset WackoPicko (down -v && up -d)...
+[15:43:36]   App sẵn sàng sau ~16s, HTTP 200
+[15:43:39]   Tạo lại tài khoản 'webproof'...
+[15:43:39]   register.php -> HTTP 303
+[15:43:39]   Cookie dùng chung: PHPSESSID=aerti4o323s1mi2ealqbloovg1
+[15:43:39]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:43:41]   -> nikto xong: 0.85s, exit=0
+[15:43:41]   thống kê: {"so_phat_hien": 0}
+
+=============================================================
+ CÔNG CỤ: nuclei
+=============================================================
+[15:43:42]   Reset WackoPicko (down -v && up -d)...
+[15:43:54]   App sẵn sàng sau ~10s, HTTP 200
+[15:43:58]   Tạo lại tài khoản 'webproof'...
+[15:43:58]   register.php -> HTTP 303
+[15:43:58]   Cookie dùng chung: PHPSESSID=r29augfdqbd7f6hu3lhv45k7d7
+[15:43:58]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:44:45]   -> nuclei xong: 46.12s, exit=0
+[15:44:45]   thống kê: {"so_request": 43, "so_loi_mang": 46, "rps": 1.0, "so_template": 12024, "phan_tram_hoan_thanh": 0, "so_khop": 0, "so_phat_hien": 0}
+
+=============================================================
+ CÔNG CỤ: wapiti
+=============================================================
+[15:44:46]   Reset WackoPicko (down -v && up -d)...
+[15:44:58]   App sẵn sàng sau ~10s, HTTP 200
+[15:45:01]   Tạo lại tài khoản 'webproof'...
+[15:45:01]   register.php -> HTTP 303
+[15:45:01]   Cookie dùng chung: PHPSESSID=ktoe2dhhtrje5jd468f3b36kr7
+[15:45:02]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:47:20]   -> wapiti xong: 137.42s, exit=137
+[15:47:20]   thống kê: {"so_phat_hien": 0}
+
+=============================================================
+ CÔNG CỤ: sqlmap
+=============================================================
+[15:47:20]   Reset WackoPicko (down -v && up -d)...
+[15:47:33]   App sẵn sàng sau ~10s, HTTP 200
+[15:47:36]   Tạo lại tài khoản 'webproof'...
+[15:47:36]   register.php -> HTTP 200
+[15:47:36]   Cookie dùng chung: PHPSESSID=k2fp2pvbog7gno9km827sruol3
+[15:47:37]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:47:37]   !! không khởi động được container cham-sqlmap
+docker: Error response from daemon: Conflict. The container name "/cham-sqlmap" is already in use by container "84bdc06ff697494484221c5f405c32b11239e87d590df84f4de4eddb20874fc7". You have to remove (or rename) that container to be able to reuse that name.
+
+Run 'docker run --help' for more information
+
+=============================================================
+ TỔNG HỢP
+=============================================================
+[15:47:37] 
+[15:47:37] XONG. Kết quả: output/danh-gia-wackopicko/20261228-154228
+[15:47:37]   tong-hop.json     — bảng chỉ số gộp
+[15:47:37]   may.json          — cấu hình máy đo
+[15:47:37]   phien-ban.txt     — phiên bản từng công cụ
+[15:47:37]   <tool>/chi-so.json    — thời gian + CPU/RAM/mạng/IO
+[15:47:37]   <tool>/tai-nguyen.csv — chuỗi mẫu theo thời gian (vẽ biểu đồ được)
+[15:47:37]   <tool>/stdout.log     — kết quả thô của công cụ
+[15:47:38]   <tool>/lenh.txt       — đúng lệnh đã chạy (để tái lập)
+[15:47:38] 
+[15:47:38] CHƯA LÀM (bước sau): đối chiếu phát hiện với ground-truth của WackoPicko
+[15:47:38] để tính TP/FP/precision/recall. Script này mới thu thập dữ liệu thô.

@@ -1,0 +1,23 @@
+CÔNG CỤ        GIÂY  PHÁT HIỆN   REQUEST    CPU%   RAM MB  MẠNG MB  EXIT
+------------------------------------------------------------------------
+nikto          72.7         23         -   60.16     44.0      0.0     0
+sqlmap         11.2          0         -   67.08     38.4      0.0     0
+wapiti        443.4          4         -   99.31    127.0     5.33   137
+zap          2406.8          0         -  583.71   1027.1   131.57   137
+
+LƯU Ý khi đọc bảng này:
+ · Thời gian của webproof GỒM CẢ LLM viết báo cáo — các công cụ khác không
+   viết văn, nên đừng so thẳng; tách riêng trước khi kết luận.
+ · sqlmap CHỈ tìm SQLi -> chỉ so ở hạng mục SQLi, không so tổng số lỗ hổng.
+ · Nhanh hơn KHÔNG có nghĩa là tốt hơn: phải ghép với TP/FP. Chỉ số đáng
+   dùng là 'giây cho mỗi true positive đã xác minh'.
+ · ĐỘ PHỦ KHÔNG BẰNG NHAU — phải nói rõ khi báo cáo: webproof/zap/wapiti CÓ
+   crawl (tự đi hết site); nuclei/nikto chỉ bắn vào URL được đưa. Đo thật
+   28/12: nuclei thử 7574 đường dẫn nhưng chỉ 5 request chạm trang có lỗ
+   hổng thật; phần còn lại là /wp-admin/, /graphql... của phần mềm KHÁC.
+   KHÔNG cào bằng bằng cách đưa danh sách URL cho nuclei/nikto: crawl là
+   chức năng WebProof tự tích hợp, thiếu crawl là đặc tính vốn có của chúng.
+   Cách đúng là CHIA NHÓM khi so, và nói rõ giới hạn:
+     A. crawl+fuzz tham số : webproof, zap, wapiti
+     B. dò thứ đã biết     : nuclei, nikto
+     C. chuyên một loại    : sqlmap (chỉ SQLi)

@@ -1,0 +1,89 @@
+
+=============================================================
+ CHẤM 6 CÔNG CỤ TRÊN WACKOPICKO — lượt 20261228-153714
+=============================================================
+[15:37:14] Thư mục kết quả : output/danh-gia-wackopicko/20261228-153714
+[15:37:14] Công cụ sẽ chạy  : webproof zap nikto nuclei wapiti sqlmap
+[15:37:14] Giới hạn tài nguyên mỗi công cụ: cpus=8 memory=2g
+[15:37:14] Lấy mẫu CPU/RAM mỗi 2s
+[15:37:15] Ghi cấu hình máy -> may.json
+[15:37:15] Ghi phiên bản công cụ -> phien-ban.txt (mất ~1 phút, phải khởi động 5 container)
+# Phiên bản các công cụ dùng trong lượt chấm 20261228-153714
+webproof : aa48c8e (git commit)
+zap      : 2.17.1
+nikto    : 2.1.6
+nuclei   : v3.11.1
+wapiti   : 3.2.10
+sqlmap   : 1.10.4#stable
+
+=============================================================
+ CÔNG CỤ: webproof
+=============================================================
+[15:37:20]   Reset WackoPicko (down -v && up -d)...
+[15:37:33]   App sẵn sàng sau ~10s, HTTP 200
+[15:37:36]   Tạo lại tài khoản 'webproof'...
+[15:37:36]   register.php -> HTTP 200
+[15:37:37]   Cookie dùng chung: PHPSESSID=iiuvd8ls4ctcmpgtsh08gm01r1
+[15:37:37]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:37:37]   WebProof tự đăng nhập qua config.wackopicko.yaml (không dùng cookie chung)
+[15:37:38]   -> webproof xong: 0.61s, exit=1
+[15:37:39]   thống kê: {"so_phat_hien": 540, "theo_trang_thai": {"unconfirmed": 20, "observed": 520}, "so_verified": 0, "urls_crawled": 10, "injection_points": 28, "requests_sent": 19081, "duration_sec": 1538.969995265994}
+
+=============================================================
+ CÔNG CỤ: zap
+=============================================================
+[15:37:39]   Reset WackoPicko (down -v && up -d)...
+[15:37:52]   App sẵn sàng sau ~10s, HTTP 200
+[15:37:55]   Tạo lại tài khoản 'webproof'...
+[15:37:56]   register.php -> HTTP 303
+[15:37:57]   Cookie dùng chung: PHPSESSID=k8olat6s75jj55ddog44us03k1
+[15:37:57]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:41:42]   -> zap xong: 224.32s, exit=137
+[15:41:42]   thống kê: {"so_phat_hien": 0}
+
+=============================================================
+ CÔNG CỤ: nikto
+=============================================================
+[15:41:42]   Reset WackoPicko (down -v && up -d)...
+[15:41:55]   App sẵn sàng sau ~10s, HTTP 200
+[15:41:58]   Tạo lại tài khoản 'webproof'...
+[15:41:58]   register.php -> HTTP 000
+[15:41:58]   !! không lấy được cookie — vẫn chạy nhưng sẽ là quét KHÔNG đăng nhập
+[15:42:00]   -> nikto xong: 0.83s, exit=0
+[15:42:00]   thống kê: {"so_phat_hien": 0}
+
+=============================================================
+ CÔNG CỤ: nuclei
+=============================================================
+[15:42:00]   Reset WackoPicko (down -v && up -d)...
+[15:42:13]   App sẵn sàng sau ~10s, HTTP 200
+[15:42:16]   Tạo lại tài khoản 'webproof'...
+[15:42:16]   register.php -> HTTP 200
+[15:42:16]   Cookie dùng chung: PHPSESSID=5sqc404hjp1ucg3g0jmqrh38k6
+[15:42:17]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:43:00]   -> nuclei xong: 42.26s, exit=0
+[15:43:00]   thống kê: {"so_request": 60, "so_loi_mang": 54, "rps": 2.0, "so_template": 12024, "phan_tram_hoan_thanh": 0, "so_khop": 0, "so_phat_hien": 0}
+
+=============================================================
+ CÔNG CỤ: wapiti
+=============================================================
+[15:43:00]   Reset WackoPicko (down -v && up -d)...
+[15:43:12]   App sẵn sàng sau ~10s, HTTP 200
+[15:43:15]   Tạo lại tài khoản 'webproof'...
+[15:43:16]   register.php -> HTTP 200
+[15:43:16]   Cookie dùng chung: PHPSESSID=ao7ei96900amvc5bmvrj8khma6
+[15:43:16]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:43:23]   -> wapiti xong: 6.22s, exit=0
+[15:43:23]   thống kê: {"so_url_crawl": 0, "so_phat_hien": 13}
+
+=============================================================
+ CÔNG CỤ: sqlmap
+=============================================================
+[15:43:24]   Reset WackoPicko (down -v && up -d)...
+[15:43:37]   App sẵn sàng sau ~10s, HTTP 200
+[15:43:40]   Tạo lại tài khoản 'webproof'...
+[15:43:40]   register.php -> HTTP 200
+[15:43:40]   Cookie dùng chung: PHPSESSID=p12m2gui5i31h82odvb9tkh014
+[15:43:40]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:43:46]   -> sqlmap xong: 4.77s, exit=0
+[15:43:46]   thống kê: {"so_tham_so_dinh_sqli": 0, "co_tim_thay_sqli": false, "chay_den_cuoi": true, "so_phat_hien": 0}

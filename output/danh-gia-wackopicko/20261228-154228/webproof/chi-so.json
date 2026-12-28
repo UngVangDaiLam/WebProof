@@ -1,0 +1,22 @@
+{
+  "cong_cu": "webproof",
+  "thoi_gian_giay": 8.5,
+  "exit_code": 1,
+  "ghi_chu": "thoi gian NAY gom ca LLM viet bao cao; xem ket-qua.json de tach",
+  "tai_nguyen": {
+    "so_mau": 2,
+    "cpu_percent_max": 3.4,
+    "cpu_percent_tb": 2.25,
+    "ram_bytes_max": 113036492,
+    "ram_mb_max": 107.8,
+    "ram_mb_tb": 107.2,
+    "ram_percent_max": 5.26,
+    "net_rx_bytes_cuoi": 25800000,
+    "net_tx_bytes_cuoi": 1370000,
+    "net_tong_mb": 25.91,
+    "block_read_bytes_cuoi": 127000,
+    "block_write_bytes_cuoi": 401000,
+    "pids_max": 15
+  },
+  "thong_ke_cong_cu": {}
+}

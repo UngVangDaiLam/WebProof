@@ -1,0 +1,1 @@
+--network webproof-net --cpus 8 --memory 2g cyberwatch/wapiti -u http://wackopicko -H Cookie:\ PHPSESSID=cq47ncabom8rmdv1samrv2lvj6 -f json -o /tmp/wapiti.json --flush-session --max-scan-time 1800 

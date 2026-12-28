@@ -1,0 +1,45 @@
+
+=============================================================
+ CHẤM 6 CÔNG CỤ TRÊN WACKOPICKO — lượt 20261228-152020
+=============================================================
+[15:20:20] Thư mục kết quả : output/danh-gia-wackopicko/20261228-152020
+[15:20:20] Công cụ sẽ chạy  : nuclei
+[15:20:20] Giới hạn tài nguyên mỗi công cụ: cpus=8 memory=2g
+[15:20:20] Lấy mẫu CPU/RAM mỗi 2s
+[15:20:20] Ghi cấu hình máy -> may.json
+[15:20:21] Ghi phiên bản công cụ -> phien-ban.txt (mất ~1 phút, phải khởi động 5 container)
+# Phiên bản các công cụ dùng trong lượt chấm 20261228-152020
+webproof : aa48c8e (git commit)
+zap      : 2.17.1
+nikto    : 2.1.6
+nuclei   : v3.11.1
+wapiti   : 3.2.10
+sqlmap   : 1.10.4#stable
+
+=============================================================
+ CÔNG CỤ: nuclei
+=============================================================
+[15:20:26]   Reset WackoPicko (down -v && up -d)...
+[15:20:38]   App sẵn sàng sau ~10s, HTTP 200
+[15:20:42]   Tạo lại tài khoản 'webproof'...
+[15:20:42]   register.php -> HTTP 303
+[15:20:42]   Cookie dùng chung: PHPSESSID=05h99ocf3kp98gfv0t9kttn503
+[15:20:42]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:22:45]   -> nuclei xong: 122.42s, exit=0
+[15:22:45]   thống kê: {"so_request": 13736, "so_loi_mang": 611, "rps": 130.0, "so_template": 12024, "phan_tram_hoan_thanh": 61, "so_khop": 19, "so_phat_hien": 19}
+
+=============================================================
+ TỔNG HỢP
+=============================================================
+[15:22:46] 
+[15:22:46] XONG. Kết quả: output/danh-gia-wackopicko/20261228-152020
+[15:22:46]   tong-hop.json     — bảng chỉ số gộp
+[15:22:46]   may.json          — cấu hình máy đo
+[15:22:46]   phien-ban.txt     — phiên bản từng công cụ
+[15:22:46]   <tool>/chi-so.json    — thời gian + CPU/RAM/mạng/IO
+[15:22:46]   <tool>/tai-nguyen.csv — chuỗi mẫu theo thời gian (vẽ biểu đồ được)
+[15:22:46]   <tool>/stdout.log     — kết quả thô của công cụ
+[15:22:46]   <tool>/lenh.txt       — đúng lệnh đã chạy (để tái lập)
+[15:22:46] 
+[15:22:46] CHƯA LÀM (bước sau): đối chiếu phát hiện với ground-truth của WackoPicko
+[15:22:46] để tính TP/FP/precision/recall. Script này mới thu thập dữ liệu thô.

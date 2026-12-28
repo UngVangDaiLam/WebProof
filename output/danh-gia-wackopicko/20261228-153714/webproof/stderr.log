@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "/app/run_scan.py", line 80, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/app/run_scan.py", line 31, in main
+    result = run(cfg)
+             ^^^^^^^^
+  File "/app/webproof/engine.py", line 830, in run
+    return Engine(cfg, **kwargs).run()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/webproof/engine.py", line 312, in run
+    raise ConsentRequiredError("Chưa nhận xác nhận 'yes', đã hủy scan")
+webproof.engine.ConsentRequiredError: Chưa nhận xác nhận 'yes', đã hủy scan

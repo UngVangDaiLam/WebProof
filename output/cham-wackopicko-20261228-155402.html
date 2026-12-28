@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WebProof Scan Report — http://wackopicko:80</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:linear-gradient(140deg,#071321,#12243b);color:#e2e8f0;padding:2rem;line-height:1.6;max-width:1440px;margin:auto}
+h1{color:#f1f5f9;margin-bottom:.5rem}
+h2{color:#94a3b8;margin:2rem 0 1rem;border-bottom:1px solid #334155;padding-bottom:.5rem}
+h3{margin-bottom:.5rem}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin:1.5rem 0}
+.card{background:#14243a;border:1px solid #29415f;border-radius:12px;padding:1rem;text-align:center;box-shadow:0 12px 30px #0003}
+.card .num{font-size:2rem;font-weight:700;color:#f1f5f9}
+.card .label{color:#94a3b8;font-size:.85rem}
+table{width:100%;border-collapse:collapse;margin:1rem 0}
+th,td{text-align:left;padding:.5rem .75rem;border-bottom:1px solid #334155}
+th{background:#1e293b;color:#94a3b8;font-size:.85rem;text-transform:uppercase}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;color:#fff;font-size:.8rem;font-weight:600}
+.mono{font-family:'Courier New',monospace;font-size:.85rem;word-break:break-all}
+.finding{background:#14243a;border:1px solid #29415f;border-radius:12px;padding:1.5rem;margin:1rem 0}
+.finding summary{cursor:pointer;color:#f1f5f9;font-size:1.05rem}
+.toc{background:#14243a;border:1px solid #29415f;border-radius:12px;padding:1rem 1.25rem;margin:1rem 0}
+.toc a{display:inline-block;margin:.2rem .8rem .2rem 0}
+.risk{display:inline-block;border-radius:99px;padding:.4rem 1rem;background:#4a202a;color:#ffadb6;font-weight:700}
+.metadata{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.5rem;margin:1rem 0;color:#94a3b8}
+.metadata strong{display:block;color:#f1f5f9}
+.severity-chart{width:100%;max-width:680px;height:130px;background:#0b1728;border-radius:8px;margin:1rem 0}
+.finding p{margin:.5rem 0}
+pre{background:#0f172a;padding:.75rem;border-radius:4px;overflow-x:auto;font-size:.85rem}
+.kv td:first-child{font-weight:600;color:#94a3b8;width:30%}
+.refs{color:#64748b;font-size:.85rem}
+a{color:#60a5fa;text-decoration:none}
+a:hover{text-decoration:underline}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #334155;color:#64748b;font-size:.85rem;text-align:center}
+@media print{
+  body{background:#fff;color:#1e293b}
+  .finding,.card{border:1px solid #e2e8f0}
+  th{background:#f1f5f9}
+}
+@media(max-width:700px){body{padding:1rem}table{font-size:.8rem}}
+</style>
+</head>
+<body>
+<h1>WebProof Scan Report</h1>
+<p class="risk" id="risk-badge">Risk profile · evaluating</p>
+<p>Target: <strong class="mono">http://wackopicko:80</strong> | Started: 2026-12-28T08:54:24.614866+00:00 | Duration: 1193.0s</p>
+
+<div style="margin:1rem 0;padding:1rem;border-radius:8px;background:#422006;border:1px solid #d97706;color:#fde68a">Lần quét tự dừng vì mục tiêu chặn hoặc quá tải: đã quét 14/36 điểm chèn.</div>
+<div class="metadata"><div><strong>Target</strong>http://wackopicko:80</div><div><strong>Finished</strong>2026-12-28T09:14:17.622269+00:00</div><div><strong>Requests</strong>17354</div><div><strong>Scope</strong>guarded</div></div>
+
+<nav class="toc"><strong>Contents</strong> · <a href="#scan-config">Scan configuration</a><a href="#summary">Executive summary</a><a href="#findings">Findings</a><a href="#details">Evidence details</a></nav>
+
+<h2 id="scan-config">Scan Configuration</h2>
+<div class="metadata">
+<div><strong>Scan Mode</strong>FULL</div>
+<div><strong>Checks Enabled</strong>22 / 22</div>
+<div><strong>Requests</strong>17354</div>
+<div><strong>Duration</strong>1193.0s</div>
+</div>
+<table><tr><th>Feature</th><th>Status</th></tr><tr><td>WAF Evasion</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>Mutation Fuzzer</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>Deep Recon</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>LLM Detector</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>OOB Listener</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>Traffic Simulation</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>Time-based Blind</td><td style="color:#22c55e;font-weight:600">On</td></tr><tr><td>Passive Only</td><td style="color:#475569;font-weight:600">Off</td></tr></table><div style="margin:1rem 0"><strong>Check coverage:</strong> 22/22 (100%)<div style="background:#1e293b;border-radius:6px;height:8px;margin-top:4px"><div style="width:100%;height:100%;border-radius:6px;background:linear-gradient(90deg,#2563eb,#0ea5e9)"></div></div></div>
+
+<h2 id="coverage">Phạm vi quét</h2><p>Có chạy ZAP 2.17.1; URL do Spider tìm: 268; Cảnh báo ZAP: 54</p><details><summary>Danh sách URL (20)</summary><table><tr><th>URL</th><th>Trạng thái</th></tr><tr><td class="mono">http://wackopicko</td><td>Chưa quét</td></tr><tr><td class="mono">http://wackopicko/admin/index.php</td><td>Đã quét</td></tr><tr><td class="mono">http://wackopicko/admin/index.php?page=login</td><td>Đã quét</td></tr><tr><td class="mono">http://wackopicko/calendar.php</td><td>Đã quét</td></tr><tr><td class="mono">http://wackopicko/cart/</td><td>Chưa quét</td></tr><tr><td class="mono">http://wackopicko/cart/action.php</td><td>Đã quét</td></tr><tr><td class="mono">http://wackopicko/cart/action.php?action=addcoupon</td><td>Dở dang</td></tr><tr><td class="mono">http://wackopicko/cart/action.php?action=delete</td><td>Dở dang</td></tr><tr><td class="mono">http://wackopicko/comments/preview_comment.php</td><td>Chưa quét</td></tr><tr><td class="mono">http://wackopicko/error.php</td><td>Đã quét</td></tr><tr><td class="mono">http://wackopicko/guestbook.php</td><td>Dở dang</td></tr><tr><td class="mono">http://wackopicko/passcheck.php</td><td>Dở dang</td></tr><tr><td class="mono">http://wackopicko/pictures/high_quality.php</td><td>Đã quét</td></tr><tr><td class="mono">http://wackopicko/pictures/search.php</td><td>Đã quét</td></tr><tr><td class="mono">http://wackopicko/pictures/upload.php</td><td>Chưa quét</td></tr><tr><td class="mono">http://wackopicko/pictures/view.php</td><td>Đã quét</td></tr><tr><td class="mono">http://wackopicko/users/login.php</td><td>Chưa quét</td></tr><tr><td class="mono">http://wackopicko/users/register.php</td><td>Chưa quét</td></tr><tr><td class="mono">http://wackopicko/users/sample.php</td><td>Đã quét</td></tr><tr><td class="mono">http://wackopicko/users/view.php</td><td>Đã quét</td></tr></table></details><details><summary>Danh sách điểm chèn (36)</summary><table><tr><th>Phương thức</th><th>Tham số</th><th>URL</th><th>Nguồn</th><th>Trạng thái</th></tr><tr><td>GET</td><td class="mono">userid</td><td class="mono">http://wackopicko/users/sample.php</td><td>link-query</td><td>Đã quét</td></tr><tr><td>GET</td><td class="mono">page</td><td class="mono">http://wackopicko/admin/index.php</td><td>link-query</td><td>Đã quét</td></tr><tr><td>GET</td><td class="mono">date</td><td class="mono">http://wackopicko/calendar.php</td><td>link-query</td><td>Đã quét</td></tr><tr><td>GET</td><td class="mono">action</td><td class="mono">http://wackopicko/cart/action.php</td><td>url-query</td><td>Đã quét</td></tr><tr><td>GET</td><td class="mono">picid</td><td class="mono">http://wackopicko/cart/action.php</td><td>url-query</td><td>Đã quét</td></tr><tr><td>GET</td><td class="mono">picid</td><td class="mono">http://wackopicko/pictures/high_quality.php</td><td>link-query</td><td>Đã quét</td></tr><tr><td>GET</td><td class="mono">key</td><td class="mono">http://wackopicko/pictures/high_quality.php</td><td>link-query</td><td>Đã quét</td></tr><tr><td>GET</td><td class="mono">msg</td><td class="mono">http://wackopicko/error.php</td><td>url-query</td><td>Đã quét</td></tr><tr><td>GET</td><td class="mono">picid</td><td class="mono">http://wackopicko/pictures/view.php</td><td>link-query</td><td>Đã quét</td></tr><tr><td>GET</td><td class="mono">query</td><td class="mono">http://wackopicko/pictures/search.php</td><td>url-query</td><td>Đã quét</td></tr><tr><td>GET</td><td class="mono">userid</td><td class="mono">http://wackopicko/users/view.php</td><td>link-query</td><td>Đã quét</td></tr><tr><td>POST</td><td class="mono">adminname</td><td class="mono">http://wackopicko/admin/index.php?page=login</td><td>direct-scrape</td><td>Đã quét</td></tr><tr><td>POST</td><td class="mono">password</td><td class="mono">http://wackopicko/admin/index.php?page=login</td><td>direct-scrape</td><td>Đã quét</td></tr><tr><td>POST</td><td class="mono">pics[]</td><td class="mono">http://wackopicko/cart/action.php?action=delete</td><td>direct-scrape</td><td>Dở dang</td></tr><tr><td>POST</td><td class="mono">couponcode</td><td class="mono">http://wackopicko/cart/action.php?action=addcoupon</td><td>direct-scrape</td><td>Dở dang</td></tr><tr><td>POST</td><td class="mono">name</td><td class="mono">http://wackopicko/guestbook.php</td><td>direct-scrape</td><td>Đã quét</td></tr><tr><td>POST</td><td class="mono">comment</td><td class="mono">http://wackopicko/guestbook.php</td><td>direct-scrape</td><td>Dở dang</td></tr><tr><td>POST</td><td class="mono">password</td><td class="mono">http://wackopicko/passcheck.php</td><td>direct-scrape</td><td>Dở dang</td></tr><tr><td>POST</td><td class="mono">MAX_FILE_SIZE</td><td class="mono">http://wackopicko/pictures/upload.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">tag</td><td class="mono">http://wackopicko/pictures/upload.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">name</td><td class="mono">http://wackopicko/pictures/upload.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">title</td><td class="mono">http://wackopicko/pictures/upload.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">price</td><td class="mono">http://wackopicko/pictures/upload.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">pic</td><td class="mono">http://wackopicko/pictures/upload.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">text</td><td class="mono">http://wackopicko/comments/preview_comment.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">picid</td><td class="mono">http://wackopicko/comments/preview_comment.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">username</td><td class="mono">http://wackopicko/users/login.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">password</td><td class="mono">http://wackopicko/users/login.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">username</td><td class="mono">http://wackopicko/users/register.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">firstname</td><td class="mono">http://wackopicko/users/register.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">lastname</td><td class="mono">http://wackopicko/users/register.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">password</td><td class="mono">http://wackopicko/users/register.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">againpass</td><td class="mono">http://wackopicko/users/register.php</td><td>direct-scrape</td><td>Chưa quét</td></tr><tr><td>GET</td><td class="mono">C</td><td class="mono">http://wackopicko/cart/</td><td>zap-params</td><td>Chưa quét</td></tr><tr><td>GET</td><td class="mono">query</td><td class="mono">http://wackopicko</td><td>zap-params</td><td>Chưa quét</td></tr><tr><td>POST</td><td class="mono">name</td><td class="mono">http://wackopicko</td><td>zap-params</td><td>Chưa quét</td></tr></table></details>
+
+<h2 id="summary">Executive Summary</h2>
+<div class="finding llm-report"><p style="font-size:.8rem;color:#94a3b8;font-style:italic;margin-bottom:.6rem">Phần phân tích dưới đây do AI (LLM) tạo, chỉ mang tính tham khảo. Dữ kiện gốc (lỗi, URL, tham số, CVSS) nằm ở bảng Findings — ưu tiên bảng đó khi có khác biệt.</p><h3 style="color:#93c5fd;margin-top:1.2rem">1. Tổng quan rủi ro</h3><p>Tổng quan rủi ro của hệ thống này là <strong>Trung bình</strong>. Lý do là số lượng lỗi được xác minh chỉ là 2 trong tổng số 59 phát hiện, trong đó phần lớn là lỗi mức độ thấp và thông tin tiết lộ. Tuy nhiên, một số lỗi như lỗi tiết lộ thông tin trực tiếp và lỗi SQL Injection có thể gây ra hậu quả nghiêm trọng nếu được khai thác.</p><h3 style="color:#93c5fd;margin-top:1.2rem">2. Các phát hiện nổi bật và tác động</h3><p>Lỗi <strong>Information Disclosure</strong> và <strong>Security Headers</strong> là những lỗi quan trọng nhất. Lỗi <strong>Information Disclosure</strong> tiết lộ thông tin về phiên bản hệ thống Apache, có thể cho phép kẻ tấn công biết về phiên bản cụ thể của hệ thống, từ đó có thể tìm ra các lỗ hổng cụ thể. Lỗi <strong>Security Headers</strong> như <strong>x-content-type-options</strong> không được thiết lập, cho phép người dùng có thể thay đổi kiểu dữ liệu của response, gây ra sự không chắc chắn cho người dùng.</p><h3 style="color:#93c5fd;margin-top:1.2rem">3. Thông tin trinh sát</h3><p>Công nghệ sử dụng là Apache/2.4.7 (Ubuntu) và PHP/5.5.9-1ubuntu4.29. Cổng mở bao gồm 80/http và 3306/mysql. Hệ thống không sử dụng HSTS, dẫn đến việc không có bảo vệ chống tấn công từ xa. Thời gian phản hồi trung bình là 22ms.</p><h3 style="color:#93c5fd;margin-top:1.2rem">4. Chuỗi khai thác khả dĩ</h3><p>Không đủ dữ liệu để dựng chuỗi khai thác. Tuy nhiên, có thể kết hợp lỗi <strong>SQL Injection</strong> và <strong>Remote File Inclusion</strong> để tạo kịch bản tấn công. Ví dụ, kẻ tấn công có thể gửi yêu cầu với tham số <strong>action</strong> hoặc <strong>page</strong> để thay đổi hành động hoặc trang, từ đó thay đổi response và remote content từ &#x27;http://example.com&#x27;. Kẻ tấn công cũng có thể sử dụng lỗi <strong>Information Disclosure</strong> để biết phiên bản hệ thống và sau đó sử dụng phiên bản này để tìm và khai thác các lỗ hổng cụ thể.</p><h3 style="color:#93c5fd;margin-top:1.2rem">5. Khuyến nghị ưu tiên</h3><ul><li><strong>Lỗi Information Disclosure</strong>: Cần thiết lập HSTS để bảo vệ hệ thống khỏi tấn công từ xa.</li><li><strong>Lỗi Security Headers</strong>: Cần thiết lập header <strong>x-content-type-options</strong> để bảo vệ hệ thống khỏi thay đổi kiểu dữ liệu response.</li><li><strong>Lỗi SQL Injection</strong>: Cần thiết lập các header bảo vệ như <strong>x-xss-protection</strong> và <strong>x-frame-options</strong> để ngăn chặn tấn công XSS và CSRF.</li><li><strong>Lỗi Remote File Inclusion</strong>: Cần kiểm tra và loại bỏ remote content từ các nguồn không đáng tin cậy.</li><li><strong>Lỗi Insecure Direct Object Reference</strong>: Cần kiểm tra và hạn chế quyền truy cập trực tiếp đối với các đối tượng đối tượng.</li></ul></div>
+<div class="summary">
+  <div class="card"><div class="num">59</div><div class="label">Total Findings</div></div>
+  <div class="card"><div class="num" style="color:#22c55e">2</div><div class="label">Verified</div></div>
+  <div class="card"><div class="num" style="color:#eab308">2</div><div class="label">Suspected</div></div>
+  <div class="card"><div class="num" style="color:#3b82f6">32</div><div class="label">Observed</div></div>
+  <div class="card"><div class="num" style="color:#6b7280">23</div><div class="label">Unconfirmed</div></div>
+  <div class="card"><div class="num" style="color:#ef4444">0</div><div class="label">False Positives Filtered</div></div>
+</div>
+<div class="summary">
+  <div class="card"><div class="num">20</div><div class="label">URLs Crawled</div></div>
+  <div class="card"><div class="num">36</div><div class="label">Injection Points</div></div>
+  <div class="card"><div class="num">17354</div><div class="label">Requests Sent</div></div>
+</div>
+
+<h2 id="findings">Findings (59)</h2>
+<svg class="severity-chart" viewBox="0 0 600 120" role="img" aria-label="Findings by severity"><text x="12" y="20" fill="#94a3b8" font-size="12">Severity distribution</text><rect x="12" y="38" width="70" height="16" fill="#ef4444"/><text x="88" y="51" fill="#e2e8f0" font-size="11">Critical</text><rect x="12" y="64" width="1" height="16" fill="#f97316"/><text x="19" y="77" fill="#e2e8f0" font-size="11">High</text><rect x="12" y="90" width="70" height="16" fill="#eab308"/><text x="88" y="103" fill="#e2e8f0" font-size="11">Medium</text></svg>
+<table>
+<tr><th>Status</th><th>Severity</th><th>Type</th><th>URL</th><th>Param</th><th>CVSS</th><th></th></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Information Disclosure</td><td class="mono">http://wackopicko/calendar.php</td><td>date</td><td>-</td><td><a href="#f0">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#ca8a04">Low</span></td><td>Security Headers</td><td class="mono">http://wackopicko/calendar.php</td><td>date</td><td>3.1</td><td><a href="#f1">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Insecure Direct Object Reference</td><td class="mono">http://wackopicko/calendar.php</td><td>date</td><td>-</td><td><a href="#f2">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>SQL Injection</td><td class="mono">http://wackopicko/admin/index.php</td><td>page</td><td>-</td><td><a href="#f3">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Cross-Site Scripting</td><td class="mono">http://wackopicko/admin/index.php</td><td>page</td><td>-</td><td><a href="#f4">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Remote File Inclusion</td><td class="mono">http://wackopicko/admin/index.php</td><td>page</td><td>-</td><td><a href="#f5">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>NoSQL Injection</td><td class="mono">http://wackopicko/admin/index.php</td><td>page</td><td>-</td><td><a href="#f6">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>SQL Injection</td><td class="mono">http://wackopicko/users/sample.php</td><td>userid</td><td>-</td><td><a href="#f7">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Insecure Direct Object Reference</td><td class="mono">http://wackopicko/users/sample.php</td><td>userid</td><td>-</td><td><a href="#f8">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>SQL Injection</td><td class="mono">http://wackopicko/cart/action.php</td><td>action</td><td>-</td><td><a href="#f9">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>SQL Injection</td><td class="mono">http://wackopicko/pictures/high_quality.php</td><td>picid</td><td>-</td><td><a href="#f10">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Cross-Site Scripting</td><td class="mono">http://wackopicko/error.php</td><td>msg</td><td>-</td><td><a href="#f11">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>SQL Injection</td><td class="mono">http://wackopicko/pictures/high_quality.php</td><td>key</td><td>-</td><td><a href="#f12">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Remote File Inclusion</td><td class="mono">http://wackopicko/cart/action.php</td><td>picid</td><td>-</td><td><a href="#f13">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Insecure Direct Object Reference</td><td class="mono">http://wackopicko/cart/action.php</td><td>picid</td><td>-</td><td><a href="#f14">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>NoSQL Injection</td><td class="mono">http://wackopicko/cart/action.php</td><td>picid</td><td>-</td><td><a href="#f15">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#eab308">suspected</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Cross-Site Request Forgery</td><td class="mono">http://wackopicko/admin/index.php?page=login</td><td>adminname</td><td>-</td><td><a href="#f16">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>SQL Injection</td><td class="mono">http://wackopicko/pictures/view.php</td><td>picid</td><td>-</td><td><a href="#f17">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Insecure Direct Object Reference</td><td class="mono">http://wackopicko/pictures/view.php</td><td>picid</td><td>-</td><td><a href="#f18">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#22c55e">verified</span></td><td><span class="badge" style="background:#ea580c">Medium</span></td><td>Cross-Site Scripting</td><td class="mono">http://wackopicko/pictures/search.php</td><td>query</td><td>6.1</td><td><a href="#f19">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>SQL Injection</td><td class="mono">http://wackopicko/users/view.php</td><td>userid</td><td>-</td><td><a href="#f20">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Insecure Direct Object Reference</td><td class="mono">http://wackopicko/users/view.php</td><td>userid</td><td>-</td><td><a href="#f21">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#22c55e">verified</span></td><td><span class="badge" style="background:#991b1b">Critical</span></td><td>SQL Injection</td><td class="mono">http://wackopicko/guestbook.php</td><td>name</td><td>9.8</td><td><a href="#f22">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Cross-Site Scripting</td><td class="mono">http://wackopicko/guestbook.php</td><td>name</td><td>-</td><td><a href="#f23">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Remote File Inclusion</td><td class="mono">http://wackopicko/guestbook.php</td><td>name</td><td>-</td><td><a href="#f24">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#eab308">suspected</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Cross-Site Request Forgery</td><td class="mono">http://wackopicko/guestbook.php</td><td>name</td><td>-</td><td><a href="#f25">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server-Side Request Forgery</td><td class="mono">http://wackopicko/guestbook.php</td><td>name</td><td>-</td><td><a href="#f26">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Host Header Injection</td><td class="mono">http://wackopicko/guestbook.php</td><td>name</td><td>-</td><td><a href="#f27">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#6b7280">unconfirmed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>NoSQL Injection</td><td class="mono">http://wackopicko/guestbook.php</td><td>name</td><td>-</td><td><a href="#f28">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Session Management Response Identified</td><td class="mono">http://wackopicko:80</td><td>PHPSESSID</td><td>-</td><td><a href="#f29">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Missing Anti-clickjacking Header</td><td class="mono">http://wackopicko:80</td><td>x-frame-options</td><td>-</td><td><a href="#f30">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://wackopicko:80/.htaccess</td><td></td><td>-</td><td><a href="#f31">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://wackopicko:80/.htpasswd</td><td></td><td>-</td><td><a href="#f32">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Session Management Response Identified</td><td class="mono">http://wackopicko:80/</td><td>PHPSESSID</td><td>-</td><td><a href="#f33">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Missing Anti-clickjacking Header</td><td class="mono">http://wackopicko:80/</td><td>x-frame-options</td><td>-</td><td><a href="#f34">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://wackopicko:80</td><td></td><td>-</td><td><a href="#f35">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://wackopicko:80/</td><td></td><td>-</td><td><a href="#f36">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://wackopicko:80/admin</td><td></td><td>-</td><td><a href="#f37">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Missing Anti-clickjacking Header</td><td class="mono">http://wackopicko:80/admin/</td><td>x-frame-options</td><td>-</td><td><a href="#f38">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://wackopicko:80/cgi-bin/</td><td></td><td>-</td><td><a href="#f39">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://wackopicko:80</td><td>x-content-type-options</td><td>-</td><td><a href="#f40">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://wackopicko:80/</td><td>x-content-type-options</td><td>-</td><td><a href="#f41">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Application Error Disclosure</td><td class="mono">http://wackopicko:80/admin/</td><td></td><td>-</td><td><a href="#f42">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://wackopicko:80/admin/</td><td>x-content-type-options</td><td>-</td><td><a href="#f43">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://wackopicko:80/icons/back.gif</td><td></td><td>-</td><td><a href="#f44">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://wackopicko:80/cgi-bin/printenv</td><td></td><td>-</td><td><a href="#f45">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://wackopicko:80/icons/blank.gif</td><td></td><td>-</td><td><a href="#f46">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://wackopicko:80/icons/back.gif</td><td>x-content-type-options</td><td>-</td><td><a href="#f47">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://wackopicko:80/icons/blank.gif</td><td>x-content-type-options</td><td>-</td><td><a href="#f48">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://wackopicko:80/icons/folder.gif</td><td></td><td>-</td><td><a href="#f49">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://wackopicko:80/icons/folder.gif</td><td>x-content-type-options</td><td>-</td><td><a href="#f50">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field</td><td class="mono">http://wackopicko:80/icons/unknown.gif</td><td></td><td>-</td><td><a href="#f51">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://wackopicko:80/icons/unknown.gif</td><td>x-content-type-options</td><td>-</td><td><a href="#f52">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Missing Anti-clickjacking Header</td><td class="mono">http://wackopicko:80/upload/</td><td>x-frame-options</td><td>-</td><td><a href="#f53">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Content Security Policy (CSP) Header Not Set</td><td class="mono">http://wackopicko:80/server-status</td><td></td><td>-</td><td><a href="#f54">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>Application Error Disclosure</td><td class="mono">http://wackopicko:80/upload/</td><td></td><td>-</td><td><a href="#f55">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>X-Content-Type-Options Header Missing</td><td class="mono">http://wackopicko:80/upload/</td><td>x-content-type-options</td><td>-</td><td><a href="#f56">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>exposed-service</td><td class="mono">http://wackopicko:80</td><td></td><td>-</td><td><a href="#f57">Details</a></td></tr>
+<tr><td><span class="badge" style="background:#3b82f6">observed</span></td><td><span class="badge" style="background:#6b7280">Unrated</span></td><td>security-headers</td><td class="mono">http://wackopicko:80</td><td></td><td>-</td><td><a href="#f58">Details</a></td></tr>
+
+</table>
+
+<h2 id="details">Finding Details</h2>
+
+<details class="finding" id="f0" open>
+  <summary>Information Disclosure — server_version_header
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/calendar.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> date</p>
+  <p><strong>Evidence:</strong> Server header reveals version: &#x27;Apache/2.4.7 (Ubuntu)&#x27; — ảnh hưởng 11 trang: http://wackopicko/calendar.php, http://wackopicko/admin/index.php, http://wackopicko/users/sample.php, http://wackopicko/cart/action.php, http://wackopicko/pictures/high_quality.php và 6 trang nữa</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/calendar.php?date=1798534781</pre></div>
+  <p><strong>Impact:</strong> Information Disclosure was confirmed at http://wackopicko/calendar.php via the &#x27;date&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f1" open>
+  <summary>Security Headers — missing-header
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#ca8a04">3.1 Low</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/calendar.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> date</p>
+  <p><strong>Evidence:</strong> thiếu security header: x-content-type-options — ảnh hưởng 11 trang: http://wackopicko/calendar.php, http://wackopicko/admin/index.php, http://wackopicko/users/sample.php, http://wackopicko/cart/action.php, http://wackopicko/pictures/high_quality.php và 6 trang nữa</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/calendar.php?date=1798534781</pre></div>
+  <p><strong>Impact:</strong> Missing security headers at http://wackopicko/calendar.php leave users vulnerable to clickjacking, MIME type confusion, and other client-side attacks.</p>
+  <p><strong>Remediation:</strong> Add recommended security headers: CSP, X-Frame-Options, HSTS, X-Content-Type-Options.</p>
+  <p class="refs">cwe: CWE-693 | wstg: WSTG-CONF-07</p>
+</details>
+<details class="finding" id="f2" open>
+  <summary>Insecure Direct Object Reference — object-reference
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/calendar.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> date</p>
+  <p><strong>Evidence:</strong> tham số &#x27;date&#x27; đổi từ &#x27;1798534781&#x27; thành &#x27;0&#x27; trả về response hợp lệ nhưng khác</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>id-swap</td></tr><tr><td>oracle</td><td>no-stable-different-object</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/calendar.php?date=0</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Implement proper authorization checks for every object access. Use indirect references.</p>
+  <p class="refs">cwe: CWE-639 | wstg: WSTG-ATHZ-04</p>
+</details>
+<details class="finding" id="f3" open>
+  <summary>SQL Injection — error-based
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/admin/index.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> page</p>
+  <p><strong>Evidence:</strong> response khác với baseline</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>union-then-boolean</td></tr><tr><td>oracle</td><td>no-confirming-signal</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/admin/index.php?page=%27</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Use prepared statements or parameterized queries and validate input types.</p>
+  <p class="refs">cwe: CWE-89 | wstg: WSTG-INPV-05</p>
+</details>
+<details class="finding" id="f4" open>
+  <summary>Cross-Site Scripting — reflected
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/admin/index.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> page</p>
+  <p><strong>Evidence:</strong> unique marker phản chiếu trong response; context=html-body; cần browser-exec verifier</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>browser-exec</td></tr><tr><td>oracle</td><td>window-nonce-missing-or-mismatch</td></tr><tr><td>nonce</td><td>WPXSS_3b52ad79fd29bef0</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/admin/index.php?page=WPXSS_0083f73e5226d48d</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Encode output for its context and apply an appropriate Content Security Policy.</p>
+  <p class="refs">cwe: CWE-79 | wstg: WSTG-INPV-01</p>
+</details>
+<details class="finding" id="f5" open>
+  <summary>Remote File Inclusion — remote-content
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/admin/index.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> page</p>
+  <p><strong>Evidence:</strong> nội dung từ xa &#x27;http://example.com&#x27; làm thay đổi response</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>data-uri-marker</td></tr><tr><td>oracle</td><td>marker-not-found</td></tr><tr><td>nonce</td><td>WPRFI_4128cc3f7b50796f</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/admin/index.php?page=http%3A%2F%2Fexample.com</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Disable remote file inclusion in PHP (allow_url_include=Off). Validate input strictly.</p>
+  <p class="refs">cwe: CWE-98 | wstg: WSTG-INPV-11</p>
+</details>
+<details class="finding" id="f6" open>
+  <summary>NoSQL Injection — operator-injection
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/admin/index.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> page</p>
+  <p><strong>Evidence:</strong> toán tử NoSQL làm thay đổi response</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/admin/index.php?page=%5B%24ne%5D%3D</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Use parameterized NoSQL queries and validate operator characters.</p>
+  <p class="refs">cwe: CWE-943 | wstg: WSTG-INPV-05</p>
+</details>
+<details class="finding" id="f7" open>
+  <summary>SQL Injection — error-based
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/users/sample.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> userid</p>
+  <p><strong>Evidence:</strong> response khác với baseline</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>union-then-boolean</td></tr><tr><td>oracle</td><td>no-confirming-signal</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/users/sample.php?userid=%27</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Use prepared statements or parameterized queries and validate input types.</p>
+  <p class="refs">cwe: CWE-89 | wstg: WSTG-INPV-05</p>
+</details>
+<details class="finding" id="f8" open>
+  <summary>Insecure Direct Object Reference — object-reference
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/users/sample.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> userid</p>
+  <p><strong>Evidence:</strong> tham số &#x27;userid&#x27; đổi từ &#x27;1&#x27; thành &#x27;2&#x27; trả về response hợp lệ nhưng khác</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>id-swap</td></tr><tr><td>oracle</td><td>no-stable-different-object</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/users/sample.php?userid=2</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Implement proper authorization checks for every object access. Use indirect references.</p>
+  <p class="refs">cwe: CWE-639 | wstg: WSTG-ATHZ-04</p>
+</details>
+<details class="finding" id="f9" open>
+  <summary>SQL Injection — error-based
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/cart/action.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> action</p>
+  <p><strong>Evidence:</strong> response khác với baseline</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>union-then-boolean</td></tr><tr><td>oracle</td><td>no-confirming-signal</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/cart/action.php?action=%27&amp;picid=15</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Use prepared statements or parameterized queries and validate input types.</p>
+  <p class="refs">cwe: CWE-89 | wstg: WSTG-INPV-05</p>
+</details>
+<details class="finding" id="f10" open>
+  <summary>SQL Injection — error-based
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/pictures/high_quality.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> picid</p>
+  <p><strong>Evidence:</strong> response khác với baseline</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>union-then-boolean</td></tr><tr><td>oracle</td><td>no-confirming-signal</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/pictures/high_quality.php?picid=%27&amp;key=ODcxNDAyNA%3D%3D</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Use prepared statements or parameterized queries and validate input types.</p>
+  <p class="refs">cwe: CWE-89 | wstg: WSTG-INPV-05</p>
+</details>
+<details class="finding" id="f11" open>
+  <summary>Cross-Site Scripting — reflected
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/error.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> msg</p>
+  <p><strong>Evidence:</strong> unique marker phản chiếu trong response; context=html-body; cần browser-exec verifier</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>browser-exec</td></tr><tr><td>oracle</td><td>window-nonce-missing-or-mismatch</td></tr><tr><td>nonce</td><td>WPXSS_ad20af3847748536</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/error.php?msg=WPXSS_85964373b9721e49</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Encode output for its context and apply an appropriate Content Security Policy.</p>
+  <p class="refs">cwe: CWE-79 | wstg: WSTG-INPV-01</p>
+</details>
+<details class="finding" id="f12" open>
+  <summary>SQL Injection — error-based
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/pictures/high_quality.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> key</p>
+  <p><strong>Evidence:</strong> response khác với baseline</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>union-then-boolean</td></tr><tr><td>oracle</td><td>no-confirming-signal</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/pictures/high_quality.php?picid=15&amp;key=%27</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Use prepared statements or parameterized queries and validate input types.</p>
+  <p class="refs">cwe: CWE-89 | wstg: WSTG-INPV-05</p>
+</details>
+<details class="finding" id="f13" open>
+  <summary>Remote File Inclusion — remote-content
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/cart/action.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> picid</p>
+  <p><strong>Evidence:</strong> nội dung từ xa &#x27;http://example.com&#x27; làm thay đổi response</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>data-uri-marker</td></tr><tr><td>oracle</td><td>marker-not-found</td></tr><tr><td>nonce</td><td>WPRFI_681c95751ff5e313</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/cart/review.php</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Disable remote file inclusion in PHP (allow_url_include=Off). Validate input strictly.</p>
+  <p class="refs">cwe: CWE-98 | wstg: WSTG-INPV-11</p>
+</details>
+<details class="finding" id="f14" open>
+  <summary>Insecure Direct Object Reference — object-reference
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/cart/action.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> picid</p>
+  <p><strong>Evidence:</strong> tham số &#x27;picid&#x27; đổi từ &#x27;15&#x27; thành &#x27;0&#x27; trả về response hợp lệ nhưng khác</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>id-swap</td></tr><tr><td>oracle</td><td>no-stable-different-object</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/cart/review.php</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Implement proper authorization checks for every object access. Use indirect references.</p>
+  <p class="refs">cwe: CWE-639 | wstg: WSTG-ATHZ-04</p>
+</details>
+<details class="finding" id="f15" open>
+  <summary>NoSQL Injection — operator-injection
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/cart/action.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> picid</p>
+  <p><strong>Evidence:</strong> toán tử NoSQL làm thay đổi response</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/cart/review.php</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Use parameterized NoSQL queries and validate operator characters.</p>
+  <p class="refs">cwe: CWE-943 | wstg: WSTG-INPV-05</p>
+</details>
+<details class="finding" id="f16" open>
+  <summary>Cross-Site Request Forgery — missing-token
+    <span class="badge" style="background:#eab308">suspected</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/admin/index.php?page=login</span> | <strong>Method:</strong> POST | <strong>Param:</strong> adminname</p>
+  <p><strong>Evidence:</strong> form POST tại http://wackopicko/admin/index.php?page=login không có trường CSRF token</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>detector-only</td></tr><tr><td>oracle</td><td>none</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>POST http://wackopicko/admin/index.php?page=login</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Implement anti-CSRF tokens for all state-changing operations.</p>
+  <p class="refs">cwe: CWE-352 | wstg: WSTG-SESS-05</p>
+</details>
+<details class="finding" id="f17" open>
+  <summary>SQL Injection — error-based
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/pictures/view.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> picid</p>
+  <p><strong>Evidence:</strong> response khác với baseline</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>union-then-boolean</td></tr><tr><td>oracle</td><td>no-confirming-signal</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/pictures/view.php?picid=%27</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Use prepared statements or parameterized queries and validate input types.</p>
+  <p class="refs">cwe: CWE-89 | wstg: WSTG-INPV-05</p>
+</details>
+<details class="finding" id="f18" open>
+  <summary>Insecure Direct Object Reference — object-reference
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/pictures/view.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> picid</p>
+  <p><strong>Evidence:</strong> tham số &#x27;picid&#x27; đổi từ &#x27;15&#x27; thành &#x27;+10&#x27; trả về response hợp lệ nhưng khác</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>id-swap</td></tr><tr><td>oracle</td><td>no-stable-different-object</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/pictures/view.php?picid=%2B10</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Implement proper authorization checks for every object access. Use indirect references.</p>
+  <p class="refs">cwe: CWE-639 | wstg: WSTG-ATHZ-04</p>
+</details>
+<details class="finding" id="f19" open>
+  <summary>Cross-Site Scripting — reflected
+    <span class="badge" style="background:#22c55e">verified</span>
+    <span class="badge" style="background:#ea580c">6.1 Medium</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/pictures/search.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> query</p>
+  <p><strong>Evidence:</strong> JavaScript thực thi và ghi đúng nonce vào window</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>browser-exec</td></tr><tr><td>oracle</td><td>window-nonce-equals</td></tr><tr><td>nonce</td><td>WPXSS_eb2f952ba9725726</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/pictures/search.php?query=WPXSS_fdb64c48fbe62be6</pre></div>
+  <p><strong>Impact:</strong> Vulnerability này cho phép một attacker thực thi JavaScript và ghi đúng nonce vào window. Các dữ liệu và hệ thống tại risk bao gồm dữ liệu cá nhân của người dùng được lưu trữ trên hệ thống này. Potential escalation paths có thể bao gồm việc sử dụng nonce để thực thi các tác vụ độc hại khác, ví dụ như tấn công CSRF (Cross-Site Request Forgery) hoặc tấn công XSS khác. Business impact có thể bao gồm việc xảy ra data breach, vi phạm quy định và gây tổn thất về uy tín cho tổ chức.</p>
+  <p><strong>Remediation:</strong> - **Prioritize nonce validation:** Đảm bảo rằng nonce được tạo và sử dụng trong quá trình giao tiếp giữa client và server. Dưới đây là ví dụ về cách thực hiện điều này trong một hệ thống sử dụng JavaScript nonce:
+  ```javascript
+  // Trong JavaScript client-side
+  const nonce = window.atob(&#x27;base64_encoded_nonce&#x27;);
+  const response = await fetch(`/api/data`, {
+    method: &#x27;POST&#x27;,
+    headers: {
+      &#x27;X-CSRF-Token&#x27;: nonce,
+    },
+    body: JSON.stringify({ data: &#x27;some data&#x27; }),
+  });
+  ```
+
+- **Use Content Security Policy (CSP):** Đảm bảo rằng nonce được sử dụng trong header Content-Security-Policy (CSP) để hạn chế các nguồn JavaScript không đáng tin cậy. Ví dụ:
+  ```
+  Content-Security-Policy: script-src &#x27;nonce-&lt;nonce&gt;&#x27;;
+  ```
+  Trong đó `&lt;nonce&gt;` là nonce đã được tạo và sử dụng.
+
+- **Utilize OWASP ESAPI:** OWASP ESAPI là một thư viện mã nguồn mở cung cấp các hàm chuẩn hóa để thực hiện các kiểm tra và kiểm soát về an ninh. Sử dụng ESAPI để tạo và kiểm tra nonce:
+  ```java
+  // Sử dụng ESAPI để tạo nonce
+  String nonce = ESAPI.encoder().canonicalize(&quot;some data&quot;);
+  // Sử dụng nonce trong header
+  response.setHeader(&quot;X-Nonce&quot;, nonce);
+  ```
+
+- **Implement Input Validation:** Đảm bảo rằng tất cả các input được nhận từ client đều được kiểm tra và xử lý đúng cách. Điều này có thể bao gồm việc kiểm tra và loại bỏ bất kỳ mã JavaScript nào từ input:
+  ```javascript
+  // Trong JavaScript client-side
+  const userInput = document.getElementById(&#x27;userInput&#x27;).value;
+  const sanitizedInput = userInput.replace(/&lt;script&gt;/gi, &#x27;&#x27;);
+  ```
+
+- **Use Modern JavaScript Features:** Sử dụng các tính năng mới trong JavaScript như `fetch` thay vì `XMLHttpRequest` để giảm thiểu khả năng bị tấn công XSS. Ví dụ:
+  ```javascript
+  // Sử dụng fetch thay vì XMLHttpRequest
+  const response = await fetch(`/api/data`, {
+    method: &#x27;POST&#x27;,
+    headers: {
+      &#x27;X-CSRF-Token&#x27;: nonce,
+    },
+    body: JSON.stringify({ data: &#x27;some data&#x27; }),
+  });
+  ```
+
+- **Utilize Web Application Firewall (WAF):** Đảm bảo rằng WAF được cấu hình để chặn các yêu cầu không an toàn bao gồm các yêu cầu có chứa mã JavaScript. Điều này có thể được thực hiện thông qua việc cài đặt các truy vấn và header được cho phép.</p>
+  <p class="refs">cwe: CWE-79 | wstg: WSTG-INPV-01</p>
+</details>
+<details class="finding" id="f20" open>
+  <summary>SQL Injection — error-based
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/users/view.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> userid</p>
+  <p><strong>Evidence:</strong> response khác với baseline</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>union-then-boolean</td></tr><tr><td>oracle</td><td>no-confirming-signal</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/users/view.php?userid=%27</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Use prepared statements or parameterized queries and validate input types.</p>
+  <p class="refs">cwe: CWE-89 | wstg: WSTG-INPV-05</p>
+</details>
+<details class="finding" id="f21" open>
+  <summary>Insecure Direct Object Reference — object-reference
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/users/view.php</span> | <strong>Method:</strong> GET | <strong>Param:</strong> userid</p>
+  <p><strong>Evidence:</strong> tham số &#x27;userid&#x27; đổi từ &#x27;9&#x27; thành &#x27;1&#x27; trả về response hợp lệ nhưng khác</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>id-swap</td></tr><tr><td>oracle</td><td>no-stable-different-object</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>GET http://wackopicko/users/view.php?userid=1</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Implement proper authorization checks for every object access. Use indirect references.</p>
+  <p class="refs">cwe: CWE-639 | wstg: WSTG-ATHZ-04</p>
+</details>
+<details class="finding" id="f22" open>
+  <summary>SQL Injection — error-based
+    <span class="badge" style="background:#22c55e">verified</span>
+    <span class="badge" style="background:#991b1b">9.8 Critical</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/guestbook.php</span> | <strong>Method:</strong> POST | <strong>Param:</strong> name</p>
+  <p><strong>Evidence:</strong> SQLi union marker xuất hiện nguyên vẹn trong response</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>union-marker</td></tr><tr><td>oracle</td><td>unique-marker-in-response</td></tr><tr><td>columns</td><td>2</td></tr><tr><td>marker_position</td><td>1</td></tr><tr><td>template</td><td>&#x27; UNION SELECT {cols}-- </td></tr><tr><td>nonce</td><td>WPUNION_328044d431189f9b</td></tr><tr><td>status_code</td><td>200</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>POST http://wackopicko/guestbook.php</pre></div>
+  <p><strong>Impact:</strong> Sai phạm này cho phép một attacker thực thi lệnh SQL bất hợp pháp, dẫn đến truy xuất dữ liệu từ cơ sở dữ liệu. Hệ thống tại nguy cơ có thể bị xâm nhập nếu attacker sử dụng payload %29 trong tham số name của URL http://wackopicko/guestbook.php. 
+
+Dữ liệu và hệ thống tại nguy cơ bị xâm phạm bao gồm thông tin từ người dùng đã đăng ký, bao gồm tên, địa chỉ email và thông tin liên hệ. 
+
+Potential escalation paths bao gồm: SQL Injection dẫn đến truy xuất dữ liệu, từ đó có thể dẫn đến data exfiltration (xuất bản dữ liệu) và cuối cùng là account takeover (quyền quản trị tài khoản). 
+
+Business impact có thể bao gồm: một data breach (vi phạm dữ liệu), vi phạm quy định và damage đến uy tín thương hiệu, gây ra tổn thất về mặt tài chính và uy tín.</p>
+  <p><strong>Remediation:</strong> - **Prioritize the most effective fix first:** Implement prepared statements with parameterized queries to prevent SQL Injection. Sử dụng câu lệnh prepared statement và câu lệnh parameterized query để ngăn chặn lỗi SQL Injection. Ví dụ với ngôn ngữ SQL Server:
+```
+SqlCommand cmd = new SqlCommand(&quot;SELECT * FROM Users WHERE Username = @Username&quot;, conn);
+cmd.Parameters.AddWithValue(&quot;@Username&quot;, username);
+```
+- **Use ORM (Object-Relational Mapping) frameworks:** Utilize ORM frameworks like Entity Framework (for .NET) or Hibernate (for Java) to abstract database interactions and automatically handle parameterized queries. Sử dụng ORM (Object-Relational Mapping) để abstract các hoạt động với cơ sở dữ liệu và tự động hóa việc xử lý câu lệnh parameterized. Ví dụ với Entity Framework:
+```
+using (var context = new MyDbContext())
+{
+    var user = context.Users.FirstOrDefault(u =&gt; u.Username == username);
+}
+```
+- **Implement Input Validation:** Validate all user inputs to ensure they do not contain malicious SQL code. Kiểm tra validate tất cả các đầu vào của người dùng để đảm bảo không chứa mã SQL độc hại. Ví dụ với Python:
+```
+def validate_input(input):
+    if &#x27;@&#x27; in input or &#x27;;&#x27; in input:
+        raise ValueError(&quot;Invalid input&quot;)
+    return input
+```
+- **Use Security Headers:** Implement security headers such as `X-XSS-Protection`, `X-Content-Type-Options`, and `Content-Security-Policy` to mitigate SQL Injection attacks. Sử dụng các tiêu đề an toàn như `X-XSS-Protection`, `X-Content-Type-Options`, và `Content-Security-Policy` để giảm thiểu các cuộc tấn công SQL Injection. Ví dụ với Apache:
+```
+Header set X-XSS-Protection &quot;1; mode=block&quot;
+Header set X-Content-Type-Options &quot;nosniff&quot;
+Header set Content-Security-Policy &quot;default-src &#x27;self&#x27;&quot;
+```
+- **Utilize Database Firewall:** Deploy a database firewall to monitor and block SQL Injection attempts. Sử dụng tường lửa cơ sở dữ liệu để theo dõi và chặn các cuộc tấn công SQL Injection. Ví dụ với MySQL:
+```
+SET GLOBAL slow_query_log = &#x27;ON&#x27;;
+SET GLOBAL log_queries_not_using_indexes = &#x27;ON&#x27;;
+```
+- **Educate Developers:** Conduct training sessions to educate developers on the importance of preventing SQL Injection and the proper use of parameterized queries. Tổ chức các khóa học để giáo dục các nhà phát triển về tầm quan trọng của việc ngăn chặn lỗi SQL Injection và việc sử dụng câu lệnh parameterized đúng cách.</p>
+  <p class="refs">cwe: CWE-89 | wstg: WSTG-INPV-05</p>
+</details>
+<details class="finding" id="f23" open>
+  <summary>Cross-Site Scripting — reflected
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/guestbook.php</span> | <strong>Method:</strong> POST | <strong>Param:</strong> name</p>
+  <p><strong>Evidence:</strong> unique marker phản chiếu trong response; context=html-body; cần browser-exec verifier</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>browser-exec</td></tr><tr><td>oracle</td><td>window-nonce-missing-or-mismatch</td></tr><tr><td>nonce</td><td>WPXSS_021082f3c8a01baf</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>POST http://wackopicko/guestbook.php</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Encode output for its context and apply an appropriate Content Security Policy.</p>
+  <p class="refs">cwe: CWE-79 | wstg: WSTG-INPV-01</p>
+</details>
+<details class="finding" id="f24" open>
+  <summary>Remote File Inclusion — remote-content
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/guestbook.php</span> | <strong>Method:</strong> POST | <strong>Param:</strong> name</p>
+  <p><strong>Evidence:</strong> nội dung từ xa &#x27;http://example.com&#x27; làm thay đổi response</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>data-uri-marker</td></tr><tr><td>oracle</td><td>marker-not-found</td></tr><tr><td>nonce</td><td>WPRFI_7132452c0362cec9</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>POST http://wackopicko/guestbook.php</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Disable remote file inclusion in PHP (allow_url_include=Off). Validate input strictly.</p>
+  <p class="refs">cwe: CWE-98 | wstg: WSTG-INPV-11</p>
+</details>
+<details class="finding" id="f25" open>
+  <summary>Cross-Site Request Forgery — missing-token
+    <span class="badge" style="background:#eab308">suspected</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/guestbook.php</span> | <strong>Method:</strong> POST | <strong>Param:</strong> name</p>
+  <p><strong>Evidence:</strong> form POST tại http://wackopicko/guestbook.php không có trường CSRF token</p>
+  <div><strong>Verification:</strong><table class="kv"><tr><td>method</td><td>detector-only</td></tr><tr><td>oracle</td><td>none</td></tr></table></div>
+  <div><strong>PoC:</strong><pre>POST http://wackopicko/guestbook.php</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Implement anti-CSRF tokens for all state-changing operations.</p>
+  <p class="refs">cwe: CWE-352 | wstg: WSTG-SESS-05</p>
+</details>
+<details class="finding" id="f26" open>
+  <summary>Server-Side Request Forgery — internal-response
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/guestbook.php</span> | <strong>Method:</strong> POST | <strong>Param:</strong> name</p>
+  <p><strong>Evidence:</strong> trả về dấu hiệu SSRF &#x27;instance-id&#x27;</p>
+  
+  <div><strong>PoC:</strong><pre>POST http://wackopicko/guestbook.php</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Validate and whitelist allowed URLs/domains. Block internal IP ranges and cloud metadata endpoints.</p>
+  <p class="refs">cwe: CWE-918 | wstg: WSTG-INPV-19</p>
+</details>
+<details class="finding" id="f27" open>
+  <summary>Host Header Injection — host-override
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/guestbook.php</span> | <strong>Method:</strong> POST | <strong>Param:</strong> name</p>
+  <p><strong>Evidence:</strong> X-Forwarded-Host=evil.com phản chiếu trong body</p>
+  
+  <div><strong>PoC:</strong><pre>POST http://wackopicko/guestbook.php</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Use a server-side canonical hostname and ignore untrusted Host overrides.</p>
+  <p class="refs">cwe: CWE-644 | wstg: WSTG-INPV-17</p>
+</details>
+<details class="finding" id="f28" open>
+  <summary>NoSQL Injection — operator-injection
+    <span class="badge" style="background:#6b7280">unconfirmed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko/guestbook.php</span> | <strong>Method:</strong> POST | <strong>Param:</strong> name</p>
+  <p><strong>Evidence:</strong> toán tử NoSQL làm thay đổi response</p>
+  
+  <div><strong>PoC:</strong><pre>POST http://wackopicko/guestbook.php</pre></div>
+  <p><strong>Impact:</strong> Finding is not fully verified and requires manual review to confirm exploitability.</p>
+  <p><strong>Remediation:</strong> Use parameterized NoSQL queries and validate operator characters.</p>
+  <p class="refs">cwe: CWE-943 | wstg: WSTG-INPV-05</p>
+</details>
+<details class="finding" id="f29" open>
+  <summary>Session Management Response Identified — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80</span> | <strong>Method:</strong> GET | <strong>Param:</strong> PHPSESSID</p>
+  <p><strong>Evidence:</strong> PHPSESSID</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80</pre></div>
+  <p><strong>Impact:</strong> Session Management Response Identified was confirmed at http://wackopicko:80 via the &#x27;PHPSESSID&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f30" open>
+  <summary>Missing Anti-clickjacking Header — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-frame-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80</pre></div>
+  <p><strong>Impact:</strong> Missing Anti-clickjacking Header was confirmed at http://wackopicko:80 via the &#x27;x-frame-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f31" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/.htaccess</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/.htaccess</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://wackopicko:80/.htaccess via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f32" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/.htpasswd</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/.htpasswd</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://wackopicko:80/.htpasswd via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f33" open>
+  <summary>Session Management Response Identified — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> PHPSESSID</p>
+  <p><strong>Evidence:</strong> PHPSESSID</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/</pre></div>
+  <p><strong>Impact:</strong> Session Management Response Identified was confirmed at http://wackopicko:80/ via the &#x27;PHPSESSID&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f34" open>
+  <summary>Missing Anti-clickjacking Header — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-frame-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/</pre></div>
+  <p><strong>Impact:</strong> Missing Anti-clickjacking Header was confirmed at http://wackopicko:80/ via the &#x27;x-frame-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f35" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://wackopicko:80 via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f36" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://wackopicko:80/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f37" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/admin</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/admin</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://wackopicko:80/admin via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f38" open>
+  <summary>Missing Anti-clickjacking Header — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/admin/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-frame-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/admin/</pre></div>
+  <p><strong>Impact:</strong> Missing Anti-clickjacking Header was confirmed at http://wackopicko:80/admin/ via the &#x27;x-frame-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f39" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/cgi-bin/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/cgi-bin/</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://wackopicko:80/cgi-bin/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f40" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://wackopicko:80 via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f41" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://wackopicko:80/ via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f42" open>
+  <summary>Application Error Disclosure — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/admin/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> &lt;b&gt;Warning&lt;/b&gt;:  require_once(.php): failed to open stream: No such file or directory in &lt;b&gt;/app/admin/index.php&lt;/b&gt; on line &lt;b&gt;4&lt;/b&gt;&lt;br /&gt;</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/admin/</pre></div>
+  <p><strong>Impact:</strong> Application Error Disclosure was confirmed at http://wackopicko:80/admin/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f43" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/admin/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/admin/</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://wackopicko:80/admin/ via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f44" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/icons/back.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/icons/back.gif</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://wackopicko:80/icons/back.gif via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f45" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/cgi-bin/printenv</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/cgi-bin/printenv</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://wackopicko:80/cgi-bin/printenv via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f46" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/icons/blank.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/icons/blank.gif</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://wackopicko:80/icons/blank.gif via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f47" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/icons/back.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/icons/back.gif</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://wackopicko:80/icons/back.gif via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f48" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/icons/blank.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/icons/blank.gif</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://wackopicko:80/icons/blank.gif via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f49" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/icons/folder.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/icons/folder.gif</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://wackopicko:80/icons/folder.gif via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f50" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/icons/folder.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/icons/folder.gif</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://wackopicko:80/icons/folder.gif via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f51" open>
+  <summary>Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/icons/unknown.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Apache/2.4.7 (Ubuntu)</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/icons/unknown.gif</pre></div>
+  <p><strong>Impact:</strong> Server Leaks Version Information via &quot;Server&quot; HTTP Response Header Field was confirmed at http://wackopicko:80/icons/unknown.gif via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f52" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/icons/unknown.gif</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/icons/unknown.gif</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://wackopicko:80/icons/unknown.gif via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f53" open>
+  <summary>Missing Anti-clickjacking Header — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/upload/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-frame-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/upload/</pre></div>
+  <p><strong>Impact:</strong> Missing Anti-clickjacking Header was confirmed at http://wackopicko:80/upload/ via the &#x27;x-frame-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f54" open>
+  <summary>Content Security Policy (CSP) Header Not Set — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/server-status</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/server-status</pre></div>
+  <p><strong>Impact:</strong> Content Security Policy (CSP) Header Not Set was confirmed at http://wackopicko:80/server-status via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f55" open>
+  <summary>Application Error Disclosure — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/upload/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Parent Directory</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/upload/</pre></div>
+  <p><strong>Impact:</strong> Application Error Disclosure was confirmed at http://wackopicko:80/upload/ via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f56" open>
+  <summary>X-Content-Type-Options Header Missing — surface
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80/upload/</span> | <strong>Method:</strong> GET | <strong>Param:</strong> x-content-type-options</p>
+  <p><strong>Evidence:</strong> </p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80/upload/</pre></div>
+  <p><strong>Impact:</strong> X-Content-Type-Options Header Missing was confirmed at http://wackopicko:80/upload/ via the &#x27;x-content-type-options&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f57" open>
+  <summary>exposed-service — mysql
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80</span> | <strong>Method:</strong> TCP | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> Cổng 3306 (MySQL/mysql) mở ra ngoài mạng</p>
+  
+  <div><strong>PoC:</strong><pre>TCP http://wackopicko:80</pre></div>
+  <p><strong>Impact:</strong> exposed-service was confirmed at http://wackopicko:80 via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+<details class="finding" id="f58" open>
+  <summary>security-headers — hsts
+    <span class="badge" style="background:#3b82f6">observed</span>
+    <span class="badge" style="background:#6b7280">- Unrated</span>
+  </summary>
+  <p><strong>URL:</strong> <span class="mono">http://wackopicko:80</span> | <strong>Method:</strong> GET | <strong>Param:</strong> </p>
+  <p><strong>Evidence:</strong> thiếu header HSTS</p>
+  
+  <div><strong>PoC:</strong><pre>GET http://wackopicko:80</pre></div>
+  <p><strong>Impact:</strong> security-headers was confirmed at http://wackopicko:80 via the &#x27;&#x27; parameter.</p>
+  <p><strong>Remediation:</strong> Apply remediation appropriate to the recorded CWE.</p>
+  
+</details>
+
+
+
+<footer>Generated by WebProof | 2026-12-28T09:14:17.622269+00:00</footer>
+<script>(function(){var s={verified:2,critical:1,high:0};var b=document.getElementById('risk-badge');if(s.critical)b.textContent='Risk profile · Critical';else if(s.high||s.verified)b.textContent='Risk profile · High';else b.textContent='Risk profile · No critical findings';})();</script>
+</body>
+</html>

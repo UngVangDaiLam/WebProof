@@ -1,0 +1,29 @@
+{
+  "cong_cu": "nuclei",
+  "thoi_gian_giay": 122.42,
+  "exit_code": 0,
+  "tai_nguyen": {
+    "so_mau": 37,
+    "cpu_percent_max": 382.18,
+    "cpu_percent_tb": 27.01,
+    "ram_bytes_max": 966367641,
+    "ram_mb_max": 921.6,
+    "ram_mb_tb": 812.8,
+    "ram_percent_max": 45.0,
+    "net_rx_bytes_cuoi": 57600000,
+    "net_tx_bytes_cuoi": 8000000,
+    "net_tong_mb": 62.56,
+    "block_read_bytes_cuoi": 0,
+    "block_write_bytes_cuoi": 97000000,
+    "pids_max": 17
+  },
+  "thong_ke_cong_cu": {
+    "so_request": 13736,
+    "so_loi_mang": 611,
+    "rps": 130.0,
+    "so_template": 12024,
+    "phan_tram_hoan_thanh": 61,
+    "so_khop": 19,
+    "so_phat_hien": 19
+  }
+}

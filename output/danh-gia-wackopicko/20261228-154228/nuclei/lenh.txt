@@ -1,0 +1,1 @@
+--network webproof-net --cpus 8 --memory 2g projectdiscovery/nuclei -u http://wackopicko/ -H Cookie:\ PHPSESSID=r29augfdqbd7f6hu3lhv45k7d7 -jsonl -silent -stats -timeout 10 

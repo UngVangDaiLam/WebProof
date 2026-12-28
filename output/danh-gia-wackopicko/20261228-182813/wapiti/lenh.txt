@@ -1,0 +1,1 @@
+--network webproof-net --cpus 8 --memory 2g -v C:/HUTECH/WebProof/output/danh-gia-wackopicko/20261228-182813/wapiti:/ketqua cyberwatch/wapiti -u http://wackopicko -H Cookie:\ PHPSESSID=m9dfqofprcsh6hbkokcnk80dm4 -f json -o /ketqua/bao-cao.json --flush-session --max-scan-time 1800 

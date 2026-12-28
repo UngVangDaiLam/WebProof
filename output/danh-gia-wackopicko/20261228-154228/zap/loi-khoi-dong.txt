@@ -1,0 +1,3 @@
+docker: Error response from daemon: Conflict. The container name "/cham-zap" is already in use by container "fcb54dc38efa68fcb676d13a9b755b73fd78ebac79585145ce4155d4cd693fa7". You have to remove (or rename) that container to be able to reuse that name.
+
+Run 'docker run --help' for more information

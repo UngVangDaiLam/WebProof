@@ -1,0 +1,22 @@
+{
+  "cong_cu": "webproof",
+  "thoi_gian_giay": 0.61,
+  "exit_code": 1,
+  "ghi_chu": "thoi gian NAY gom ca LLM viet bao cao; xem ket-qua.json de tach",
+  "tai_nguyen": {
+    "so_mau": 0,
+    "ghi_chu": "khong lay duoc mau nao"
+  },
+  "thong_ke_cong_cu": {
+    "so_phat_hien": 540,
+    "theo_trang_thai": {
+      "unconfirmed": 20,
+      "observed": 520
+    },
+    "so_verified": 0,
+    "urls_crawled": 10,
+    "injection_points": 28,
+    "requests_sent": 19081,
+    "duration_sec": 1538.969995265994
+  }
+}

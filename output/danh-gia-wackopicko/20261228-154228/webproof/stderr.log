@@ -1,0 +1,134 @@
+INFO:webproof.recon:DNS wackopicko → 172.18.0.8
+INFO:webproof.recon:Port 80 open on wackopicko (http)
+INFO:webproof.recon:Port 3306 open on wackopicko (mysql)
+INFO:httpx:HTTP Request: GET http://wackopicko/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://wackopicko/ → 200 4ms
+INFO:httpx:HTTP Request: GET http://wackopicko/ "HTTP/1.1 200 OK"
+INFO:webproof.scope:[SCAN] GET http://wackopicko/ → 200 3ms
+INFO:httpx:HTTP Request: GET http://wackopicko/robots.txt "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://wackopicko/robots.txt → 404 2ms
+INFO:httpx:HTTP Request: GET http://wackopicko/sitemap.xml "HTTP/1.1 404 Not Found"
+INFO:webproof.scope:[SCAN] GET http://wackopicko/sitemap.xml → 404 2ms
+INFO:webproof.recon:Sitemap: 0 URL từ 1 file
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/robots.txt ReadError (lần 1): [Errno 104] Connection reset by peer
+INFO:webproof.scope:[BACK-OFF] ReadError → giãn nhịp x1.5
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/sitemap.xml ConnectError (lần 1): [Errno 111] Connection refused
+INFO:webproof.scope:[BACK-OFF] ConnectError → giãn nhịp x2.2
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/favicon.ico ConnectError (lần 1): [Errno 111] Connection refused
+INFO:webproof.scope:[BACK-OFF] ConnectError → giãn nhịp x3.4
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/admin/ ConnectError (lần 1): [Errno 111] Connection refused
+INFO:webproof.scope:[BACK-OFF] ConnectError → giãn nhịp x5.1
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/robots.txt ConnectError (lần 2): [Errno 111] Connection refused
+INFO:webproof.scope:[BACK-OFF] ConnectError → giãn nhịp x7.6
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/sitemap.xml ConnectError (lần 2): [Errno 111] Connection refused
+INFO:webproof.scope:[BACK-OFF] ConnectError → giãn nhịp x8.0
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/favicon.ico ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/admin/ ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/robots.txt ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/wp-content/ ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/sitemap.xml ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/login/ ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/favicon.ico ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/login ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/admin/ ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/administrator/ ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/wp-content/ ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/login/ ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/login ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/administrator/ ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/wp-content/ ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/wp-login.php ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/login/ ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/wp-admin/ ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/login ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/admin ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/administrator/ ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/api/ ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/wp-login.php ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/wp-admin/ ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/admin ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/api/ ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/wp-login.php ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/api/v1/ ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/wp-admin/ ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/api/v2/ ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/admin ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/swagger/ ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/api/ ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/swagger-ui.html ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/api/v1/ ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/api/v2/ ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/swagger/ ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/swagger-ui.html ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/api/v1/ ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/phpmyadmin/ ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/api/v2/ ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/swagger/ ConnectError: [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/info.php ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/phpinfo.php ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/swagger-ui.html ConnectError: [Errno 111] Connection refused
+ERROR:webproof.scope:[EMERGENCY STOP] 16/20 request gần nhất bị 5xx hoặc lỗi kết nối — target có thể đang bị quá tải, đã dừng quét
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/console/ ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/phpmyadmin/ ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/info.php ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/phpinfo.php ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/console/ ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/phpmyadmin/ ConnectError: [Errno 111] Connection refused
+ERROR:webproof.scope:[EMERGENCY STOP] 17/21 request gần nhất bị 5xx hoặc lỗi kết nối — target có thể đang bị quá tải, đã dừng quét
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/manager/ ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/info.php ConnectError: [Errno 111] Connection refused
+ERROR:webproof.scope:[EMERGENCY STOP] 18/22 request gần nhất bị 5xx hoặc lỗi kết nối — target có thể đang bị quá tải, đã dừng quét
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/phpinfo.php ConnectError: [Errno 111] Connection refused
+ERROR:webproof.scope:[EMERGENCY STOP] 19/23 request gần nhất bị 5xx hoặc lỗi kết nối — target có thể đang bị quá tải, đã dừng quét
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/.env ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/manager/html ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/console/ ConnectError: [Errno 111] Connection refused
+ERROR:webproof.scope:[EMERGENCY STOP] 20/24 request gần nhất bị 5xx hoặc lỗi kết nối — target có thể đang bị quá tải, đã dừng quét
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/.git/HEAD ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/manager/ ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/manager/html ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/.env ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/.git/HEAD ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/manager/html ConnectError: [Errno 111] Connection refused
+ERROR:webproof.scope:[EMERGENCY STOP] 21/25 request gần nhất bị 5xx hoặc lỗi kết nối — target có thể đang bị quá tải, đã dừng quét
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/.git/HEAD ConnectError: [Errno 111] Connection refused
+ERROR:webproof.scope:[EMERGENCY STOP] 22/26 request gần nhất bị 5xx hoặc lỗi kết nối — target có thể đang bị quá tải, đã dừng quét
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/.env ConnectError: [Errno 111] Connection refused
+ERROR:webproof.scope:[EMERGENCY STOP] 23/27 request gần nhất bị 5xx hoặc lỗi kết nối — target có thể đang bị quá tải, đã dừng quét
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/.svn/entries ConnectError (lần 1): [Errno 111] Connection refused
+WARNING:webproof.scope:[RETRY] GET http://wackopicko/.svn/entries ConnectError (lần 2): [Errno 111] Connection refused
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/.svn/entries ConnectError: [Errno 111] Connection refused
+ERROR:webproof.scope:[EMERGENCY STOP] 24/28 request gần nhất bị 5xx hoặc lỗi kết nối — target có thể đang bị quá tải, đã dừng quét
+WARNING:webproof.scope:[ERROR] GET http://wackopicko/manager/ ConnectError: [Errno -2] Name or service not known
+ERROR:webproof.scope:[EMERGENCY STOP] 25/29 request gần nhất bị 5xx hoặc lỗi kết nối — target có thể đang bị quá tải, đã dừng quét
+INFO:webproof.recon:Performance http://wackopicko:80: avg=0.0ms p95=0.0ms speed=0.0 KB/s errors=100.0%
+INFO:webproof.recon:Recon done: 1 IPs, 2 open ports, 1 web services, 3 techs, 0 paths, 0 robots, 0 sitemap, perf=0.0ms
+INFO:webproof.engine:Recon: 1 IPs, 2 open ports, 1 web services
+INFO:webproof.auth:Auth form: GET http://wackopicko:80/users/login.php
+Traceback (most recent call last):
+  File "/app/run_scan.py", line 80, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/app/run_scan.py", line 31, in main
+    result = run(cfg)
+             ^^^^^^^^
+  File "/app/webproof/engine.py", line 830, in run
+    return Engine(cfg, **kwargs).run()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/webproof/engine.py", line 385, in run
+    session = self._login(guard)
+              ^^^^^^^^^^^^^^^^^^
+  File "/app/webproof/engine.py", line 793, in _login
+    return self.login_fn(self.cfg.auth, guard)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/webproof/auth.py", line 51, in login
+    session = _login_form(cfg, guard)
+              ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/webproof/auth.py", line 124, in _login_form
+    resp = guard.request("GET", cfg.login_url)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/app/webproof/http_client.py", line 323, in request
+    self._raise_halt()
+  File "/app/webproof/http_client.py", line 317, in _raise_halt
+    raise exc(self._halt_reason)
+webproof.http_client.EmergencyStopError: 25/29 request gần nhất bị 5xx hoặc lỗi kết nối — target có thể đang bị quá tải, đã dừng quét

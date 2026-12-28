@@ -1,0 +1,9 @@
+============================================================
+WebProof sắp quét chủ động target sau:
+  Target         : http://wackopicko:80
+  Scope (host)   : wackopicko:80
+  Chế độ quét    : full
+  Mục kiểm tra   : sqli, xss, cmdi, ssti, xxe, path-traversal, lfi, rfi, open-redirect, csrf, session-fixation, security-headers, idor, ssrf, cors, crlf, host-header, jwt, nosqli, deserialization, http-smuggling, websocket
+Chỉ quét hệ thống bạn sở hữu hoặc có văn bản cho phép của chủ sở hữu.
+============================================================
+Gõ "yes" để xác nhận đã được phép quét: 

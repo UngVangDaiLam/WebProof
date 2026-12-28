@@ -1,0 +1,99 @@
+[
+  {
+    "cong_cu": "nikto",
+    "thoi_gian_giay": 72.69,
+    "exit_code": 0,
+    "tai_nguyen": {
+      "so_mau": 23,
+      "cpu_percent_max": 60.16,
+      "cpu_percent_tb": 8.09,
+      "ram_bytes_max": 46137344,
+      "ram_mb_max": 44.0,
+      "ram_mb_tb": 36.1,
+      "ram_percent_max": 2.15,
+      "net_rx_bytes_cuoi": 0,
+      "net_tx_bytes_cuoi": 0,
+      "net_tong_mb": 0.0,
+      "block_read_bytes_cuoi": 0,
+      "block_write_bytes_cuoi": 0,
+      "pids_max": 1
+    },
+    "thong_ke_cong_cu": {
+      "so_phat_hien": 23,
+      "so_muc_bao_cao": 23
+    }
+  },
+  {
+    "cong_cu": "sqlmap",
+    "thoi_gian_giay": 11.16,
+    "exit_code": 0,
+    "tai_nguyen": {
+      "so_mau": 4,
+      "cpu_percent_max": 67.08,
+      "cpu_percent_tb": 29.24,
+      "ram_bytes_max": 40286289,
+      "ram_mb_max": 38.4,
+      "ram_mb_tb": 18.1,
+      "ram_percent_max": 1.88,
+      "net_rx_bytes_cuoi": 0,
+      "net_tx_bytes_cuoi": 0,
+      "net_tong_mb": 0.0,
+      "block_read_bytes_cuoi": 0,
+      "block_write_bytes_cuoi": 0,
+      "pids_max": 2
+    },
+    "thong_ke_cong_cu": {
+      "so_tham_so_dinh_sqli": 0,
+      "co_tim_thay_sqli": false,
+      "chay_den_cuoi": true,
+      "so_phat_hien": 0
+    }
+  },
+  {
+    "cong_cu": "wapiti",
+    "thoi_gian_giay": 443.37,
+    "exit_code": 137,
+    "tai_nguyen": {
+      "so_mau": 133,
+      "cpu_percent_max": 99.31,
+      "cpu_percent_tb": 2.46,
+      "ram_bytes_max": 133169152,
+      "ram_mb_max": 127.0,
+      "ram_mb_tb": 125.9,
+      "ram_percent_max": 6.2,
+      "net_rx_bytes_cuoi": 3410000,
+      "net_tx_bytes_cuoi": 2180000,
+      "net_tong_mb": 5.33,
+      "block_read_bytes_cuoi": 0,
+      "block_write_bytes_cuoi": 4150000,
+      "pids_max": 15
+    },
+    "thong_ke_cong_cu": {
+      "so_url_crawl": 134,
+      "so_phat_hien": 4
+    }
+  },
+  {
+    "cong_cu": "zap",
+    "thoi_gian_giay": 2406.8,
+    "exit_code": 137,
+    "tai_nguyen": {
+      "so_mau": 721,
+      "cpu_percent_max": 583.71,
+      "cpu_percent_tb": 3.76,
+      "ram_bytes_max": 1076963049,
+      "ram_mb_max": 1027.1,
+      "ram_mb_tb": 1014.9,
+      "ram_percent_max": 50.16,
+      "net_rx_bytes_cuoi": 133000000,
+      "net_tx_bytes_cuoi": 4960000,
+      "net_tong_mb": 131.57,
+      "block_read_bytes_cuoi": 0,
+      "block_write_bytes_cuoi": 407000000,
+      "pids_max": 88
+    },
+    "thong_ke_cong_cu": {
+      "so_phat_hien": 0
+    }
+  }
+]

@@ -1,0 +1,34 @@
+
+     __      __               .__  __  .__________
+    /  \    /  \_____  ______ |__|/  |_|__\_____  \
+    \   \/\/   /\__  \ \____ \|  \   __\  | _(__  <
+     \        /  / __ \|  |_> >  ||  | |  |/       \
+      \__/\  /  (____  /   __/|__||__| |__/______  /
+           \/        \/|__|                      \/
+Wapiti 3.2.10 (wapiti-scanner.github.io)
+[!] ConnectError with URL http://wackopicko/
+[*] Saving scan state, please wait...
+This scan has been saved in the file /root/.wapiti/scans/wackopicko_folder_32ee6a57.db
+[*] Wapiti found 0 URLs and forms during the scan
+
+[*] Launching module ssl
+
+[*] Launching module file
+
+[*] Launching module xss
+
+[*] Launching module upload
+
+[*] Launching module sql
+
+[*] Launching module redirect
+
+[*] Launching module ssrf
+[*] Asking endpoint URL https://wapiti3.ovh/get_ssrf.php?session_id=yey4id for results, please wait...
+
+[*] Launching module exec
+
+[*] Launching module permanentxss
+
+[*] Generating report...
+A report has been generated in the file /tmp/wapiti.json

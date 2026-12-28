@@ -1,0 +1,44 @@
+
+=============================================================
+ CHẤM 6 CÔNG CỤ TRÊN WACKOPICKO — lượt 20261228-151545
+=============================================================
+[15:15:45] Thư mục kết quả : output/danh-gia-wackopicko/20261228-151545
+[15:15:45] Công cụ sẽ chạy  : smoke-test
+[15:15:45] Giới hạn tài nguyên mỗi công cụ: cpus=8 memory=2g
+[15:15:45] Lấy mẫu CPU/RAM mỗi 2s
+[15:15:46] Ghi cấu hình máy -> may.json
+[15:15:46] Ghi phiên bản công cụ -> phien-ban.txt (mất ~1 phút, phải khởi động 5 container)
+# Phiên bản các công cụ dùng trong lượt chấm 20261228-151545
+webproof : aa48c8e (git commit)
+zap      : 2.17.1
+nikto    : 2.1.6
+nuclei   : v3.11.1
+wapiti   : 3.2.10
+sqlmap   : 1.10.4#stable
+
+=============================================================
+ CÔNG CỤ: smoke-test
+=============================================================
+[15:15:51]   Reset WackoPicko (down -v && up -d)...
+[15:16:04]   App sẵn sàng sau ~10s, HTTP 200
+[15:16:07]   Tạo lại tài khoản 'webproof'...
+[15:16:07]   register.php -> HTTP 303
+[15:16:07]   Cookie dùng chung: PHPSESSID=jueetb6fkmljri8rch8tdlmnp1
+[15:16:07]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:16:07]   !! không biết công cụ 'smoke-test'
+
+=============================================================
+ TỔNG HỢP
+=============================================================
+[15:16:08] 
+[15:16:08] XONG. Kết quả: output/danh-gia-wackopicko/20261228-151545
+[15:16:08]   tong-hop.json     — bảng chỉ số gộp
+[15:16:08]   may.json          — cấu hình máy đo
+[15:16:08]   phien-ban.txt     — phiên bản từng công cụ
+[15:16:08]   <tool>/chi-so.json    — thời gian + CPU/RAM/mạng/IO
+[15:16:08]   <tool>/tai-nguyen.csv — chuỗi mẫu theo thời gian (vẽ biểu đồ được)
+[15:16:08]   <tool>/stdout.log     — kết quả thô của công cụ
+[15:16:08]   <tool>/lenh.txt       — đúng lệnh đã chạy (để tái lập)
+[15:16:08] 
+[15:16:08] CHƯA LÀM (bước sau): đối chiếu phát hiện với ground-truth của WackoPicko
+[15:16:08] để tính TP/FP/precision/recall. Script này mới thu thập dữ liệu thô.
