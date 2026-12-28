@@ -54,13 +54,11 @@ flowchart LR
     C["<b>② VERIFIER</b><br/>Xác minh bằng oracle<br/>phải có bằng chứng"]:::t3
     D["<b>verified</b><br/>đưa vào báo cáo"]:::t4
     E["<b>unconfirmed</b><br/>ghi nhận, không kết luận"]:::plain
-    F["<b>refuted</b><br/>loại, nêu lý do"]:::plain
 
     A --> B
     B -->|"suspected"| C
     C -->|"chứng minh được"| D
     C -->|"chưa đủ cơ sở"| E
-    C -->|"chứng minh là sai"| F
 
     classDef plain fill:#9aa0a622,stroke:#9aa0a6
     classDef t2 fill:#4285f433,stroke:#4285f4
@@ -78,7 +76,7 @@ Ví dụ với XSS: Detector chỉ thấy chuỗi nhập vào bị in lại trê
 
 Xác minh tự động không mới tuyệt đối (công cụ thương mại Invicti đã làm, `sqlmap` làm cho riêng SQLi). Đóng góp của WebProof nằm ở:
 
-1. **Mã nguồn mở, kiến trúc tách lớp Detector → Verifier**, oracle cắm thêm được cho nhiều lớp lỗi, có trạng thái `refuted` minh bạch kèm bằng chứng đi theo từng phát hiện.
+1. **Mã nguồn mở, kiến trúc tách lớp Detector → Verifier**, oracle cắm thêm được cho nhiều lớp lỗi, cái gì không chứng minh được thì ghi `unconfirmed` chứ không im lặng bỏ, kèm bằng chứng đi theo từng phát hiện.
 2. **LLM đề xuất, oracle phán quyết** — khác hẳn các add-on LLM để chính mô hình tự chấm đúng/sai.
 3. **Đo bằng precision/recall trên benchmark có nhãn** — thứ bài báo gốc không làm.
 
@@ -122,7 +120,7 @@ flowchart TD
     PL -->|"nạp trước khi dò"| T2
     T1 -->|"InjectionPoint"| T2
     T2 -->|"suspected"| T3
-    T3 -->|"verified · unconfirmed · refuted"| T4
+    T3 -->|"verified · unconfirmed"| T4
     T2 -->|"observed"| T4
     T2 -.->|"không thấy gì: xin gợi ý"| LLM
     LLM -.->|"trả payload, qua Safety Filter"| T2
@@ -145,13 +143,13 @@ flowchart TD
 | ---------------- | -------------------------------- | ---------------------------------------------------- |
 | ① **Thu thập**   | Có những chỗ nào để tấn công?    | địa chỉ web → danh sách **điểm chèn**                |
 | ② **Phát hiện**  | Chỗ này *có dấu hiệu* lỗi không? | điểm chèn → `suspected` / `observed`                 |
-| ③ **Xác minh ★** | Lỗi đó *có thật* không?          | `suspected` → `verified` / `unconfirmed` / `refuted` |
+| ③ **Xác minh ★** | Lỗi đó *có thật* không?          | `suspected` → `verified` / `unconfirmed`             |
 | ④ **Báo cáo**    | Người sửa cần biết gì?           | phát hiện → JSON + HTML + CSDL                       |
 
 Ba chi tiết đáng chú ý:
 
 - **Payload đến từ ba nguồn.** (1) Nguồn chính là kho `payloads/`, nạp một lần khi khởi tạo Detector, kèm biến thể evasion/fuzzer tuỳ chế độ quét. (2) LLM chỉ là nguồn dự phòng của tầng ②. (3) Tầng ③ thường tự dựng payload riêng kèm nonce để làm bằng chứng.
-- **LLM nằm ngoài bốn tầng** (nét đứt), chỉ nối vào hai chỗ: gợi ý payload cho tầng ② và viết diễn giải cho tầng ④. Payload gợi ý quay về tầng ②, do **tầng ② gửi đi** chứ LLM không tự gửi. LLM **không** chạm vào việc kết luận lỗi. Điều kiện gọi LLM: xem mục 7. Ở tầng ④, LLM chỉ được gọi **sau khi xác minh xong**: tác hại và cách sửa chỉ viết cho phát hiện `verified`; bản tóm tắt điều hành nhận tối đa 15 phát hiện quan trọng nhất (`verified` trước, rồi tới điểm CVSS cao) kèm trạng thái của từng cái, nên có thể gồm cả `suspected`, `unconfirmed`, `observed`, còn `refuted` không được gửi.
+- **LLM nằm ngoài bốn tầng** (nét đứt), chỉ nối vào hai chỗ: gợi ý payload cho tầng ② và viết diễn giải cho tầng ④. Payload gợi ý quay về tầng ②, do **tầng ② gửi đi** chứ LLM không tự gửi. LLM **không** chạm vào việc kết luận lỗi. Điều kiện gọi LLM: xem mục 7. Ở tầng ④, LLM chỉ được gọi **sau khi xác minh xong**: tác hại và cách sửa chỉ viết cho phát hiện `verified`; bản tóm tắt điều hành nhận tối đa 15 phát hiện quan trọng nhất (`verified` trước, rồi tới điểm CVSS cao) kèm trạng thái của từng cái, nên có thể gồm cả `suspected`, `unconfirmed`, `observed`.
 - **ScopeGuard bao quanh cả ba tầng đầu** (khung xám): mọi gói tin của Recon, Auth, Detector, Verifier đều phải đi qua nó.
 
 ### Không chồng lấn với ZAP
@@ -373,12 +371,10 @@ flowchart TD
     J{"Bằng chứng này<br/>CHỈ lỗ hổng thật<br/>mới tạo ra?"}:::t3
     VER["<b>verified</b><br/>lưu oracle, nonce,<br/>request/response"]:::t4
     UNC["<b>unconfirmed</b><br/>ghi nhận"]:::plain
-    REF["<b>refuted</b><br/>loại, kèm lý do"]:::plain
 
     IN --> V --> RUN --> J
     J -->|"có, lặp lại ổn định"| VER
-    J -->|"chưa đủ cơ sở"| UNC
-    J -->|"chứng minh ngược lại"| REF
+    J -->|"không chứng minh được"| UNC
 
     classDef plain fill:#9aa0a622,stroke:#9aa0a6
     classDef t2 fill:#4285f433,stroke:#4285f4
@@ -426,7 +422,7 @@ Trang web nào cũng hay in lại tham số nhập vào, nên *"thấy chuỗi �
 
 Mỗi lần sửa đều kèm một bài kiểm thử được chứng minh **thất bại trên mã lỗi cũ** trước, rồi mới **đạt trên mã đã sửa** — để chắc chắn bài kiểm thử thật sự bắt được lỗi chứ không chạy chiếu lệ. Toàn bộ ghi ở [`14-nhat-ky-loi-va-sua.md`](14-nhat-ky-loi-va-sua.md).
 
-### Năm trạng thái của một phát hiện
+### Bốn trạng thái của một phát hiện
 
 | Trạng thái    | Nghĩa                                                                          | Có chấm CVSS?              |
 | ------------- | ------------------------------------------------------------------------------ | -------------------------- |
@@ -434,9 +430,12 @@ Mỗi lần sửa đều kèm một bài kiểm thử được chứng minh **th
 | `observed`    | Quan sát trực tiếp được, không có gì để "chứng minh" — vd thiếu header bảo mật | ✅ nếu loại lỗi có mẫu CVSS |
 | `suspected`   | Detector thấy dấu hiệu nhưng loại lỗi này **chưa có oracle** — vd CSRF         | ❌                          |
 | `unconfirmed` | Oracle đã chạy nhưng không đủ cơ sở kết luận                                   | ❌                          |
-| `refuted`     | Đã chứng minh là báo nhầm, có ghi lý do                                        | ❌                          |
 
-> **22 bộ dò nhưng 19 oracle** — ba check (`csrf`, `security-headers`, nhóm `anomaly`) chỉ có tầng phát hiện, vì bản chất chúng là *quan sát cấu hình* chứ không phải *khai thác*, nên không có gì để chứng minh bằng PoC.
+> **22 bộ dò nhưng 19 oracle** — ba check (`csrf`, `session-fixation`, `security-headers`) chỉ có tầng phát hiện, không có oracle.
+>
+> **Ngoại lệ:** oracle IDOR cao nhất chỉ giữ `suspected` (muốn chứng minh phải có hai tài khoản). CORS wildcard `*` và Host header chỉ in lại ngoài URL thì oracle hạ xuống `observed`.
+>
+> **Vì sao không có trạng thái "đã chứng minh là báo nhầm":** không oracle nào kết luận như vậy. Thử vài payload không thành công chỉ cho biết *chưa chứng minh được*, không chứng minh được là *không có lỗi*. Mã nguồn và CSDL có chỗ dành sẵn tên `refuted`, nhưng hiện luôn rỗng.
 
 ---
 
@@ -445,7 +444,7 @@ Mỗi lần sửa đều kèm một bài kiểm thử được chứng minh **th
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 460}}}%%
 flowchart TD
-    IN(["ScanResult: findings + refuted + recon"]):::plain
+    IN(["ScanResult: findings + recon"]):::plain
     RP["<b>Reporter — reporter.py</b><br/>• Chấm CVSS v3.1 (chỉ verified và observed)<br/>• Dựng PoC: lệnh cURL<br/>• Gắn CWE + WSTG<br/>• Gộp cảnh báo ZAP và Recon, giữ trường source"]:::t4L
     LLM["<b>LLM viết diễn giải — chạy sau cùng</b><br/>• Tác hại<br/>• Cách sửa: 4-6 gạch đầu dòng<br/>• Tóm tắt điều hành<br/>• Phân tích mẫu chung, chuỗi rủi ro"]:::llmL
     OUT["<b>Đầu ra — thư mục output/</b><br/>• results.json: đầy đủ request/response<br/>• results.html: bản để đọc và nộp<br/>• webproof.db: tra cứu, so lịch sử<br/>• evidence/: ảnh chụp màn hình"]:::t1L
@@ -585,7 +584,7 @@ SQLite, tệp `output/webproof.db`, định nghĩa trong `db.py`. Bật chế đ
 ```mermaid
 erDiagram
     SCANS ||--o{ FINDINGS : "có"
-    SCANS ||--o{ REFUTED : "đã loại"
+    SCANS ||--o{ REFUTED : "dành sẵn, hiện rỗng"
     SCANS ||--o{ COVERAGE_URLS : "đã bò"
     SCANS ||--o{ COVERAGE_POINTS : "đã thử"
 
@@ -652,7 +651,7 @@ Sơ đồ chỉ vẽ khoá và các cột chính cho dễ đọc. Các cột cò
 
 **② `UNIQUE (target, started_at)` trên `scans`.** Một mục tiêu chỉ có thể bắt đầu quét một lần tại một thời điểm, nên cặp này là **khoá tự nhiên**. Nhờ nó, nhập lại cùng một báo cáo sẽ **ghi đè** bản cũ thay vì đẻ bản sao — script nhập hàng loạt chạy lại bao nhiêu lần cũng không làm bẩn dữ liệu.
 
-**③ Bảng `refuted` tồn tại để chứng minh tính trung thực.** Giữ lại các ứng viên đã bị loại kèm lý do — vừa chứng minh công cụ không im lặng vứt bỏ kết quả, vừa để dò xem bộ lọc có đang quá tay không.
+**③ Bảng `refuted` là chỗ dành sẵn, hiện luôn rỗng.** Nó dành cho ứng viên đã được chứng minh là báo nhầm, nhưng chưa oracle nào trả về trạng thái này. Ứng viên không chứng minh được nằm trong `findings` với trạng thái `unconfirmed`, nên vẫn tra lại được để dò xem bộ lọc có quá tay không.
 
 **④ `total_findings` và `verified_findings` là dữ liệu lặp có chủ đích.** Trang lịch sử liệt kê hàng chục lần quét và chỉ cần hai con số này, nên để sẵn thay vì `COUNT` qua bảng `findings` cho từng dòng.
 
@@ -676,17 +675,14 @@ flowchart TD
     OBS["<b>observed</b><br/>quan sát trực tiếp"]:::t2
     OR{"Oracle<br/>xác minh"}:::t3
     V["<b>verified ★</b><br/>có bằng chứng"]:::t4
-    U["<b>unconfirmed</b><br/>chưa đủ cơ sở"]:::plain
-    R["<b>refuted</b><br/>báo nhầm, kèm lý do"]:::plain
+    U["<b>unconfirmed</b><br/>không chứng minh được"]:::plain
     B1(["Báo cáo, có CVSS"]):::t4
     B2(["Báo cáo, không CVSS"]):::plain
-    B3(["Bảng refuted"]):::plain
 
     IP -->|"thấy dấu hiệu"| SUS --> OR
     IP -->|"thấy ngay, vd thiếu header"| OBS
     OR --> V --> B1
     OR --> U --> B2
-    OR --> R --> B3
     OBS -->|"nếu có mẫu CVSS"| B1
 
     classDef plain fill:#9aa0a622,stroke:#9aa0a6
