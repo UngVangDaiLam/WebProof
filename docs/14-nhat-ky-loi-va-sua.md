@@ -1537,6 +1537,24 @@ Ghi lại cả những cái **giữ nguyên** để sau này không phải soát
 
 ---
 
+## #62 — Tóm tắt điều hành bỏ sót lỗi `verified` nằm sau vị trí 15 ✅
+
+- **Phát hiện:** đọc code ngày 28/12/2026 khi đối chiếu sơ đồ kiến trúc (không phải từ log
+  quét). Lần quét có hơn 15 phát hiện thì phần tóm tắt do LLM viết có thể không nhận được
+  chi tiết của lỗi `verified` nghiêm trọng. Danh sách phát hiện trong báo cáo vẫn đủ.
+- **Nguyên nhân gốc:** `full_report` cắt `findings[:15]` theo **thứ tự quét**, không xét
+  trạng thái hay CVSS.
+- **Cách sửa:** `_most_important_findings` xếp `verified` → `suspected` → `unconfirmed` →
+  `observed`, cùng trạng thái thì CVSS cao trước, rồi mới cắt. Trần 15 giữ nguyên.
+- **File:** [webproof/llm_interface.py](../webproof/llm_interface.py).
+- **Test bảo vệ:** `TestFullReportPrioritisesFindings` (3 test, đều đỏ trên code cũ) trong
+  [tests/test_llm.py](../tests/test_llm.py).
+- **Lưu ý tránh đè:** KHÔNG sắp xếp tại chỗ `report["findings"]` — DB lưu `idx` là vị trí
+  trong mảng đó, đảo thứ tự sẽ làm phát hiện trỏ nhầm request/response. Chỉ sắp bản sao đưa
+  vào prompt. Đừng bỏ trần 15 để "gửi hết": prompt sẽ phình theo lần quét.
+
+---
+
 ## Soi lượt quét code-mới 27/12 (sau #46–#58) — những cờ KHÔNG phải bug
 
 Chạy `scripts/audit-scan-log.py` trên lượt quét đầu tiên có đủ #46–#58. Kết quả xác nhận

@@ -116,14 +116,18 @@ flowchart TD
 
     T4["<b>④ BÁO CÁO</b><br/>CVSS · PoC · JSON · HTML · SQLite<br/><i>Người sửa cần biết gì?</i>"]:::t4
     LLM["<b>LLM cục bộ</b><br/>Ollama qwen2.5:3b"]:::llm
+    PL[("<b>Kho payload</b><br/>payloads/ · 22 tệp<br/>+ biến thể evasion, fuzzer")]:::plain
 
     U --->|"ScanConfig"| NET
+    PL -->|"nạp trước khi dò"| T2
     T1 -->|"InjectionPoint"| T2
     T2 -->|"suspected"| T3
     T3 -->|"verified · unconfirmed · refuted"| T4
     T2 -->|"observed"| T4
-    T2 -.->|"xin gợi ý payload"| LLM
-    LLM -.->|"viết diễn giải"| T4
+    T2 -.->|"không thấy gì: xin gợi ý"| LLM
+    LLM -.->|"trả payload, qua Safety Filter"| T2
+    T4 -.->|"gửi kết quả sau xác minh"| LLM
+    LLM -.->|"trả văn diễn giải"| T4
 
     style NET fill:none,stroke:#9aa0a6,stroke-width:2px
 
@@ -144,9 +148,10 @@ flowchart TD
 | ③ **Xác minh ★** | Lỗi đó *có thật* không?          | `suspected` → `verified` / `unconfirmed` / `refuted` |
 | ④ **Báo cáo**    | Người sửa cần biết gì?           | phát hiện → JSON + HTML + CSDL                       |
 
-Hai chi tiết đáng chú ý:
+Ba chi tiết đáng chú ý:
 
-- **LLM nằm ngoài bốn tầng** (nét đứt tím), chỉ nối vào hai chỗ: gợi ý payload cho tầng ② và viết diễn giải cho tầng ④. Nó **không** chạm vào việc kết luận lỗi.
+- **Payload đến từ ba nguồn.** (1) Nguồn chính là kho `payloads/`, nạp một lần khi khởi tạo Detector, kèm biến thể evasion/fuzzer tuỳ chế độ quét. (2) LLM chỉ là nguồn dự phòng của tầng ②. (3) Tầng ③ thường tự dựng payload riêng kèm nonce để làm bằng chứng.
+- **LLM nằm ngoài bốn tầng** (nét đứt), chỉ nối vào hai chỗ: gợi ý payload cho tầng ② và viết diễn giải cho tầng ④. Payload gợi ý quay về tầng ②, do **tầng ② gửi đi** chứ LLM không tự gửi. LLM **không** chạm vào việc kết luận lỗi. Điều kiện gọi LLM: xem mục 7. Ở tầng ④, LLM chỉ được gọi **sau khi xác minh xong**: tác hại và cách sửa chỉ viết cho phát hiện `verified`; bản tóm tắt điều hành nhận tối đa 15 phát hiện quan trọng nhất (`verified` trước, rồi tới điểm CVSS cao) kèm trạng thái của từng cái, nên có thể gồm cả `suspected`, `unconfirmed`, `observed`, còn `refuted` không được gửi.
 - **ScopeGuard bao quanh cả ba tầng đầu** (khung xám): mọi gói tin của Recon, Auth, Detector, Verifier đều phải đi qua nó.
 
 ### Không chồng lấn với ZAP
@@ -316,7 +321,8 @@ flowchart TD
     HEUR["<b>Heuristic — anomaly.py</b><br/>đọc phản hồi gốc, không bơm payload"]:::t1
     GATE{"Chế độ<br/>passive?"}:::plain
     DET["<b>22 bộ dò — scanner.py :: find_candidates</b><br/>• <b>Chèn mã:</b> sqli · xss · cmdi · ssti · nosqli · xxe · crlf<br/>• <b>Đọc file:</b> path-traversal · lfi · rfi · ssrf<br/>• <b>Logic, phiên:</b> idor · open-redirect · jwt · deserialization<br/>• <b>Mức endpoint:</b> csrf · session-fixation · cors<br/>&nbsp;&nbsp;host-header · http-smuggling · websocket<br/>• <b>Cấu hình:</b> security-headers"]:::t2L
-    LLM["<b>LLM gợi ý payload</b><br/>lọc qua Safety Filter rồi mới gửi"]:::llm
+    LLM["<b>LLM gợi ý payload</b><br/>chỉ cho sqli · xss · cmdi"]:::llm
+    TRY["<b>Detector gửi thử payload gợi ý</b><br/>tối đa 5 payload mỗi loại, so với phản hồi gốc"]:::t2
     COL["<b>Gom Finding</b>"]:::plain
     S(["suspected → Tầng ③"]):::t3
     O(["observed → Tầng ④"]):::t4
@@ -326,17 +332,21 @@ flowchart TD
     GATE -->|"có: dừng ở đây"| COL
     DET -->|"có kết quả"| COL
     DET -.->|"không thấy gì"| LLM
-    LLM --> COL
+    LLM -.->|"payload đã qua Safety Filter"| TRY
+    TRY -->|"phản hồi thay đổi"| COL
     COL --> S
     COL --> O
 
     classDef plain fill:#9aa0a622,stroke:#9aa0a6
     classDef t1 fill:#f9ab0033,stroke:#f9ab00
+    classDef t2 fill:#4285f433,stroke:#4285f4
     classDef t2L fill:#4285f433,stroke:#4285f4,text-align:left
     classDef llm fill:#a142f433,stroke:#a142f4
     classDef t3 fill:#ea433533,stroke:#ea4335,stroke-width:2px
     classDef t4 fill:#34a85333,stroke:#34a853
 ```
+
+**Khi nào LLM được gọi:** phải đủ cả ba điều kiện — (1) bật `use_llm`, chế độ quét là `full` hoặc `aggressive`, và Ollama chạy được; (2) điểm chèn là tham số thường, không phải thân XML/JSON; (3) điểm chèn đó chưa có phát hiện nào, kể cả `observed`. Payload gợi ý làm phản hồi thay đổi thì chỉ được ghi `suspected`, vẫn phải qua tầng ③ như mọi phát hiện khác.
 
 ### Ba quyết định thiết kế đáng giải thích
 
@@ -744,8 +754,8 @@ Nếu ở bước 4 nonce **không** có trong `window` — nghĩa là chuỗi c
 | ------------ | --------------------------------------------- |
 | `passive`    | Chỉ quan sát, **không bơm payload**           |
 | `safe`       | Probe cơ bản, không evasion, không time-based |
-| `moderate`   | Thêm fuzzer, dò sâu hơn                       |
-| `full`       | Đủ 22 check, bật evasion, OOB, time-based     |
+| `moderate`   | Thêm evasion (biến thể payload né WAF)        |
+| `full`       | Đủ 22 check, thêm fuzzer, LLM gợi ý payload, OOB, time-based |
 | `aggressive` | Như `full` nhưng nới trần request             |
 
 ### Thứ tự đọc mã nguồn

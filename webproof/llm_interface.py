@@ -24,6 +24,23 @@ _JSON_SPAN_RE = re.compile(r"(\{.*\}|\[.*\])", re.DOTALL)
 _LIST_PREFIX_RE = re.compile(r"^\s*(?:[-*>]|\d+[.)])\s+")
 
 
+# Trần số phát hiện đưa vào prompt báo cáo, để prompt không phình theo lần quét.
+_REPORT_MAX_FINDINGS = 15
+_STATUS_PRIORITY = {"verified": 0, "suspected": 1, "unconfirmed": 2, "observed": 3}
+
+
+def _most_important_findings(findings: list[dict], limit: int) -> list[dict]:
+    """Chọn phát hiện đáng nói nhất: `verified` trước, cùng trạng thái thì CVSS cao trước.
+
+    Trả danh sách MỚI. Không sắp tại chỗ: DB lưu `idx` theo vị trí trong
+    report["findings"], đảo thứ tự ở đó là trỏ nhầm bằng chứng."""
+    def rank(f: dict) -> tuple[int, float]:
+        score = (f.get("cvss") or {}).get("score") or 0.0
+        return _STATUS_PRIORITY.get(f.get("status"), len(_STATUS_PRIORITY)), -score
+
+    return sorted(findings, key=rank)[:limit]
+
+
 def _strip_fences(text: str) -> str:
     """Bỏ ```json ... ``` fences mà model nhỏ hay thêm dù đã dặn không."""
     return _FENCE_RE.sub("", text).strip()
@@ -630,7 +647,7 @@ Write in professional tone suitable for a CTO or security manager. Be direct —
         recon = report_dict.get("recon_summary", {}) or {}
 
         findings_brief = []
-        for f in report_dict.get("findings", [])[:15]:
+        for f in _most_important_findings(report_dict.get("findings", []), _REPORT_MAX_FINDINGS):
             cvss_info = f.get("cvss") or {}
             findings_brief.append({
                 "type": f.get("vuln_type"),

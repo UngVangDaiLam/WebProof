@@ -204,3 +204,38 @@ class TestSuggestPayloadsFunction:
         mock.suggest_payloads.return_value = ["' OR 1=1--"]
         result = suggest_payloads(mock, {"check_id": "sqli"})
         assert len(result) == 1
+
+
+class TestFullReportPrioritisesFindings:
+    """#62: danh sách gửi LLM bị cắt còn 15 — phải giữ lại phát hiện quan trọng nhất."""
+
+    @staticmethod
+    def _finding(name, status, score=None):
+        cvss = None if score is None else {"score": score, "severity": "High"}
+        return {"vuln_type": name, "url": f"http://t/{name}", "param": "id",
+                "status": status, "cvss": cvss, "evidence": ""}
+
+    @staticmethod
+    def _prompt_for(findings):
+        with patch("webproof.llm_interface.httpx.post") as mock_post:
+            mock_post.return_value.json.return_value = {"response": "ok"}
+            OllamaLLM(model="test-model").full_report({"findings": findings})
+        return mock_post.call_args.kwargs["json"]["prompt"]
+
+    def test_verified_finding_beyond_position_15_reaches_the_prompt(self):
+        noise = [self._finding(f"noise{i:02d}", "observed", 5.3) for i in range(20)]
+        prompt = self._prompt_for(noise + [self._finding("late-sqli", "verified", 9.8)])
+        assert "late-sqli" in prompt
+        assert prompt.count("http://t/") == 15   # vẫn giữ trần độ dài prompt
+
+    def test_highest_cvss_wins_when_verified_exceed_the_cap(self):
+        low = [self._finding(f"low{i:02d}", "verified", 4.3) for i in range(20)]
+        prompt = self._prompt_for(low + [self._finding("critical-cmdi", "verified", 9.8)])
+        assert prompt.index("critical-cmdi") < prompt.index("low00")
+
+    def test_does_not_reorder_the_report_itself(self):
+        # DB lưu idx = vị trí trong mảng findings của JSON; sắp tại chỗ sẽ làm lệch.
+        findings = [self._finding("a", "unconfirmed"), self._finding("b", "verified", 9.8)]
+        prompt = self._prompt_for(findings)
+        assert prompt.index("http://t/b") < prompt.index("http://t/a")
+        assert [f["vuln_type"] for f in findings] == ["a", "b"]
