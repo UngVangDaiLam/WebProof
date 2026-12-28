@@ -1,0 +1,36 @@
+# WackoPicko — mục tiêu ĐÁNH GIÁ (held-out), chạy riêng khỏi scanning stack
+# docker compose -f docker-compose.wackopicko.yml up -d
+#
+# VÌ SAO TÁCH RIÊNG: WackoPicko là mục tiêu giữ-riêng (held-out) dùng để CHẤM
+# công cụ, không phải lab để sửa code. Tuyệt đối không sửa WebProof dựa trên
+# kết quả quét web này — sửa là mất tính held-out, quay lại lỗi "chấm trên
+# chính tập đã dùng để chỉnh".
+#
+# Image của chính tác giả WackoPicko (Adam Doupé), người tạo app này để đánh
+# giá web scanner trong bài "Why Johnny Can't Pentest" (Doupé et al., 2010).
+# Image tự chứa cả Apache (80) lẫn MySQL (3306) trong một container.
+#
+# CỔNG: chỉ bind 127.0.0.1 — app này CỐ TÌNH có lỗ hổng (kể cả upload file dẫn
+# tới RCE), nên không mở ra LAN. Các công cụ so sánh KHÔNG cần cổng này: chúng
+# chạy dạng container dùng-một-lần trên webproof-net và gọi thẳng host
+# "wackopicko". Cổng 8083 chỉ để bạn mở bằng trình duyệt mà xem.
+#
+# ĐẶT TÊN PROJECT RIÊNG (name: wackopicko) — BẮT BUỘC, ĐỪNG XOÁ:
+# Mọi file compose trong thư mục này mặc định dùng chung tên project suy ra từ
+# tên thư mục ("webproof"). Quy trình chấm phải reset app trước MỖI công cụ
+# (down -v && up -d), mà "down" ở tên project chung sẽ coi 6 container của
+# stack chính là orphan — chỉ cần lỡ thêm --remove-orphans là XOÁ SẠCH stack
+# chính (zap, ollama, webproof, 3 lab). Tên project riêng khoá "down" lại chỉ
+# trong phạm vi container này.
+name: wackopicko
+
+services:
+  wackopicko:
+    image: adamdoupe/wackopicko
+    container_name: wackopicko
+    ports: ["127.0.0.1:8083:80"]
+    networks: [webproof-net]
+
+networks:
+  webproof-net:
+    external: true

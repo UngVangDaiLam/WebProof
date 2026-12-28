@@ -1,0 +1,6 @@
+# Phiên bản các công cụ dùng trong lượt chấm 20261228-151339
+webproof : 3122beb
+zap      : Found Java version 17.0.21.1
+nikto    : Nikto Versions
+nuclei   : v3.11.1
+wapiti   : sqlmap   : 1.10.4#stable

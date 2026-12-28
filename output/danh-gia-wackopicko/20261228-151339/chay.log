@@ -1,0 +1,43 @@
+
+=============================================================
+ CHẤM 6 CÔNG CỤ TRÊN WACKOPICKO — lượt 20261228-151339
+=============================================================
+[15:13:39] Thư mục kết quả : output/danh-gia-wackopicko/20261228-151339
+[15:13:39] Công cụ sẽ chạy  : smoke-test
+[15:13:39] Giới hạn tài nguyên mỗi công cụ: cpus=8 memory=2g
+[15:13:39] Lấy mẫu CPU/RAM mỗi 2s
+[15:13:40] Ghi cấu hình máy -> may.json
+[15:13:41] Ghi phiên bản công cụ -> phien-ban.txt
+# Phiên bản các công cụ dùng trong lượt chấm 20261228-151339
+webproof : 3122beb
+zap      : Found Java version 17.0.21.1
+nikto    : Nikto Versions
+nuclei   : v3.11.1
+wapiti   : sqlmap   : 1.10.4#stable
+
+=============================================================
+ CÔNG CỤ: smoke-test
+=============================================================
+[15:13:47]   Reset WackoPicko (down -v && up -d)...
+[15:14:00]   App sẵn sàng sau 50% (~10s), HTTP 200
+[15:14:03]   Tạo lại tài khoản 'webproof'...
+[15:14:03]   register.php -> HTTP 303
+[15:14:04]   Cookie dùng chung: PHPSESSID=s3pokkluqmmdnqjc1v8vsa7h45
+[15:14:04]   Kiểm cookie: upload.php CÓ cookie=200 / KHÔNG cookie=303 (mong đợi 200/303)
+[15:14:04]   !! không biết công cụ 'smoke-test'
+
+=============================================================
+ TỔNG HỢP
+=============================================================
+[15:14:04] 
+[15:14:04] XONG. Kết quả: output/danh-gia-wackopicko/20261228-151339
+[15:14:04]   tong-hop.json     — bảng chỉ số gộp
+[15:14:04]   may.json          — cấu hình máy đo
+[15:14:04]   phien-ban.txt     — phiên bản từng công cụ
+[15:14:04]   <tool>/chi-so.json    — thời gian + CPU/RAM/mạng/IO
+[15:14:04]   <tool>/tai-nguyen.csv — chuỗi mẫu theo thời gian (vẽ biểu đồ được)
+[15:14:04]   <tool>/stdout.log     — kết quả thô của công cụ
+[15:14:04]   <tool>/lenh.txt       — đúng lệnh đã chạy (để tái lập)
+[15:14:04] 
+[15:14:04] CHƯA LÀM (bước sau): đối chiếu phát hiện với ground-truth của WackoPicko
+[15:14:04] để tính TP/FP/precision/recall. Script này mới thu thập dữ liệu thô.

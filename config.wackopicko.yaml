@@ -1,0 +1,78 @@
+# Cấu hình quét WackoPicko — MỤC TIÊU ĐÁNH GIÁ (held-out), không phải lab để sửa code.
+# scope_hosts CHỈ chứa wackopicko:80 → ScopeGuard chặn cứng mọi host khác.
+#
+# ╔══════════════════════════════════════════════════════════════════════════╗
+# ║  KỶ LUẬT HELD-OUT — ĐỌC TRƯỚC KHI ĐỘNG VÀO                               ║
+# ║  TUYỆT ĐỐI KHÔNG sửa code WebProof dựa trên kết quả quét web này.        ║
+# ║  WackoPicko được giữ riêng để CHẤM (precision/recall so với 5 công cụ    ║
+# ║  khác). Hễ sửa tool theo kết quả của nó là mất tính held-out, và phép    ║
+# ║  đo tụt xuống đúng lỗi phương pháp của bài báo gốc: chấm trên chính tập  ║
+# ║  đã dùng để chỉnh. Lỗi tìm thấy ở đây chỉ được GHI NHẬN, không được sửa. ║
+# ║  Muốn sửa thì tái lập lại lỗi trên DVWA/bWAPP/Juice Shop rồi sửa ở đó.   ║
+# ╚══════════════════════════════════════════════════════════════════════════╝
+#
+# Nếu chạy scanner từ MÁY HOST (không phải trong docker), đổi wackopicko:80 thành
+# 127.0.0.1:8083 ở target/scope_hosts/auth.login_url cho khớp cổng map ở
+# docker-compose.wackopicko.yml (cổng chỉ bind loopback, không mở ra LAN).
+target: "http://wackopicko:80"
+scope_hosts: ["wackopicko:80"]
+rate_limit: 50          # lab nội bộ; back-off tự giảm tốc nếu app phản hồi chậm
+
+# Giữ 4 cho ĐỒNG NHẤT với 3 lab kia — con số này là một phần của phép đo, không
+# phải thứ để chỉnh cho đẹp kết quả.
+# LƯU Ý ĐÃ BIẾT: WackoPicko là PHP dùng session, nên dính đúng hạn chế #61 —
+# nhiều luồng chung một PHPSESSID, PHP khoá file session theo request, làm nhiễu
+# oracle đo thời gian (có thể bỏ sót SQLi time-based, KHÔNG sinh báo sai).
+# Nếu muốn đo riêng ảnh hưởng của hạn chế này, chạy THÊM một lượt
+# detect_concurrency: 1 và báo cáo như phân tích độ nhạy (sensitivity), chứ
+# ĐỪNG thay số này rồi chỉ báo cáo lượt có lợi hơn.
+detect_concurrency: 4
+scan_mode: "full"       # full toàn bộ 22 hạng mục, giống lượt chấm của 3 lab
+use_llm: true
+llm_url: "http://ollama:11434"
+llm_model: "qwen2.5:3b"
+llm_timeout: 360
+llm_lang: "vi"
+enabled_checks:
+  - "sqli"
+  - "xss"
+  - "cmdi"
+  - "ssti"
+  - "xxe"
+  - "path-traversal"
+  - "lfi"
+  - "rfi"
+  - "open-redirect"
+  - "csrf"
+  - "session-fixation"
+  - "security-headers"
+  - "idor"
+  - "ssrf"
+  - "cors"
+  - "crlf"
+  - "host-header"
+  - "jwt"
+  - "nosqli"
+  - "deserialization"
+  - "http-smuggling"
+  - "websocket"
+auth:
+  method: "form"
+  login_url: "http://wackopicko:80/users/login.php"
+  # Tài khoản do ta tự tạo qua /users/register.php (WackoPicko không có sẵn user
+  # mặc định). Không phải secret — là tài khoản dùng một lần trên lab cục bộ, và
+  # cùng tài khoản này sẽ phát cho cả 6 công cụ để so sánh công bằng.
+  # Tạo lại sau khi reset app bằng:
+  #   curl -X POST http://127.0.0.1:8083/users/register.php \
+  #     --form-string username=webproof --form-string firstname=Web \
+  #     --form-string lastname=Proof --form-string password=webproof2026 \
+  #     --form-string againpass=webproof2026
+  username: "webproof"
+  password: "webproof2026"
+  username_field: "username"
+  password_field: "password"
+  # Form login của WackoPicko KHÔNG có CSRF token → không khai báo csrf_field.
+  logged_in_indicator: "logout"   # sau khi login, trang có link /users/logout.php
+zap:
+  api_url: "http://zap:8090"
+  api_key: "${WEBPROOF_ZAP_KEY}"
