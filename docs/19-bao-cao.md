@@ -7,7 +7,7 @@
 
 # WebProof
 
-### Công cụ kiểm thử xâm nhập web tự động có tầng **xác minh**
+### Công cụ kiểm thử xâm nhập web tự động có lớp **xác minh**
 
 Phát triển từ thiết kế của Kaya và cộng sự (2026), *Expert Systems With Applications* 298, 129623
 
@@ -20,15 +20,15 @@ Nhóm thực hiện: Hiệp · Lâm
 ```mermaid
 flowchart LR
     U["Địa chỉ web<br/>được phép quét"]:::plain
-    T1["<b>Tầng 1: Thu thập</b><br/>Có chỗ nào<br/>để kiểm tra?"]:::base
-    T2["<b>Tầng 2: Phát hiện</b><br/>Có dấu hiệu<br/>lỗi không?"]:::base
-    T3["<b>Tầng 3: Xác minh</b><br/>Lỗi đó<br/>có thật không?"]:::new
-    T4["<b>Tầng 4: Báo cáo</b><br/>Nặng cỡ nào,<br/>sửa ra sao?"]:::base
+    T1["<b>Lớp 1: Thu thập</b><br/>Có chỗ nào<br/>để kiểm tra?"]:::base
+    T2["<b>Lớp 2: Phát hiện</b><br/>Có dấu hiệu<br/>lỗi không?"]:::base
+    T3["<b>Lớp 3: Xác minh</b><br/>Lỗi đó<br/>có thật không?"]:::new
+    T4["<b>Lớp 4: Báo cáo</b><br/>Nặng cỡ nào,<br/>sửa ra sao?"]:::base
     LLM["<b>LLM cục bộ</b>"]:::new
 
     U --> T1 --> T2 -->|"lỗi chưa xác minh"| T3 -->|"kèm bằng chứng"| T4
     LLM -.->|"gợi ý payload"| T2
-    LLM -.->|"viết diễn giải"| T4
+    LLM -.->|"viết ảnh hưởng,<br/>đề xuất cách sửa lỗi"| T4
 
     classDef plain fill:#9aa0a622,stroke:#9aa0a6
     classDef base fill:#4285f433,stroke:#4285f4
@@ -49,21 +49,20 @@ NÓI: Từ những hạn chế và hướng mở rộng tác giả đề cập t
 
 | Tác giả nêu trong bài (mục 5, 6) | Nhóm làm |
 |---|---|
-| Cần giảm false positive | **1. Tầng xác minh:** 19 oracle, có bằng chứng mới kết luận |
-| Hướng tới tích hợp AI | **2. LLM chạy cục bộ:** gợi ý payload và viết diễn giải, không được kết luận lỗi |
+| Cần giảm false positive | **1. Lớp xác minh:** 19 oracle, có bằng chứng mới kết luận |
+| Hướng tới tích hợp AI | **2. LLM chạy cục bộ:** gợi ý payload, viết ảnh hưởng và đề xuất cách sửa lỗi, không được kết luận lỗi |
 | Đăng nhập nhiều bước là khó | **3. Quản lý phiên:** tự đăng nhập, giữ phiên, tự đăng nhập lại |
 | Heuristic, payload bị mã hoá, XXE | **4. Mở rộng phát hiện:** 22 bộ dò, có heuristic, biến thể payload và XXE |
 
-### Trọng tâm là điểm 1
 
 <!--
-NÓI: Bốn điểm này đều xuất phát từ mục 5 và 6 của bài. Điểm quan trọng nhất là tầng xác minh,
-nên em sẽ đi nhanh các tầng khác và dành thời gian cho tầng này.
+NÓI: Bốn điểm này đều xuất phát từ mục 5 và 6 của bài. Điểm quan trọng nhất là lớp xác minh,
+nên em sẽ đi nhanh các lớp khác và dành thời gian cho lớp này.
 -->
 
 ---
 
-# Tầng 1: Thu thập
+# Lớp 1: Thu thập
 
 **Vào:** địa chỉ web · **Ra:** danh sách điểm chèn (URL + tham số)
 
@@ -77,23 +76,23 @@ nên em sẽ đi nhanh các tầng khác và dành thời gian cho tầng này.
 
 ---
 
-# Tầng 2: Phát hiện
+# Lớp 2: Phát hiện
 
 **Vào:** điểm chèn (URL + tham số) · **Ra:** danh sách **lỗi chưa xác minh**
 
 - 22 bộ dò: SQLi, XSS, Command Injection, đọc file, SSRF, IDOR…
 - Payload lấy từ kho có sẵn, LLM chỉ gợi ý thêm khi chưa thấy gì
-- Được phép nhạy và báo dư, vì tầng 3 sẽ kiểm lại
+- Được phép nhạy và báo dư, vì lớp 3 sẽ kiểm lại
 
 <!-- NÓI: Giống khâu sàng lọc: thà báo dư còn hơn bỏ sót. -->
 
 ---
 
-# Tầng 3: Xác minh (trọng tâm đề tài)
+# Lớp 3: Xác minh (trọng tâm đề tài)
 
 ```mermaid
 flowchart LR
-    IN["Lỗi chưa xác minh<br/>từ tầng 2"]:::base --> O["Chọn oracle<br/>theo loại lỗi"]:::base --> R["Thử lại bằng<br/>payload của oracle"]:::base --> J{"Có bằng chứng<br/>chỉ lỗi thật<br/>mới tạo ra?"}:::new
+    IN["Lỗi chưa xác minh<br/>từ lớp 2"]:::base --> O["Chọn oracle<br/>theo loại lỗi"]:::base --> R["Thử lại bằng<br/>payload của oracle"]:::base --> J{"Có bằng chứng<br/>chỉ lỗi thật<br/>mới tạo ra?"}:::new
     J -->|"có"| V["<b>verified</b><br/>kèm bằng chứng"]:::ok
     J -->|"không"| U["<b>unconfirmed</b><br/>cần người kiểm lại"]:::plain
 
@@ -113,7 +112,7 @@ NÓI: unconfirmed nghĩa là chưa chứng minh được, không có nghĩa là 
 
 ---
 
-# Tầng 3 kiểm tra từng loại lỗi thế nào
+# Lớp 3 kiểm tra từng loại lỗi thế nào
 
 | Lỗi | Gửi gì | Thấy gì thì kết luận có lỗi |
 |---|---|---|
@@ -144,17 +143,17 @@ Nếu trang chỉ in ra dạng chữ, mã không chạy → `unconfirmed`
 
 ---
 
-# Tầng 4: Báo cáo
+# Lớp 4: Báo cáo
 
 **Vào:** danh sách lỗi kèm trạng thái và bằng chứng · **Ra:** báo cáo HTML, JSON
 
 | Phần trong báo cáo | Ai làm |
 |---|---|
-| Trạng thái của lỗi, bằng chứng | **Code** (lấy từ tầng 2 và 3) |
+| Trạng thái của lỗi, bằng chứng | **Code** (lấy từ lớp 2 và 3) |
 | Điểm CVSS v3.1 | **Code** |
 | Lệnh cURL để kiểm tra lại | **Code** |
-| Tác hại của lỗi `verified` | **LLM** viết |
-| Cách sửa lỗi `verified` | **LLM** viết |
+| Ảnh hưởng của lỗi `verified` | **LLM** viết |
+| Đề xuất cách sửa lỗi `verified` | **LLM** viết |
 | Tóm tắt chung cho cả lần quét | **LLM** viết |
 
 > LLM chỉ **viết lời giải thích** từ kết quả đã có, không quyết định lỗi có thật hay không và không chấm điểm
@@ -162,7 +161,7 @@ Nếu trang chỉ in ra dạng chữ, mã không chạy → `unconfirmed`
 <!--
 NÓI: LLM là qwen2.5:3b, chạy ngay trên máy bằng Ollama nên dữ liệu quét không gửi ra ngoài.
 LLM không chạy được thì báo cáo vẫn được tạo, dùng câu mẫu viết sẵn.
-Ngoài tầng 4, LLM còn gợi ý thêm payload cho tầng 2 khi kho có sẵn chưa tìm thấy gì.
+Ngoài lớp 4, LLM còn gợi ý thêm payload cho lớp 2 khi kho có sẵn chưa tìm thấy gì.
 -->
 
 ---
@@ -173,8 +172,8 @@ Ngoài tầng 4, LLM còn gợi ý thêm payload cho tầng 2 khi kho có sẵn 
 |---|---|
 | `verified` | Đã chứng minh, có bằng chứng |
 | `observed` | Thấy trực tiếp, ví dụ thiếu header |
-| `suspected` | Có dấu hiệu, tầng 3 **chưa có cách** chứng minh |
-| `unconfirmed` | Tầng 3 **đã thử** nhưng không thấy bằng chứng |
+| `suspected` | Có dấu hiệu, lớp 3 **chưa có cách** chứng minh |
+| `unconfirmed` | Lớp 3 **đã thử** nhưng không thấy bằng chứng |
 
 ---
 
@@ -215,17 +214,17 @@ So với 20 lỗ hổng trong mã nguồn: WebProof 3, Wapiti 1, Nikto 1, còn l
 
 | Nguyên nhân | Số | Loại lỗi bị báo |
 |---|---|---|
-| Trang **đổi nội dung** khi nhận giá trị lạ, tầng 2 coi đó là dấu hiệu lỗi | 10 | SQLi ×7, NoSQL ×2, RFI |
+| Trang **đổi nội dung** khi nhận giá trị lạ, lớp 2 coi đó là dấu hiệu lỗi | 10 | SQLi ×7, NoSQL ×2, RFI |
 | Trang `guestbook.php` **lưu lại** payload cũ rồi hiện ra ở lần sau | 5 | SQLi, SSRF, NoSQL, RFI, Host Header |
 | **Đổi `id`** ra trang khác, nhưng đó là hoạt động bình thường | 4 | IDOR ×4 |
 | Trang **in lại chữ** đã nhập, nhưng mã không chạy | 3 | XSS ×3 |
 
-- **21 mục** được tầng 3 giữ ở `unconfirmed`: chưa kết luận, để người kiểm thử xem lại
+- **21 mục** được lớp 3 giữ ở `unconfirmed`: chưa kết luận, để người kiểm thử xem lại
 - **1 mục** bị ghi nhầm `verified`: SQLi ở `guestbook.php`
 
 <!--
 NÓI: WebProof là công cụ hỗ trợ. Kết quả ra rồi thì dev hoặc pentester vẫn phải kiểm lại.
-Tầng 3 giúp họ biết nên xem mục nào trước: verified trước, unconfirmed sau.
+Lớp 3 giúp họ biết nên xem mục nào trước: verified trước, unconfirmed sau.
 Mục verified sai: oracle gửi nhiều payload dùng chung một mã. Trang lưu các payload cũ rồi hiện ra,
 oracle thấy mã đó và tưởng cơ sở dữ liệu trả về.
 -->
@@ -243,7 +242,7 @@ oracle thấy mã đó và tưởng cơ sở dữ liệu trả về.
 | **RFI, SSRF, Host Header** (4) | Trang đổi, hoặc hiện lại payload cũ đã lưu | Mỗi lần gửi dùng **một mã riêng**, chỉ nhận mã của lần đó |
 
 <!--
-NÓI: Phần lớn báo sai là SQLi và NoSQL, 11 trên 22. Nguyên nhân chung là tầng 2 thấy trang thay đổi
+NÓI: Phần lớn báo sai là SQLi và NoSQL, 11 trên 22. Nguyên nhân chung là lớp 2 thấy trang thay đổi
 thì báo, trong khi trang có thể đổi vì lý do khác.
 SQLi có 1 mục bị ghi nhầm verified ở guestbook.php, mục này cũng khắc phục bằng mã riêng cho mỗi lần gửi.
 Ngoài báo sai, công cụ còn sót lỗi: mới tìm được 3 trong 20 lỗ hổng có trong mã nguồn.
@@ -272,7 +271,7 @@ Cùng điểm thì `verified` xếp trước
 # Tóm lại
 
 1. **Giữ khung của bài báo:** thu thập, phát hiện, báo cáo
-2. **Thêm tầng xác minh:** có bằng chứng mới kết luận
+2. **Thêm lớp xác minh:** có bằng chứng mới kết luận
 3. **Dùng LLM có giới hạn:** hỗ trợ, không quyết định
 
 ### Em xin nghe góp ý của thầy
